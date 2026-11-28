@@ -24,7 +24,8 @@ const TYPE_LABELS: Record<DetectedMime, string> = {
 };
 
 function allowedLabel(kind: FileKind): string {
-  return fileRules[kind].allowed.map((mime) => TYPE_LABELS[mime]).join(", ");
+  const labels = fileRules[kind].allowed.map((mime) => TYPE_LABELS[mime]);
+  return labels.length > 1 ? `${labels.slice(0, -1).join(", ")} ou ${labels[labels.length - 1]}` : (labels[0] ?? "");
 }
 
 /** What the file really is, read from its first bytes instead of trusting the name or the declared type. */

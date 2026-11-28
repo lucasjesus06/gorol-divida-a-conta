@@ -1,7 +1,7 @@
 import "server-only";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, notExists } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { paymentReceiptReadings, payments } from "@/db/schema";
+import { outingParticipants, outings, paymentReceiptReadings, payments } from "@/db/schema";
 import { DomainError } from "@/domain/domain-error";
 import {
   confirmPayment as confirmPaymentDomain,
@@ -187,4 +187,32 @@ export async function rejectPayment(personId: string, outingId: string, paymentI
   if (changed.length === 0) {
     throw new DomainError("payment_already_resolved", "Este pagamento já foi confirmado ou recusado.");
   }
+}
+
+export type AwaitingPayment = { id: string; outingId: string; outingName: string; toName: string; amountCents: number; declaredAt: Date };
+
+/** The payments the person declared that still wait for a receipt, in outings that are still open: where a shared receipt can go. */
+export async function listMyAwaitingPayments(personId: string): Promise<AwaitingPayment[]> {
+  const rows = await getDb()
+    .select({
+      id: payments.id,
+      outingId: payments.outingId,
+      outingName: outings.name,
+      toName: outingParticipants.displayName,
+      amountCents: payments.amountCents,
+      declaredAt: payments.declaredAt,
+    })
+    .from(payments)
+    .innerJoin(outings, eq(outings.id, payments.outingId))
+    .innerJoin(outingParticipants, and(eq(outingParticipants.outingId, payments.outingId), eq(outingParticipants.personId, payments.toId)))
+    .where(
+      and(
+        eq(payments.fromId, personId),
+        eq(payments.status, "declared"),
+        eq(outings.status, "active"),
+        notExists(getDb().select({ id: paymentReceiptReadings.id }).from(paymentReceiptReadings).where(eq(paymentReceiptReadings.paymentId, payments.id))),
+      ),
+    )
+    .orderBy(desc(payments.declaredAt));
+  return rows;
 }

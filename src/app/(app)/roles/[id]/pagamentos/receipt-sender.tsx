@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { confirmUploadAction, requestUploadAction } from "@/app/(app)/arquivos/actions";
 import { Button } from "@/components/ui/button";
 import { readDocumentText } from "@/lib/ocr/read-document";
@@ -20,7 +20,7 @@ const stepLabels: Record<Step, string> = {
  * Sends the receipt: the file is saved, read on this device, and the text is checked against the payment.
  * If it cannot be read, it is sent all the same, and the person who receives decides.
  */
-export function ReceiptSender({ outingId, paymentId }: { outingId: string; paymentId: string }) {
+export function ReceiptSender({ outingId, paymentId, initialFile }: { outingId: string; paymentId: string; /** A document already chosen (shared from another app): it is sent as soon as the screen opens. */ initialFile?: File }) {
   const input = useRef<HTMLInputElement>(null);
   const [step, setStep] = useState<Step>("idle");
   const [progress, setProgress] = useState(0);
@@ -72,6 +72,16 @@ export function ReceiptSender({ outingId, paymentId }: { outingId: string; payme
       if (input.current) input.current.value = "";
     }
   }
+
+  const started = useRef(false);
+  useEffect(() => {
+    if (initialFile && !started.current) {
+      started.current = true;
+      void send(initialFile);
+    }
+    // The document is sent once, when the screen opens with it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const busy = step !== "idle";
   return (

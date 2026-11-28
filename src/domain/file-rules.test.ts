@@ -28,12 +28,12 @@ describe("validateUploadRequest", () => {
   it("recusa arquivo vazio, grande demais e tipo não permitido", () => {
     expect(() => validateUploadRequest({ ...ok, sizeBytes: 0 })).toThrow("vazio");
     expect(() => validateUploadRequest({ ...ok, sizeBytes: fileRules.expense_evidence.maxBytes + 1 })).toThrow("10 MB");
-    expect(() => validateUploadRequest({ ...ok, mimeType: "video/mp4" })).toThrow("JPEG, PNG, WebP, PDF");
+    expect(() => validateUploadRequest({ ...ok, mimeType: "video/mp4" })).toThrow("JPEG, PNG, WebP ou PDF");
   });
 
   it("a foto de perfil é menor (2 MB) e só JPEG ou WebP", () => {
     const photo = { kind: "profile_photo" as const, mimeType: "image/png", sizeBytes: 1000, name: "eu.png" };
-    expect(() => validateUploadRequest(photo)).toThrow("JPEG, WebP");
+    expect(() => validateUploadRequest(photo)).toThrow("JPEG ou WebP");
     expect(() => validateUploadRequest({ ...photo, mimeType: "image/jpeg", sizeBytes: 2 * 1024 * 1024 + 1 })).toThrow("2 MB");
   });
 });
@@ -48,7 +48,7 @@ describe("validateStoredFile", () => {
   });
 
   it("recusa PNG como foto de perfil e arquivo acima do limite", () => {
-    expect(() => validateStoredFile("profile_photo", png, 500)).toThrow("JPEG, WebP");
+    expect(() => validateStoredFile("profile_photo", png, 500)).toThrow("JPEG ou WebP");
     expect(() => validateStoredFile("profile_photo", jpeg, 3 * 1024 * 1024)).toThrow("2 MB");
   });
 });
