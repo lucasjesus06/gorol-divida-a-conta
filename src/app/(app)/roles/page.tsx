@@ -26,11 +26,16 @@ async function Outings() {
         title="Rolês"
         description="Os rolês em andamento de que você participa."
         actions={
-          canCreate ? (
-            <Button asChild size="sm">
-              <Link href="/roles/novo">Novo rolê</Link>
+          <div className="flex gap-2">
+            <Button asChild size="sm" variant="secondary">
+              <Link href="/compartilhar?destino=nota">Enviar nota</Link>
             </Button>
-          ) : undefined
+            {canCreate && (
+              <Button asChild size="sm">
+                <Link href="/roles/novo">Novo rolê</Link>
+              </Button>
+            )}
+          </div>
         }
       />
       {outings.length === 0 ? (

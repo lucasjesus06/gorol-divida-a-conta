@@ -210,6 +210,13 @@ Há três níveis de configuração, todos em telas do aplicativo:
 - **Várias chaves:** cada pessoa guarda **até 5**, e **uma fica "Em uso"**: é a que quem precisa pagar recebe. Em Configurações → Chaves Pix dá para **adicionar**, **escolher qual usar** e **remover**. A primeira chave vira a em uso; **a última chave não sai** (é preciso ter onde receber); remover a em uso passa a vez para a mais antiga; a mesma chave não entra duas vezes.
 - **As chaves ficam numa tabela só para o servidor** (nenhuma permissão de leitura para o usuário). As chaves que já existiam foram **copiadas** como a em uso; **as colunas antigas em `people` continuam na tabela, sem uso**, e só serão apagadas numa migração separada, depois de conferido. A exclusão de conta apaga todas as chaves, e o arquivo de dados lista todas.
 
+### Início, nota e comprovante
+
+- **Enviar nota** fica na tela de **Rolês** (e some do Início). A nota abre uma conta em um rolê aberto **ou cria um rolê novo**: a opção "Criar um rolê com esta nota" pede só o **nome do rolê**, já preenchido com "Rolê de dd/mm" (pontual). O rolê é criado e a nota segue para a leitura na tela de nova conta. Quem não tem conta aprovada só escolhe entre os rolês de que participa.
+- **Comprovante de pagamento** é enviado **dentro do rolê**, em Pagamentos. No Início, quando há pagamentos declarados **esperando comprovante**, um cartão lista cada um com o atalho **"Enviar comprovante"** para a aba Pagamentos **do rolê certo**. O compartilhar do celular continua perguntando se o documento é nota ou comprovante, e o comprovante pede de qual pagamento é.
+- **Complete seu cadastro:** cartão no Início enquanto faltar **foto** ou **apelido**, com atalhos para o perfil e as chaves Pix e o botão **"Agora não"**, que o esconde **só neste aparelho**.
+- **Cancelar em formulário com digitação** (nova conta, nova despesa, lista de despesas, correção): pergunta **"Você tem certeza?"**; se sim, apaga o que foi preenchido e sai. Depois de enviar com sucesso o formulário também volta vazio, com uma chave de repetição nova, para a próxima despesa ou conta não parecer repetição da anterior.
+
 ### Despesa sem divisão e rolê sozinho
 
 - **Despesa "sem divisão":** ao registrar, a divisão pode ser **"Definir depois"**. A despesa guarda descrição, valor, data e **quem pagou**, mas **ninguém assume parte**: ela **não entra em saldo, rota, cobrança nem Resumo** e aparece na lista como **"Falta dividir"**. Para dividir, abre-se a despesa e usa-se **"Dividir despesa"** (uma nova versão, como numa correção), pelo **dono do rolê ou por quem a registrou**. Despesa sem divisão não pode ser contestada, e um **pedido para virar pagante** sempre leva a divisão.

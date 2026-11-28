@@ -1,7 +1,7 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { asService, getDb } from "@/db/client";
-import { people } from "@/db/schema";
+import { files, people } from "@/db/schema";
 import { DomainError } from "@/domain/domain-error";
 import { normalizeNickname } from "@/domain/person";
 
@@ -75,4 +75,19 @@ export async function getMyProfileDetails(personId: string): Promise<ProfileDeta
 export async function saveNickname(personId: string, value: string): Promise<void> {
   const nickname = normalizeNickname(value);
   await asService(() => getDb().update(people).set({ nickname }).where(eq(people.id, personId)));
+}
+
+/** What the optional part of the registration still lacks, to suggest completing it. */
+export async function getProfileCompletion(personId: string): Promise<{ hasPhoto: boolean; hasNickname: boolean }> {
+  const [[person], photo] = await Promise.all([
+    asService(() => getDb().select({ nickname: people.nickname }).from(people).where(eq(people.id, personId))),
+    asService(() =>
+      getDb()
+        .select({ id: files.id })
+        .from(files)
+        .where(and(eq(files.ownerId, personId), eq(files.kind, "profile_photo"), eq(files.status, "ready")))
+        .limit(1),
+    ),
+  ]);
+  return { hasPhoto: photo.length > 0, hasNickname: (person?.nickname ?? "") !== "" };
 }

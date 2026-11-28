@@ -10,16 +10,37 @@ import { formatFileSize } from "@/domain/file-rules";
 import { formatCents } from "@/domain/money";
 import { validateDocument } from "@/domain/shared-document";
 import { savePendingDocument, takePendingDocument } from "@/lib/pending-document";
+import { createOutingForNoteAction } from "./actions";
 
 type Awaiting = { id: string; outingId: string; outingName: string; toName: string; amountCents: number };
 type Outing = { id: string; name: string };
 type Destination = "receipt" | "bill";
 
+const NEW_OUTING = "new";
+
 /**
  * Where a document goes: a receipt for a payment of yours that is waiting, or a note for a new bill.
- * It comes from the phone's share list, from the button, or from a file dropped here.
+ * It comes from the phone's share list, from the button, or from a file dropped here. Started from the outings
+ * screen it is only a note, and the note can open an outing of its own.
  */
-export function ShareFlow({ awaiting, outings, received, notReceived }: { awaiting: Awaiting[]; outings: Outing[]; received: boolean; notReceived: boolean }) {
+export function ShareFlow({
+  awaiting,
+  outings,
+  received,
+  notReceived,
+  onlyNote,
+  canCreate,
+  suggestedName,
+}: {
+  awaiting: Awaiting[];
+  outings: Outing[];
+  received: boolean;
+  notReceived: boolean;
+  onlyNote: boolean;
+  canCreate: boolean;
+  /** The name proposed for an outing opened by the note. */
+  suggestedName: string;
+}) {
   const router = useRouter();
   const picker = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -28,7 +49,9 @@ export function ShareFlow({ awaiting, outings, received, notReceived }: { awaiti
   const [destination, setDestination] = useState<Destination | null>(null);
   const [paymentId, setPaymentId] = useState(awaiting.length === 1 ? (awaiting[0]?.id ?? "") : "");
   const [confirmedPayment, setConfirmedPayment] = useState<string | null>(null);
-  const [outingId, setOutingId] = useState(outings.length === 1 ? (outings[0]?.id ?? "") : "");
+  const [outingId, setOutingId] = useState(outings.length === 1 ? (outings[0]?.id ?? "") : outings.length === 0 && canCreate ? NEW_OUTING : "");
+  const [newName, setNewName] = useState(suggestedName);
+  const [creating, setCreating] = useState(false);
 
   async function accept(candidate: File) {
     setError(null);
@@ -40,7 +63,7 @@ export function ShareFlow({ awaiting, outings, received, notReceived }: { awaiti
       return;
     }
     setFile(candidate);
-    setDestination(null);
+    setDestination(onlyNote ? "bill" : null);
     setConfirmedPayment(null);
   }
 
@@ -57,8 +80,19 @@ export function ShareFlow({ awaiting, outings, received, notReceived }: { awaiti
 
   async function goToBill() {
     if (!file || !outingId) return;
+    let target = outingId;
+    if (outingId === NEW_OUTING) {
+      setCreating(true);
+      const created = await createOutingForNoteAction(newName);
+      if ("error" in created) {
+        setCreating(false);
+        setError(created.error);
+        return;
+      }
+      target = created.outingId;
+    }
     await savePendingDocument(file);
-    router.push(`/roles/${outingId}/contas/nova?documento=1`);
+    router.push(`/roles/${target}/contas/nova?documento=1`);
   }
 
   const chosenPayment = awaiting.find((payment) => payment.id === confirmedPayment);
@@ -109,7 +143,7 @@ export function ShareFlow({ awaiting, outings, received, notReceived }: { awaiti
         )}
       </div>
 
-      {file && (
+      {file && !onlyNote && (
         <section className="flex flex-col gap-3">
           <h2 className="text-xl font-bold">O que é este documento?</h2>
           <div className="grid grid-cols-2 gap-2">
@@ -167,8 +201,8 @@ export function ShareFlow({ awaiting, outings, received, notReceived }: { awaiti
 
       {file && destination === "bill" && (
         <section className="card-surface flex flex-col gap-3 p-5">
-          {outings.length === 0 ? (
-            <p className="text-sm">Você não está em nenhum rolê aberto. Crie ou entre em um rolê para abrir uma conta.</p>
+          {outings.length === 0 && !canCreate ? (
+            <p className="text-sm">Você não está em nenhum rolê aberto. Entre em um rolê para abrir uma conta.</p>
           ) : (
             <>
               <label className="flex flex-col gap-2 text-sm font-medium">
@@ -182,10 +216,17 @@ export function ShareFlow({ awaiting, outings, received, notReceived }: { awaiti
                       {outing.name}
                     </option>
                   ))}
+                  {canCreate && <option value={NEW_OUTING}>Criar um rolê com esta nota</option>}
                 </select>
               </label>
-              <Button type="button" disabled={!outingId} onClick={() => void goToBill()}>
-                Ler a nota
+              {outingId === NEW_OUTING && (
+                <label className="flex flex-col gap-2 text-sm font-medium">
+                  Nome do novo rolê
+                  <input value={newName} onChange={(event) => setNewName(event.target.value)} required maxLength={80} className={inputClass} />
+                </label>
+              )}
+              <Button type="button" disabled={!outingId || creating || (outingId === NEW_OUTING && newName.trim() === "")} onClick={() => void goToBill()}>
+                {outingId === NEW_OUTING ? "Criar o rolê e ler a nota" : "Ler a nota"}
               </Button>
             </>
           )}
