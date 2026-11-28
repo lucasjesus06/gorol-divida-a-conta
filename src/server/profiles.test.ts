@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { people } from "@/db/schema";
+import { files, people } from "@/db/schema";
 import { createTestDatabase } from "@/test/database";
 
 const state = vi.hoisted(() => ({ db: undefined as unknown }));
@@ -10,7 +10,7 @@ vi.mock("@/db/client", () => ({
   asService: <T>(work: () => Promise<T>) => work(),
 }));
 
-const { loadProfile, saveProfile, getMyProfileDetails, saveNickname } = await import("./profiles");
+const { loadProfile, saveProfile, getMyProfileDetails, saveNickname, getProfileCompletion } = await import("./profiles");
 
 type TestDb = Awaited<ReturnType<typeof createTestDatabase>>;
 const db = () => state.db as TestDb;
@@ -89,5 +89,24 @@ describe("apelido", () => {
     await saveNickname(profile.personId, "Aninha");
     await expect(saveNickname(profile.personId, "x".repeat(41))).rejects.toMatchObject({ code: "nickname_too_long" });
     expect((await getMyProfileDetails(profile.personId)).nickname).toBe("Aninha");
+  });
+});
+
+describe("o que falta do cadastro", () => {
+  it("sem foto nem apelido falta tudo; o apelido e a foto prontos tiram o que faltava", async () => {
+    const { personId } = await saveProfile(ANA, { displayName: "Ana", phone: "+5511999990001" });
+    expect(await getProfileCompletion(personId)).toEqual({ hasPhoto: false, hasNickname: false });
+
+    await saveNickname(personId, "Aninha");
+    expect(await getProfileCompletion(personId)).toEqual({ hasPhoto: false, hasNickname: true });
+
+    await db().insert(files).values({ kind: "profile_photo", ownerId: personId, path: "p/ana.jpg", originalName: "ana.jpg", mimeType: "image/jpeg", sizeBytes: 1000, status: "ready" });
+    expect(await getProfileCompletion(personId)).toEqual({ hasPhoto: true, hasNickname: true });
+  });
+
+  it("uma foto ainda não confirmada não conta", async () => {
+    const { personId } = await saveProfile(ANA, { displayName: "Ana", phone: "+5511999990001" });
+    await db().insert(files).values({ kind: "profile_photo", ownerId: personId, path: "p/ana.jpg", originalName: "ana.jpg", mimeType: "image/jpeg", sizeBytes: 1000, status: "pending" });
+    expect((await getProfileCompletion(personId)).hasPhoto).toBe(false);
   });
 });
