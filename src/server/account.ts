@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { asService, getDb } from "@/db/client";
 import {
   accessRequests,
@@ -28,6 +28,29 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isSuperAdmin } from "./access";
 import { getRelations, relationNet } from "./balances";
 import { removeStored } from "./storage";
+
+type Reader = Pick<ReturnType<typeof getDb>, "select">;
+
+/** Who takes over an outing when its owner goes: the oldest member who is still in it and has an account. */
+export async function outingSuccessor(db: Reader, outingId: string, ownerId: string): Promise<{ personId: string; name: string } | null> {
+  const [row] = await db
+    .select({ personId: outingParticipants.personId, name: outingParticipants.displayName })
+    .from(outingParticipants)
+    .innerJoin(people, eq(people.id, outingParticipants.personId))
+    .where(
+      and(
+        eq(outingParticipants.outingId, outingId),
+        ne(outingParticipants.personId, ownerId),
+        isNotNull(outingParticipants.confirmedAt),
+        isNull(outingParticipants.leftAt),
+        isNotNull(people.accountApprovedAt),
+        isNull(people.anonymizedAt),
+      ),
+    )
+    .orderBy(asc(outingParticipants.joinedAt))
+    .limit(1);
+  return row ?? null;
+}
 
 export async function deletionInput(personId: string): Promise<DeletionInput> {
   const [person] = await asService(() => getDb().select({ userId: people.userId }).from(people).where(eq(people.id, personId)));
@@ -103,6 +126,23 @@ export async function anonymizePerson(personId: string): Promise<void> {
       }
       const phone = placeholderPhone(personId, salt);
       await tx.update(people).set({ displayName: REMOVED_NAME, phone, nickname: null, pixKey: null, pixKeyType: null, accountApprovedAt: null, anonymizedAt: now }).where(eq(people.id, personId));
+
+      // An outing needs an owner: the ones the person owned pass to the next member, and the closed ones just lose theirs.
+      const owned = await tx
+        .select({ id: outingParticipants.id, outingId: outingParticipants.outingId, status: outings.status })
+        .from(outingParticipants)
+        .innerJoin(outings, eq(outings.id, outingParticipants.outingId))
+        .where(and(eq(outingParticipants.personId, personId), eq(outingParticipants.role, "admin")));
+      for (const membership of owned) {
+        const successor = membership.status === "active" ? await outingSuccessor(tx, membership.outingId, personId) : null;
+        if (membership.status === "active" && !successor) {
+          throw new DomainError("owns_outing", "Este rolê aberto não tem outra pessoa com conta para assumir: encerre o rolê antes.");
+        }
+        await tx.update(outingParticipants).set({ role: "member" }).where(eq(outingParticipants.id, membership.id));
+        if (successor) {
+          await tx.update(outingParticipants).set({ role: "admin" }).where(and(eq(outingParticipants.outingId, membership.outingId), eq(outingParticipants.personId, successor.personId)));
+        }
+      }
 
       // In every outing the name becomes "Pessoa removida" (numbered if another removed person is already there), and the person leaves.
       const memberships = await tx.select({ id: outingParticipants.id, outingId: outingParticipants.outingId, leftAt: outingParticipants.leftAt }).from(outingParticipants).where(eq(outingParticipants.personId, personId));

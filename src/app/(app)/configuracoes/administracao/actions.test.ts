@@ -74,8 +74,8 @@ describe("derrubar, banir e limpar", () => {
   const personId = "11111111-1111-4111-8111-111111111111";
 
   it("mostra a prévia antes de decidir", async () => {
-    removal.previewRemoval.mockResolvedValue({ name: "Maria", ownedActiveOutings: [], openItems: ["acerto em aberto com Caio"] });
-    expect(await previewRemovalAction({}, form({ personId }))).toEqual({ preview: { name: "Maria", ownedActiveOutings: [], openItems: ["acerto em aberto com Caio"] } });
+    removal.previewRemoval.mockResolvedValue({ name: "Maria", outingsWithoutSuccessor: [], handovers: [], openItems: ["acerto em aberto com Caio"] });
+    expect(await previewRemovalAction({}, form({ personId }))).toEqual({ preview: { name: "Maria", outingsWithoutSuccessor: [], handovers: [], openItems: ["acerto em aberto com Caio"] } });
     expect(removal.previewRemoval).toHaveBeenCalledWith("p1", personId);
   });
 

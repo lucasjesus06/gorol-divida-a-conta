@@ -6,7 +6,7 @@ import { assertCanBan, assertCanDrop, assertCanErase, type RemovalTarget } from 
 import { DomainError } from "@/domain/domain-error";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isSuperAdmin } from "./access";
-import { anonymizePerson, deletionInput, finishDeletion } from "./account";
+import { anonymizePerson, deletionInput, finishDeletion, outingSuccessor } from "./account";
 import { addBans, liftBans } from "./bans";
 
 /** A ban this long never ends on its own; lifting it is a choice made by lifting the ban. */
@@ -19,7 +19,16 @@ async function assertSuperAdmin(adminId: string) {
   }
 }
 
-async function loadTarget(adminId: string, personId: string): Promise<RemovalTarget & { userId: string | null; name: string; phone: string }> {
+/** For each open outing the person owns: who takes it over, or that nobody can. */
+async function handovers(personId: string, owned: { id: string; name: string }[]) {
+  const found = await Promise.all(owned.map(async (outing) => ({ name: outing.name, successor: await asService(() => outingSuccessor(getDb(), outing.id, personId)) })));
+  return {
+    outingsWithoutSuccessor: found.filter((entry) => entry.successor === null).map((entry) => entry.name),
+    handovers: found.flatMap((entry) => (entry.successor ? [`${entry.name} passa para ${entry.successor.name}`] : [])),
+  };
+}
+
+async function loadTarget(adminId: string, personId: string): Promise<RemovalTarget & { handovers: string[]; userId: string | null; name: string; phone: string }> {
   const [person] = await asService(() =>
     getDb()
       .select({ userId: people.userId, name: people.displayName, phone: people.phone, revokedAt: people.accessRevokedAt, anonymizedAt: people.anonymizedAt })
@@ -31,7 +40,7 @@ async function loadTarget(adminId: string, personId: string): Promise<RemovalTar
   }
   const owned = await asService(() =>
     getDb()
-      .select({ name: outings.name })
+      .select({ id: outings.id, name: outings.name })
       .from(outings)
       .innerJoin(outingParticipants, eq(outingParticipants.outingId, outings.id))
       .where(and(eq(outingParticipants.personId, personId), eq(outingParticipants.role, "admin"), isNull(outingParticipants.leftAt), eq(outings.status, "active"))),
@@ -44,11 +53,11 @@ async function loadTarget(adminId: string, personId: string): Promise<RemovalTar
     isSuperAdmin: person.userId ? await isSuperAdmin(person.userId) : false,
     banned: person.revokedAt !== null,
     anonymized: person.anonymizedAt !== null,
-    ownedActiveOutings: owned.map((row) => row.name),
+    ...(await handovers(personId, owned)),
   };
 }
 
-export type RemovalPreview = { name: string; ownedActiveOutings: string[]; /** What stays open with other people, to read before deciding. */ openItems: string[] };
+export type RemovalPreview = { name: string; /** Open outings nobody can take over: they block cleaning the data. */ outingsWithoutSuccessor: string[]; /** Open outings that pass to another member when the data is cleaned. */ handovers: string[]; /** What stays open with other people, to read before deciding. */ openItems: string[] };
 
 /** What the admin should know before banning or cleaning someone: what stays open and whether cleaning is possible. */
 export async function previewRemoval(adminId: string, personId: string): Promise<RemovalPreview> {
@@ -60,7 +69,7 @@ export async function previewRemoval(adminId: string, personId: string): Promise
     ...(input.pendingPayments > 0 ? [`${input.pendingPayments} pagamento(s) esperando confirmação`] : []),
     ...(input.openBills > 0 ? [`${input.openBills} conta(s) por consumo aberta(s)`] : []),
   ];
-  return { name: target.name, ownedActiveOutings: target.ownedActiveOutings, openItems };
+  return { name: target.name, outingsWithoutSuccessor: target.outingsWithoutSuccessor, handovers: target.handovers, openItems };
 }
 
 async function record(personId: string, adminId: string, action: "drop" | "ban" | "unban" | "erase") {

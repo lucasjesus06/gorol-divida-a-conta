@@ -5,7 +5,7 @@ import { inviteState } from "@/domain/access";
 import { listAccessRequests, listAccounts, listInvites } from "@/server/access";
 import { requireSuperAdmin } from "@/server/auth";
 import { listBannedPeople } from "@/server/bans";
-import { DismissInviteButton, DropAccessButton, InviteCreator, LiftBanButton, RemovalAction, RequestCard, RevokeInviteButton } from "./admin-panel";
+import { AccountActions, DismissInviteButton, InviteCreator, LiftBanButton, RequestCard, RevokeInviteButton } from "./admin-panel";
 
 export const metadata: Metadata = {
   title: "Administração · GoRolê",
@@ -73,11 +73,7 @@ async function AdminContent() {
                 {account.isSuperAdmin && <span className="shrink-0 rounded-full bg-primary/15 px-3 py-1 text-xs font-semibold text-primary-glow">Super admin</span>}
               </div>
               {!account.isSuperAdmin && account.id !== me.personId && (
-                <div className="flex flex-wrap items-start justify-end gap-2">
-                  {account.accessRevokedAt ? <LiftBanButton personId={account.id} /> : <DropAccessButton personId={account.id} />}
-                  {!account.accessRevokedAt && <RemovalAction kind="ban" personId={account.id} name={account.displayName} />}
-                  <RemovalAction kind="erase" personId={account.id} name={account.displayName} />
-                </div>
+                <AccountActions personId={account.id} name={account.displayName} banned={account.accessRevokedAt !== null} />
               )}
             </li>
           ))}
