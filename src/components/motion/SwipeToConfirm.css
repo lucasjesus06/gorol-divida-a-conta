@@ -1,0 +1,71 @@
+/* .swipe, .swipe-glow and .knob in style.css. */
+.swipe {
+  position: relative;
+  height: 56px;
+  margin-top: 12px;
+}
+.swipe-glow {
+  position: absolute;
+  left: -30px;
+  right: -30px;
+  bottom: -40px;
+  height: 190px;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(.6);
+  transform-origin: 50% 80%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--primary-glow) 95%, transparent), color-mix(in oklab, var(--mint) 45%, transparent) 55%, transparent);
+  filter: blur(18px);
+  transition: opacity .4s, transform .5s;
+}
+.swipe-knob {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  border-radius: 28px;
+  background: var(--gradient-primary);
+  box-shadow: var(--shadow-glow);
+  color: #fff;
+  font-weight: 600;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: grab;
+  touch-action: none;
+  z-index: 1;
+  transition: transform .6s var(--motion-spring);
+}
+.swipe-knob svg {
+  width: 18px;
+  height: 18px;
+}
+.swipe-knob:focus-visible {
+  outline: 2px solid var(--primary-glow);
+  outline-offset: 3px;
+}
+.swipe-nudge-0,
+.swipe-nudge-1 {
+  animation: swipe-nudge-a .7s var(--motion-spring);
+}
+.swipe-nudge-1 {
+  animation-name: swipe-nudge-b;
+}
+@keyframes swipe-nudge-a {
+  35% { translate: 0 -16px; }
+}
+@keyframes swipe-nudge-b {
+  35% { translate: 0 -16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .swipe-knob,
+  .swipe-glow {
+    transition: none;
+  }
+  .swipe-nudge-0,
+  .swipe-nudge-1 {
+    animation: none;
+  }
+}

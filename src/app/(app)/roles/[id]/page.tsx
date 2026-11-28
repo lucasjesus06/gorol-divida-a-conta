@@ -458,7 +458,9 @@ function PaymentsView({
                     </ul>
                   </div>
                 )}
-                {payment.canSendReceipt && <ReceiptSender outingId={outing.id} paymentId={payment.id} />}
+                {payment.from.id === me && (
+                  <ReceiptSender canSend={payment.canSendReceipt} outingId={outing.id} paymentId={payment.id} creditorName={payment.to.name} amountCents={payment.amountCents} outingName={outing.name} />
+                )}
                 {payment.canResolve && <ResolvePayment outingId={outing.id} paymentId={payment.id} />}
                 {payment.canContest && payment.contestableUntil && (
                   <ContestPayment outingId={outing.id} paymentId={payment.id} until={dateFormat.format(payment.contestableUntil)} />

@@ -54,6 +54,8 @@ export const haptics = {
   almost: 25,
   start: 15,
   send: 30,
+  /** Something needs someone else's look (a receipt that differs). */
+  attention: 20,
   success: [10, 30, 40],
   error: [20, 40, 20],
   joinRequest: [8, 40, 8],
