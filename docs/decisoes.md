@@ -204,6 +204,12 @@ Há três níveis de configuração, todos em telas do aplicativo:
 - **Recusas com mensagem clara, antes de ler:** tipo que não é imagem nem PDF, arquivo que diz ser imagem mas não é (conferido pelos primeiros bytes), arquivo vazio e arquivo acima de 10 MB.
 - O service worker é registrado assim que o app abre (antes só ao ligar os avisos), porque é ele que recebe o compartilhamento. Se ele não estiver ativo, a tela avisa e pede para escolher o arquivo.
 
+### Chave Pix no cadastro e várias chaves
+
+- **A chave Pix é pedida no próprio cadastro** (nome, telefone e **chave Pix** na mesma tela, antes dos termos), com o **tipo em lista** (CPF, CNPJ, celular, e-mail ou aleatória) e um texto curto dizendo para que serve: é para onde os amigos pagam o que devem, só quem deve vê e só na hora de pagar, e dá para trocar ou adicionar outras em Configurações. A chave é conferida **antes** de salvar o cadastro: uma chave inválida não deixa o cadastro pela metade. A etapa avulsa da chave continua só para **contas antigas sem chave**, agora com a mesma explicação.
+- **Várias chaves:** cada pessoa guarda **até 5**, e **uma fica "Em uso"**: é a que quem precisa pagar recebe. Em Configurações → Chaves Pix dá para **adicionar**, **escolher qual usar** e **remover**. A primeira chave vira a em uso; **a última chave não sai** (é preciso ter onde receber); remover a em uso passa a vez para a mais antiga; a mesma chave não entra duas vezes.
+- **As chaves ficam numa tabela só para o servidor** (nenhuma permissão de leitura para o usuário). As chaves que já existiam foram **copiadas** como a em uso; **as colunas antigas em `people` continuam na tabela, sem uso**, e só serão apagadas numa migração separada, depois de conferido. A exclusão de conta apaga todas as chaves, e o arquivo de dados lista todas.
+
 ### Meus dados e exclusão da conta (GOR-20e)
 
 - Em **Configurações → Privacidade**: **"Baixar meus dados"** gera um arquivo JSON, só para a própria pessoa, com perfil (inclusive telefone e chave Pix), rolês, despesas em que aparece (quanto pagou e quanto assumiu), pagamentos, anistias, declaração de despesas compartilhadas, avisos, aceites dos termos e a **lista** dos arquivos (nome, tipo, tamanho; o conteúdo não vai) e o número de aparelhos com aviso. **Dado de outras pessoas não vai** (o telefone de quem divide rolê com ela, por exemplo).

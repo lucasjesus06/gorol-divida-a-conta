@@ -23,7 +23,7 @@ export default function ProfilePage() {
     <>
       <PageHeader
         title="Seu cadastro"
-        description="O telefone identifica você nos rolês: é por ele que quem organiza o rolê te encontra."
+        description="O telefone identifica você nos rolês, e a chave Pix é para onde seus amigos pagam o que devem a você."
       />
       <div className="card-surface p-6">
         <Suspense fallback={null}>

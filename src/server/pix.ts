@@ -1,20 +1,34 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { asService, getDb } from "@/db/client";
-import { people } from "@/db/schema";
+import { pixKeys } from "@/db/schema";
 import { DomainError } from "@/domain/domain-error";
 import { buildPixPayload, formatPixKey, normalizePixKey, type PixKey, type PixKeyType } from "@/domain/pix";
 import { getOutingBalances, getRelationDetail, relationNet } from "./balances";
 
+/** The most keys a person keeps; more would only make it harder to choose. */
+export const MAX_PIX_KEYS = 5;
+
+export type PixKeyView = PixKey & { id: string; display: string; isDefault: boolean };
+
+/** The key that is handed to whoever has to pay this person: the one marked as default. */
 async function readKey(personId: string): Promise<PixKey | null> {
   const [row] = await getDb()
-    .select({ value: people.pixKey, type: people.pixKeyType })
-    .from(people)
-    .where(eq(people.id, personId));
-  return row?.value && row.type ? { type: row.type, value: row.value } : null;
+    .select({ value: pixKeys.value, type: pixKeys.type })
+    .from(pixKeys)
+    .where(and(eq(pixKeys.personId, personId), eq(pixKeys.isDefault, true)));
+  return row ?? null;
 }
 
-/** The person's own key, for the settings screen. */
+/** All the person's own keys, the default first, for the settings screen. */
+export async function listMyPixKeys(personId: string): Promise<PixKeyView[]> {
+  const rows = await asService(() =>
+    getDb().select().from(pixKeys).where(eq(pixKeys.personId, personId)).orderBy(desc(pixKeys.isDefault), asc(pixKeys.createdAt)),
+  );
+  return rows.map((row) => ({ id: row.id, type: row.type, value: row.value, display: formatPixKey(row), isDefault: row.isDefault }));
+}
+
+/** The key people pay to, for the places that show a single one. */
 export async function getMyPixKey(personId: string): Promise<(PixKey & { display: string }) | null> {
   const key = await asService(() => readKey(personId));
   return key ? { ...key, display: formatPixKey(key) } : null;
@@ -24,10 +38,60 @@ export async function hasPixKey(personId: string): Promise<boolean> {
   return (await asService(() => readKey(personId))) !== null;
 }
 
-export async function savePixKey(personId: string, input: { type: PixKeyType; value: string }): Promise<void> {
+/** Adds a key. The first one becomes the default; the same key cannot be added twice. */
+export async function addPixKey(personId: string, input: { type: PixKeyType; value: string }): Promise<void> {
   const key = normalizePixKey(input.type, input.value);
   await asService(() =>
-    getDb().update(people).set({ pixKey: key.value, pixKeyType: key.type }).where(eq(people.id, personId)),
+    getDb().transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`pix:${personId}`}, 0))`);
+      const mine = await tx.select({ id: pixKeys.id, type: pixKeys.type, value: pixKeys.value }).from(pixKeys).where(eq(pixKeys.personId, personId));
+      if (mine.some((row) => row.type === key.type && row.value === key.value)) {
+        throw new DomainError("pix_key_duplicated", "Você já cadastrou esta chave.");
+      }
+      if (mine.length >= MAX_PIX_KEYS) {
+        throw new DomainError("pix_key_limit", `Você pode ter até ${MAX_PIX_KEYS} chaves Pix. Remova uma para adicionar outra.`);
+      }
+      await tx.insert(pixKeys).values({ personId, type: key.type, value: key.value, isDefault: mine.length === 0 });
+    }),
+  );
+}
+
+/** Makes this key the one people pay to. */
+export async function setDefaultPixKey(personId: string, keyId: string): Promise<void> {
+  await asService(() =>
+    getDb().transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`pix:${personId}`}, 0))`);
+      const [key] = await tx.select({ id: pixKeys.id }).from(pixKeys).where(and(eq(pixKeys.id, keyId), eq(pixKeys.personId, personId)));
+      if (!key) {
+        throw new DomainError("pix_key_not_found", "Chave Pix não encontrada.");
+      }
+      await tx.update(pixKeys).set({ isDefault: false }).where(and(eq(pixKeys.personId, personId), eq(pixKeys.isDefault, true)));
+      await tx.update(pixKeys).set({ isDefault: true }).where(eq(pixKeys.id, keyId));
+    }),
+  );
+}
+
+/** Removes a key. The last one stays, because people need somewhere to be paid; if the default goes, the oldest takes its place. */
+export async function removePixKey(personId: string, keyId: string): Promise<void> {
+  await asService(() =>
+    getDb().transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`pix:${personId}`}, 0))`);
+      const mine = await tx.select().from(pixKeys).where(eq(pixKeys.personId, personId)).orderBy(asc(pixKeys.createdAt));
+      const key = mine.find((row) => row.id === keyId);
+      if (!key) {
+        throw new DomainError("pix_key_not_found", "Chave Pix não encontrada.");
+      }
+      if (mine.length === 1) {
+        throw new DomainError("pix_key_required", "Você precisa ter ao menos uma chave Pix. Adicione outra antes de remover esta.");
+      }
+      await tx.delete(pixKeys).where(eq(pixKeys.id, keyId));
+      if (key.isDefault) {
+        const next = mine.find((row) => row.id !== keyId);
+        if (next) {
+          await tx.update(pixKeys).set({ isDefault: true }).where(eq(pixKeys.id, next.id));
+        }
+      }
+    }),
   );
 }
 
