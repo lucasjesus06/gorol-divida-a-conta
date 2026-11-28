@@ -32,7 +32,7 @@ export function TemplateEditor({ initial }: { initial: string[] }) {
               maxLength={MAX_TEMPLATE_LENGTH}
               rows={3}
               onChange={(event) => setTexts(texts.map((current, i) => (i === index ? event.target.value : current)))}
-              className="w-full rounded-2xl border border-input bg-background px-4 py-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="w-full rounded-2xl border border-input bg-background px-4 py-3 text-base outline-none md:text-sm focus-visible:ring-2 focus-visible:ring-ring"
             />
           </label>
           <p className="text-xs text-muted-foreground">Prévia: {renderTemplate(text, sample)}</p>

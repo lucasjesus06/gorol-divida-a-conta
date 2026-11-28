@@ -31,7 +31,7 @@ export function OpenDisputeForm({ outingId, expenseId, canOptOut }: { outingId: 
           required
           maxLength={500}
           rows={3}
-          className="w-full rounded-2xl border border-input bg-background px-4 py-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="w-full rounded-2xl border border-input bg-background px-4 py-3 text-base outline-none md:text-sm focus-visible:ring-2 focus-visible:ring-ring"
         />
       </label>
       {state.needsConfirmation && (
