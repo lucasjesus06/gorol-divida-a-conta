@@ -12,7 +12,8 @@ import { isBanned } from "@/server/bans";
  * e-mail is sent, that the address has no access: "pending" when the request still waits for approval.
  */
 export type SendCodeState = { email?: string; sentAt?: number; missing?: "pending" | "none"; error?: string };
-export type VerifyCodeState = { error?: string };
+/** On success the page plays the dive and then goes to `next`; the guards of src/server/auth.ts decide from there. */
+export type VerifyCodeState = { error?: string; next?: string };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -59,7 +60,7 @@ export async function verifyCode(_prevState: VerifyCodeState, formData: FormData
   }
 
   revalidatePath("/", "layout");
-  redirect(safeNextPath(formData.get("next")));
+  return { next: safeNextPath(formData.get("next")) };
 }
 
 export async function signOut() {

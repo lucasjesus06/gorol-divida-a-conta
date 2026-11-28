@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Shell } from "@/components/layout/Shell";
+import { OrbitScene } from "@/components/motion/login/OrbitScene";
 import { safeNextPath } from "@/domain/navigation";
 import { LoginForm } from "./login-form";
 
@@ -13,17 +13,15 @@ async function LoginFormWithNext({ searchParams }: Pick<PageProps<"/login">, "se
   return <LoginForm next={safeNextPath(next)} deleted={conta === "excluida"} ended={sessao === "encerrada"} />;
 }
 
+/** The orbit stage stays put while the form, which depends on the address, streams in. */
 export default function LoginPage(props: PageProps<"/login">) {
   return (
-    <Shell center>
-      <section className="flex flex-col gap-6">
-        <h1 className="text-3xl font-extrabold tracking-tight">Entrar</h1>
-        <div className="card-surface p-6">
-          <Suspense fallback={<LoginForm next="/" />}>
-            <LoginFormWithNext searchParams={props.searchParams} />
-          </Suspense>
-        </div>
-      </section>
-    </Shell>
+    <main className="flex-1">
+      <OrbitScene>
+        <Suspense fallback={<LoginForm next="/" />}>
+          <LoginFormWithNext searchParams={props.searchParams} />
+        </Suspense>
+      </OrbitScene>
+    </main>
   );
 }

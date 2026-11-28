@@ -1,0 +1,48 @@
+/* "luzes passeando no fundo" from style.css: six blurred spots in screen blend. */
+.lights {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  will-change: transform;
+}
+.lights i {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(52px);
+  mix-blend-mode: screen;
+  will-change: transform, opacity;
+}
+.lights-l1 { width: 260px; height: 260px; left: -80px; top: -40px; background: var(--primary); opacity: .75; animation: lights-la 16s ease-in-out infinite; }
+.lights-l2 { width: 220px; height: 220px; right: -90px; top: 120px; background: var(--primary-glow); opacity: .55; animation: lights-lb 19s ease-in-out infinite; }
+.lights-l3 { width: 180px; height: 180px; left: 90px; top: 230px; background: var(--primary); opacity: .45; animation: lights-lc 23s ease-in-out infinite; }
+.lights-l4 { width: 140px; height: 140px; left: 150px; top: 40px; background: var(--mint); opacity: .22; animation: lights-lb 27s ease-in-out infinite reverse; }
+.lights-l5 { width: 240px; height: 240px; right: -60px; bottom: 120px; background: var(--primary-deep); opacity: .9; animation: lights-la 21s ease-in-out infinite reverse; }
+.lights-l6 { width: 160px; height: 160px; left: -50px; bottom: 260px; background: var(--primary-glow); opacity: .35; animation: lights-lc 18s ease-in-out infinite; }
+
+@keyframes lights-la {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(110px, 70px) scale(1.2); }
+  66% { transform: translate(30px, 160px) scale(.85); }
+}
+@keyframes lights-lb {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  40% { transform: translate(-120px, 90px) scale(1.25); }
+  75% { transform: translate(-40px, -60px) scale(.9); }
+}
+@keyframes lights-lc {
+  0%, 100% { transform: translate(0, 0) scale(.9); }
+  50% { transform: translate(90px, -110px) scale(1.15); }
+}
+
+/* Loops stop while the tab is hidden. */
+:root[data-hidden] .lights i {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lights i {
+    animation: none;
+  }
+}

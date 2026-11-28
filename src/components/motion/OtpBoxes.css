@@ -1,0 +1,70 @@
+/* .otp and .otp-box in style.css. */
+.otp {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--length, 6), 1fr);
+  gap: 8px;
+  margin-bottom: 2px;
+}
+.otp-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  border: 0;
+  background: transparent;
+  z-index: 2;
+  cursor: text;
+  font-size: 16px;
+  color: transparent;
+  caret-color: transparent;
+}
+.otp-box {
+  position: relative;
+  height: 58px;
+  border-radius: 16px;
+  border: 1px solid var(--input);
+  background: var(--background);
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+  font-weight: 700;
+  transition: border-color .2s, box-shadow .2s, background .3s;
+}
+.otp-active {
+  border-color: var(--primary-glow);
+  box-shadow: var(--shadow-glow-sm);
+}
+.otp-active::after {
+  content: "";
+  width: 2px;
+  height: 24px;
+  border-radius: 1px;
+  background: var(--primary-glow);
+  animation: otp-caret 1s steps(1) infinite;
+}
+@keyframes otp-caret {
+  50% { opacity: 0; }
+}
+.otp-digit {
+  animation: pop .4s var(--motion-spring);
+}
+.otp-err .otp-box {
+  border-color: var(--destructive);
+}
+.otp-ok .otp-box {
+  border-color: var(--mint);
+  background: color-mix(in oklab, var(--mint) 14%, var(--background));
+  transition-delay: calc(var(--i) * 55ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .otp-digit,
+  .otp-active::after {
+    animation: none;
+  }
+  .otp-ok .otp-box {
+    transition-delay: 0s;
+  }
+}
