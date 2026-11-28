@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import { answerClosingAction, closeOutingAction, leaveOutingAction, removeParticipantAction, requestClosingAction, type LifecycleState } from "./lifecycle-actions";
+import { answerClosingAction, answerOwnershipAction, cancelOwnershipAction, closeOutingAction, leaveOutingAction, offerOwnershipAction, removeParticipantAction, requestClosingAction, type LifecycleState } from "./lifecycle-actions";
 
 /** A button that asks "are you sure?" before running the action, and shows the rule's message when it refuses. */
 function ConfirmAction({
@@ -134,6 +134,67 @@ export function ClosingVoteAnswer({ outingId }: { outingId: string }) {
           Não aceito
         </Button>
       </div>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function OfferOwnershipButton({ outingId, personId, name }: { outingId: string; personId: string; name: string }) {
+  return (
+    <ConfirmAction
+      label="Passar o rolê"
+      confirmLabel="Sim, oferecer"
+      question={`Oferecer o rolê para ${name}? A pessoa precisa aceitar; até lá, você continua como dono. Quem assume cobra, encerra e decide o rolê.`}
+      variant="ghost"
+      size="sm"
+      run={() => offerOwnershipAction(outingId, personId)}
+    />
+  );
+}
+
+/** The open offer of the outing: the chosen person answers it, and the owner can take it back. */
+export function OwnershipOffer({ outingId, transferId, fromName, toName, forMe }: { outingId: string; transferId: string; fromName: string; toName: string; forMe: boolean }) {
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  function run(work: () => Promise<LifecycleState>) {
+    setError(null);
+    startTransition(async () => {
+      const result = await work();
+      if (result.error) setError(result.error);
+    });
+  }
+
+  return (
+    <div className="card-surface flex flex-col gap-3 p-5">
+      {forMe ? (
+        <>
+          <p className="text-sm">
+            <span className="font-semibold">{fromName}</span> quer passar este rolê para você. Quem é dono cobra, encerra e decide o rolê. Aceita?
+          </p>
+          <div className="flex gap-2">
+            <Button type="button" disabled={pending} onClick={() => run(() => answerOwnershipAction(outingId, transferId, true))}>
+              Aceitar
+            </Button>
+            <Button type="button" variant="secondary" disabled={pending} onClick={() => run(() => answerOwnershipAction(outingId, transferId, false))}>
+              Recusar
+            </Button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="text-sm">
+            Você ofereceu o rolê para <span className="font-semibold">{toName}</span> e espera a resposta. Até lá, você continua como dono.
+          </p>
+          <Button type="button" variant="secondary" className="self-start" disabled={pending} onClick={() => run(() => cancelOwnershipAction(outingId, transferId))}>
+            Cancelar oferta
+          </Button>
+        </>
+      )}
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}

@@ -3,10 +3,12 @@ import { DomainError } from "@/domain/domain-error";
 
 const auth = vi.hoisted(() => ({ getRenderProfile: vi.fn() }));
 const lifecycle = vi.hoisted(() => ({ closeOuting: vi.fn(), leaveOuting: vi.fn(), removeParticipant: vi.fn() }));
+const ownership = vi.hoisted(() => ({ offerOwnership: vi.fn(), cancelOwnershipOffer: vi.fn(), answerOwnership: vi.fn() }));
 const votes = vi.hoisted(() => ({ requestClosing: vi.fn(), answerClosing: vi.fn() }));
 vi.mock("@/server/auth", () => auth);
 vi.mock("@/server/outing-lifecycle", () => lifecycle);
 vi.mock("@/server/closing-votes", () => votes);
+vi.mock("@/server/ownership", () => ownership);
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({
   redirect: (path: string) => {
@@ -64,5 +66,25 @@ describe("votação de encerramento", () => {
     votes.answerClosing.mockRejectedValue(new DomainError("not_a_voter", "Só quem tem a receber neste rolê responde, e uma vez."));
     expect(await actions.answerClosingAction(outingId, true)).toEqual({ error: "Só quem tem a receber neste rolê responde, e uma vez." });
     expect(await actions.requestClosingAction("x")).toEqual({ error: "Rolê não encontrado." });
+  });
+});
+
+describe("delegar o rolê", () => {
+  const offerId = "33333333-3333-4333-8333-333333333333";
+
+  it("oferece, cancela e responde em nome de quem está logado", async () => {
+    expect(await actions.offerOwnershipAction(outingId, targetId)).toEqual({});
+    expect(ownership.offerOwnership).toHaveBeenCalledWith("p1", outingId, targetId);
+    expect(await actions.cancelOwnershipAction(outingId, offerId)).toEqual({});
+    expect(ownership.cancelOwnershipOffer).toHaveBeenCalledWith("p1", outingId, offerId);
+    expect(await actions.answerOwnershipAction(outingId, offerId, true)).toEqual({});
+    expect(ownership.answerOwnership).toHaveBeenCalledWith("p1", outingId, offerId, true);
+  });
+
+  it("devolve a mensagem da regra e recusa identificador inválido", async () => {
+    ownership.offerOwnership.mockRejectedValue(new DomainError("target_without_account", "Só uma pessoa com conta pode virar dona do rolê."));
+    expect(await actions.offerOwnershipAction(outingId, targetId)).toEqual({ error: "Só uma pessoa com conta pode virar dona do rolê." });
+    expect((await actions.answerOwnershipAction(outingId, "x", true)).error).toBeDefined();
+    expect(ownership.answerOwnership).not.toHaveBeenCalled();
   });
 });

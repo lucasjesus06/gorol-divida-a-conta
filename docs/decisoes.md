@@ -210,6 +210,14 @@ Há três níveis de configuração, todos em telas do aplicativo:
 - **Várias chaves:** cada pessoa guarda **até 5**, e **uma fica "Em uso"**: é a que quem precisa pagar recebe. Em Configurações → Chaves Pix dá para **adicionar**, **escolher qual usar** e **remover**. A primeira chave vira a em uso; **a última chave não sai** (é preciso ter onde receber); remover a em uso passa a vez para a mais antiga; a mesma chave não entra duas vezes.
 - **As chaves ficam numa tabela só para o servidor** (nenhuma permissão de leitura para o usuário). As chaves que já existiam foram **copiadas** como a em uso; **as colunas antigas em `people` continuam na tabela, sem uso**, e só serão apagadas numa migração separada, depois de conferido. A exclusão de conta apaga todas as chaves, e o arquivo de dados lista todas.
 
+### Delegar o rolê (trocar de dono)
+
+- O **dono** do rolê aberto pode **passar o rolê** para outra pessoa em **Participantes → "Passar o rolê"**. Só vale para quem **tem conta**, está **confirmada** no rolê e ainda nele; **uma oferta por vez**.
+- A pessoa recebe um **aviso** e vê um cartão no rolê com **Aceitar** ou **Recusar**. Até aceitar, **nada muda**: o dono continua dono, e pode **cancelar** a oferta. Ao aceitar, os dois papéis **trocam de uma vez** (nunca há dois donos nem nenhum), o antigo dono vira membro (e pode sair do rolê se não tiver pendências), e os **outros participantes são avisados**.
+- Uma oferta deixa de valer se o rolê for encerrado, ou se quem oferece ou quem recebe deixar o rolê ou a plataforma. As ofertas são guardadas em `ownership_transfers` e **lidas e escritas só pelo servidor**.
+- **Quando o dono é removido pela limpeza de dados** (painel do super admin), o rolê aberto passa **automaticamente** para a pessoa com conta que **mais registrou despesas** no rolê (empate: a mais antiga); essa pessoa **é avisada**. Sem ninguém com conta, o rolê é encerrado.
+- **Fora desta entrega:** o super admin escolher o novo dono no painel e a delegação de rolê encerrado.
+
 ### Despesa sem divisão e rolê sozinho
 
 - **Despesa "sem divisão":** ao registrar, a divisão pode ser **"Definir depois"**. A despesa guarda descrição, valor, data e **quem pagou**, mas **ninguém assume parte**: ela **não entra em saldo, rota, cobrança nem Resumo** e aparece na lista como **"Falta dividir"**. Para dividir, abre-se a despesa e usa-se **"Dividir despesa"** (uma nova versão, como numa correção), pelo **dono do rolê ou por quem a registrou**. Despesa sem divisão não pode ser contestada, e um **pedido para virar pagante** sempre leva a divisão.

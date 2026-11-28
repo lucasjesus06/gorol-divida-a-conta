@@ -26,7 +26,8 @@ import { getClosingVote, type ClosingVoteView } from "@/server/closing-votes";
 import { CLOSING_VOTE_DAYS } from "@/domain/closing-vote";
 import { getEffectiveSettings, getOutingSettings, type OutingSettingsView } from "@/server/outing-settings";
 import { SettingsForm } from "./settings-form";
-import { ClosingVoteAnswer, CloseOutingButton, LeaveOutingButton, RemoveParticipantButton, RequestClosingButton } from "./lifecycle-controls";
+import { ClosingVoteAnswer, CloseOutingButton, LeaveOutingButton, OfferOwnershipButton, OwnershipOffer, RemoveParticipantButton, RequestClosingButton } from "./lifecycle-controls";
+import { getOwnershipState } from "@/server/ownership";
 import { getPhotoUrls, listFiles, type FileView } from "@/server/files";
 import { FileList } from "@/components/files/FileList";
 import { formatFileSize } from "@/domain/file-rules";
@@ -536,7 +537,7 @@ function SettlementsView({ outing, balances, me, route }: { outing: OutingDetail
   );
 }
 
-function Participants({ outing, payerIds, photos }: { outing: OutingDetail; payerIds: Set<string>; photos: Map<string, string> }) {
+function Participants({ outing, payerIds, photos, candidates }: { outing: OutingDetail; payerIds: Set<string>; photos: Map<string, string>; candidates: Set<string> }) {
   const isAdmin = outing.role === "admin";
 
   return (
@@ -562,6 +563,7 @@ function Participants({ outing, payerIds, photos }: { outing: OutingDetail; paye
               {outing.role === "admin" && participant.joined && participant.role !== "admin" && !payerIds.has(participant.personId) && (
                 <PayerButton outingId={outing.id} personId={participant.personId} />
               )}
+              {candidates.has(participant.personId) && <OfferOwnershipButton outingId={outing.id} personId={participant.personId} name={participant.displayName} />}
               {isAdmin && outing.status === "active" && participant.joined && participant.role !== "admin" && (
                 <RemoveParticipantButton outingId={outing.id} personId={participant.personId} name={participant.displayName} />
               )}
@@ -653,10 +655,11 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
     view === "ajustes" && isAdmin ? getOutingSettings(profile.personId, id) : null,
     view === "participantes" ? getPhotoUrls(profile.personId, outing.participants.map((participant) => participant.personId)) : new Map<string, string>(),
   ]);
-  const [closeBlockers, receipts, partnerId] = await Promise.all([
+  const [closeBlockers, receipts, partnerId, ownership] = await Promise.all([
     isAdmin && view === "resumo" && outing.status === "active" ? getCloseBlockers(profile.personId, id) : null,
     view === "pagamentos" ? listFiles(profile.personId, "payment_receipt", id, payments.map((payment) => payment.id)) : [],
     view === "pagamentos" ? getActivePartnerId(profile.personId) : null,
+    getOwnershipState(profile.personId, id),
   ]);
   const suggestedRoute = effective?.suggestedRoute === "manual" ? "manual" : "inteligente";
   const voteDays = effective?.voteDays ?? CLOSING_VOTE_DAYS;
@@ -669,6 +672,9 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
         backHref="/roles"
         actions={<Pill>{outing.status === "closed" ? "Encerrado" : kindLabels[outing.kind]}</Pill>}
       />
+      {ownership.pending && outing.status === "active" && (
+        <OwnershipOffer outingId={outing.id} transferId={ownership.pending.id} fromName={ownership.pending.fromName} toName={ownership.pending.toName} forMe={ownership.pending.toId === profile.personId} />
+      )}
       <Tabs outingId={outing.id} view={view} isAdmin={isAdmin} />
       {view === "resumo" && <Summary outing={outing} pendingRequests={pendingRequests} expenses={expenses} pendingPayerRequests={payerRequests.filter((request) => request.status === "pending").length} paymentsToConfirm={payments.filter((payment) => payment.canResolve).length} closeBlockers={closeBlockers} closingVote={closingVote} voteDays={voteDays} />}
       {view === "despesas" && <ExpensesView outing={outing} expenses={expenses} canRegister={payerIds.has(profile.personId)} requests={payerRequests} bills={bills} />}
@@ -684,7 +690,7 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
           defaults={{ toId: typeof query.para === "string" ? query.para : undefined, amount: typeof query.valor === "string" ? query.valor : undefined }}
         />
       )}
-      {view === "participantes" && <Participants outing={outing} payerIds={payerIds} photos={photos} />}
+      {view === "participantes" && <Participants outing={outing} payerIds={payerIds} photos={photos} candidates={new Set(ownership.candidates)} />}
       {view === "convite" && <Invite outing={outing} personId={profile.personId} />}
       {view === "ajustes" && outingSettings && <SettingsForm outingId={outing.id} view={outingSettings as OutingSettingsView} />}
     </>
