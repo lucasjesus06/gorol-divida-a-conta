@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { confirmUploadAction, requestUploadAction } from "@/app/(app)/arquivos/actions";
+import { ConfirmCancel } from "@/components/forms/ConfirmCancel";
 import { Button } from "@/components/ui/button";
 import { inputClass } from "@/components/ui/field-styles";
 import { describeUnderTotal, readBillDocument, type BillDraft } from "@/domain/bill-document";
@@ -12,6 +12,7 @@ import { suggestedServiceCharge } from "@/domain/outing-settings";
 import { readDocumentText } from "@/lib/ocr/read-document";
 import { takePendingDocument } from "@/lib/pending-document";
 import { createSupabaseUploadClient } from "@/lib/supabase/browser";
+import { useClearOnLeave } from "@/lib/use-clear-on-leave";
 import { openBillAction, type BillFormState } from "../actions";
 
 const money = (cents: number | null) => (cents === null ? "" : (cents / 100).toFixed(2).replace(".", ","));
@@ -62,7 +63,23 @@ export function BillForm({
     }
   }
 
-  const [state, action, pending] = useActionState<BillFormState, FormData>(async (previous, formData) => {
+  // A new key after every clear: reusing the old one would make the next bill look like a repeat of the last.
+  const [key, setKey] = useState(idempotencyKey);
+  function clear() {
+    form.current?.reset();
+    setKey(crypto.randomUUID());
+    setMode("direct");
+    setRows(3);
+    setDocument(null);
+    setDraft(null);
+    setReading(null);
+    setDescribe(false);
+    setDescribed({ describedCents: 0, undescribedCents: 0, error: "" });
+    setFormKey((current) => current + 1);
+  }
+  const track = useClearOnLeave(clear);
+
+  const open = async (previous: BillFormState, formData: FormData) => {
     if (document) formData.set("keepOpen", "1");
     const result = await openBillAction(previous, formData);
     if (result.billId && document) {
@@ -70,7 +87,8 @@ export function BillForm({
       router.push(`/roles/${outingId}/contas/${result.billId}`);
     }
     return result;
-  }, {});
+  };
+  const [state, action, pending] = useActionState<BillFormState, FormData>(track(open), {});
 
   async function readNote(file: File) {
     setReading(0);
@@ -138,7 +156,7 @@ export function BillForm({
   return (
     <form ref={form} action={action} className="flex flex-col gap-5" onChange={describingSlip ? updateDescribed : undefined}>
       <input type="hidden" name="outingId" value={outingId} />
-      <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
+      <input type="hidden" name="idempotencyKey" value={key} />
       <input type="hidden" name="mode" value={mode} />
       {describingSlip && <input type="hidden" name="slipTotal" value={money(slip)} />}
 
@@ -294,9 +312,7 @@ export function BillForm({
         <Button type="submit" className="flex-1" disabled={pending}>
           {mode === "direct" ? "Lançar" : "Abrir conta"}
         </Button>
-        <Button asChild variant="secondary">
-          <Link href={`/roles/${outingId}?visao=despesas`}>Cancelar</Link>
-        </Button>
+        <ConfirmCancel href={`/roles/${outingId}?visao=despesas`} onDiscard={clear} />
       </div>
     </form>
   );

@@ -1,9 +1,10 @@
 "use client";
 
-import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
+import { ConfirmCancel } from "@/components/forms/ConfirmCancel";
 import { Button } from "@/components/ui/button";
 import { inputClass } from "@/components/ui/field-styles";
+import { useClearOnLeave } from "@/lib/use-clear-on-leave";
 import { requestPayerAction, saveExpenseAction, type ExpenseFormState } from "./actions";
 
 export type FormPerson = { personId: string; name: string; isPayer: boolean };
@@ -38,16 +39,26 @@ export function ExpenseForm({
   people: FormPerson[];
   defaults: ExpenseFormDefaults;
 }) {
-  const [state, action, pending] = useActionState<ExpenseFormState, FormData>(intent === "request" ? requestPayerAction : saveExpenseAction, {});
+  const form = useRef<HTMLFormElement>(null);
   const payers = people.filter((person) => person.isPayer);
   const initialPayers = Object.keys(defaults.payers);
   const [multi, setMulti] = useState(initialPayers.length > 1);
   const [method, setMethod] = useState(defaults.method);
+  // A new key after every clear: reusing the old one would make the next expense look like a repeat of the last.
+  const [key, setKey] = useState(idempotencyKey);
+  const clear = () => {
+    form.current?.reset();
+    setKey(crypto.randomUUID());
+    setMulti(initialPayers.length > 1);
+    setMethod(defaults.method);
+  };
+  const track = useClearOnLeave(clear);
+  const [state, action, pending] = useActionState<ExpenseFormState, FormData>(track(intent === "request" ? requestPayerAction : saveExpenseAction), {});
 
   return (
-    <form action={action} className="flex flex-col gap-5">
+    <form ref={form} action={action} className="flex flex-col gap-5">
       <input type="hidden" name="outingId" value={outingId} />
-      <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
+      <input type="hidden" name="idempotencyKey" value={key} />
       {defaults.expenseId && <input type="hidden" name="expenseId" value={defaults.expenseId} />}
 
       {intent === "request" && targetExpenses.length > 0 && (
@@ -166,9 +177,7 @@ export function ExpenseForm({
         <Button type="submit" className="flex-1" disabled={pending}>
           {intent === "request" ? "Enviar pedido ao dono" : defaults.expenseId ? "Salvar correção" : "Registrar despesa"}
         </Button>
-        <Button asChild variant="secondary">
-          <Link href={cancelHref}>Cancelar</Link>
-        </Button>
+        <ConfirmCancel href={cancelHref} onDiscard={clear} />
       </div>
     </form>
   );

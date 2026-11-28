@@ -1,16 +1,19 @@
 "use client";
 
-import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useRef } from "react";
+import { ConfirmCancel } from "@/components/forms/ConfirmCancel";
 import { Button } from "@/components/ui/button";
 import { inputClass } from "@/components/ui/field-styles";
+import { useClearOnLeave } from "@/lib/use-clear-on-leave";
 import { saveExpenseListAction, type ExpenseFormState } from "../actions";
 
 export function ExpenseListForm({ outingId, cancelHref }: { outingId: string; cancelHref: string }) {
-  const [state, action, pending] = useActionState<ExpenseFormState, FormData>(saveExpenseListAction, {});
+  const form = useRef<HTMLFormElement>(null);
+  const track = useClearOnLeave(() => form.current?.reset());
+  const [state, action, pending] = useActionState<ExpenseFormState, FormData>(track(saveExpenseListAction), {});
 
   return (
-    <form action={action} className="flex flex-col gap-4">
+    <form ref={form} action={action} className="flex flex-col gap-4">
       <input type="hidden" name="outingId" value={outingId} />
       <label className="flex flex-col gap-2 text-sm font-medium">
         Uma despesa por linha: descrição e valor
@@ -26,9 +29,7 @@ export function ExpenseListForm({ outingId, cancelHref }: { outingId: string; ca
         <Button type="submit" className="flex-1" disabled={pending}>
           Anotar despesas
         </Button>
-        <Button asChild variant="secondary">
-          <Link href={cancelHref}>Cancelar</Link>
-        </Button>
+        <ConfirmCancel href={cancelHref} onDiscard={() => form.current?.reset()} />
       </div>
     </form>
   );
