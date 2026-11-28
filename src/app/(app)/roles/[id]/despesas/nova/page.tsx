@@ -40,6 +40,7 @@ async function NewExpense({ params }: Pick<PageProps<"/roles/[id]/despesas/nova"
       <div className="card-surface p-6">
         {canRegister ? (
           <ExpenseForm
+            cancelHref={`/roles/${id}?visao=despesas`}
             outingId={id}
             me={profile.personId}
             idempotencyKey={crypto.randomUUID()}

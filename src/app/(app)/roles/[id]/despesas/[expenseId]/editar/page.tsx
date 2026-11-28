@@ -39,6 +39,7 @@ async function EditExpense({ params }: Pick<PageProps<"/roles/[id]/despesas/[exp
       <div className="card-surface p-6">
         {expense.canChange ? (
           <ExpenseForm
+            cancelHref={`/roles/${id}/despesas/${expenseId}`}
             outingId={id}
             me={profile.personId}
             idempotencyKey={crypto.randomUUID()}
