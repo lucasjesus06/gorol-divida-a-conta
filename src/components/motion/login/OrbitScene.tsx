@@ -273,27 +273,27 @@ export function OrbitScene({ children }: { children: ReactNode }) {
 
   return (
     <div className={cn("orbit-screen", splashing && "orbit-splashing", warping && "orbit-warping")}>
-      <div aria-hidden className={"orbit-page-glow"} />
+      <div aria-hidden className="orbit-page-glow" />
       <BackgroundLights ref={lights} />
-      <div aria-hidden className={"orbit-hero"}>
-        <div ref={orbit} className={"orbit"}>
+      <div aria-hidden className="orbit-hero">
+        <div ref={orbit} className="orbit">
           {ITEMS.map(([type, letter, hue], index) => (
             <OrbitItem key={index} type={type} letter={letter} hue={hue} />
           ))}
           {Array.from({ length: STAR_COUNT }, (_, index) => (
-            <i key={`star-${index}`} className={"orbit-star"} />
+            <i key={`star-${index}`} className="orbit-star" />
           ))}
         </div>
         <div className={cn("orbit-logo-base", splashing && "orbit-center")}>
-          <div ref={logo} className={"orbit-logo"} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
+          <div ref={logo} className="orbit-logo" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
             <span className={cn("orbit-dia", "orbit-dia-mint")} />
             <span className={cn("orbit-dia", "orbit-dia-grad")} />
-            <span className={"orbit-g"}>G</span>
+            <span className="orbit-g">G</span>
           </div>
         </div>
       </div>
-      <div className={"orbit-bottom"}>
-        <div className={"orbit-bottom-inner"}>
+      <div className="orbit-bottom">
+        <div className="orbit-bottom-inner">
           <OrbitControlContext.Provider value={control}>
             <LoginIntroContext.Provider value={entered}>{children}</LoginIntroContext.Provider>
           </OrbitControlContext.Provider>

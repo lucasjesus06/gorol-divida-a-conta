@@ -9,12 +9,12 @@ import "./BackgroundLights.css";
 export function BackgroundLights({ ref, className, scale, fixed }: { ref?: Ref<HTMLDivElement>; className?: string; scale?: number; /** Stays put while the page scrolls. */ fixed?: boolean }) {
   return (
     <div ref={ref} aria-hidden className={cn("lights", className)} style={{ ...(scale ? { transform: `scale(${scale})` } : {}), ...(fixed ? { position: "fixed" } : {}) }}>
-      <i className={"lights-l1"} />
-      <i className={"lights-l2"} />
-      <i className={"lights-l3"} />
-      <i className={"lights-l4"} />
-      <i className={"lights-l5"} />
-      <i className={"lights-l6"} />
+      <i className="lights-l1" />
+      <i className="lights-l2" />
+      <i className="lights-l3" />
+      <i className="lights-l4" />
+      <i className="lights-l5" />
+      <i className="lights-l6" />
     </div>
   );
 }

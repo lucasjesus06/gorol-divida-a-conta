@@ -75,7 +75,7 @@ export function OtpBoxes({
         readOnly={success}
         aria-describedby={describedBy}
         aria-invalid={invalid || undefined}
-        className={"otp-input"}
+        className="otp-input"
       />
       {Array.from({ length }, (_, index) => {
         const digit = value[index] ?? "";
@@ -83,7 +83,7 @@ export function OtpBoxes({
         return (
           <span key={index} aria-hidden className={cn("otp-box", isActive && "otp-active")} style={{ ["--i" as string]: index }}>
             {digit && (
-              <span key={`${index}-${digit}`} className={"otp-digit"}>
+              <span key={`${index}-${digit}`} className="otp-digit">
                 {digit}
               </span>
             )}

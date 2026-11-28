@@ -101,7 +101,7 @@ function CodeForm({ email, next, orbit, inputRef }: { email: string; next: strin
           setShownError(null);
         }}
       />
-      <p id="login-erro" role="alert" className={"login-error"}>
+      <p id="login-erro" role="alert" className="login-error">
         {invalid ? verified.error : ""}
       </p>
       <Button type="submit" variant="hero" size="lg" loading={verifying} disabled={code.length < OTP_LENGTH || success} className={cn(success && "disabled:opacity-100")}>
@@ -149,8 +149,8 @@ function CodeStep({
 
   return (
     <div className={cn("login-step", shown && "login-active")} aria-hidden={!shown}>
-      <h1 className={"login-title"}>Código</h1>
-      <p className={"login-lead"}>
+      <h1 className="login-title">Código</h1>
+      <p className="login-lead">
         Enviamos um código para <b>{email}</b>.
       </p>
       <CodeForm key={sentAt} email={email} next={next} orbit={orbit} inputRef={input} />
@@ -233,7 +233,7 @@ export function LoginForm({ next, deleted, ended }: { next: string; deleted?: bo
             {sent.error}
           </p>
         )}
-        <Button type="submit" variant="hero" size="lg" loading={sending && !codeActive} className={"login-st"} style={rise(3)}>
+        <Button type="submit" variant="hero" size="lg" loading={sending && !codeActive} className="login-st" style={rise(3)}>
           Enviar código
         </Button>
         <p className={cn("login-foot", "login-st")} style={rise(4)}>

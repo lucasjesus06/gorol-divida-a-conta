@@ -1,6 +1,5 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { clearArrival, peekArrival, type ReadArrival } from "./arrival";
@@ -13,7 +12,11 @@ export function useArrival() {
   return useContext(ArrivalContext);
 }
 
-function Screen({ children, className }: { children: ReactNode; className?: string }) {
+/**
+ * Every screen arrives the same way: it grows from .92, comes out of focus and its blocks rise one after the
+ * other. It is mounted again on each navigation (by the template of the app, or by the page that uses it).
+ */
+export function ScreenEnter({ children, className }: { children: ReactNode; className?: string }) {
   // Read once, when the screen mounts: the mark belongs to this navigation only.
   const [arrival] = useState(peekArrival);
   useEffect(() => clearArrival(), []);
@@ -21,24 +24,11 @@ function Screen({ children, className }: { children: ReactNode; className?: stri
   return (
     <ArrivalContext.Provider value={arrival}>
       {arrival?.kind === "warp" && (
-        <div aria-hidden className={"se-flash"} style={{ animationDelay: `-${arrival.elapsed}ms` }} />
+        <div aria-hidden className="se-flash" style={{ animationDelay: `-${arrival.elapsed}ms` }} />
       )}
       <div data-arrival={arrival?.kind} className={cn("motion-screen motion-behind", className)}>
         {children}
       </div>
     </ArrivalContext.Provider>
-  );
-}
-
-/**
- * Every screen arrives the same way: it grows from .92, comes out of focus and its blocks rise one after the
- * other. The screen is remounted on each new address, so the arrival plays again on every navigation.
- */
-export function ScreenEnter({ children, className }: { children: ReactNode; className?: string }) {
-  const pathname = usePathname();
-  return (
-    <Screen key={pathname} className={className}>
-      {children}
-    </Screen>
   );
 }
