@@ -23,12 +23,12 @@ async function assertSuperAdmin(adminId: string) {
 async function handovers(personId: string, owned: { id: string; name: string }[]) {
   const found = await Promise.all(owned.map(async (outing) => ({ name: outing.name, successor: await asService(() => outingSuccessor(getDb(), outing.id, personId)) })));
   return {
-    outingsWithoutSuccessor: found.filter((entry) => entry.successor === null).map((entry) => entry.name),
+    closures: found.filter((entry) => entry.successor === null).map((entry) => entry.name),
     handovers: found.flatMap((entry) => (entry.successor ? [`${entry.name} passa para ${entry.successor.name}`] : [])),
   };
 }
 
-async function loadTarget(adminId: string, personId: string): Promise<RemovalTarget & { handovers: string[]; userId: string | null; name: string; phone: string }> {
+async function loadTarget(adminId: string, personId: string): Promise<RemovalTarget & { handovers: string[]; closures: string[]; userId: string | null; name: string; phone: string }> {
   const [person] = await asService(() =>
     getDb()
       .select({ userId: people.userId, name: people.displayName, phone: people.phone, revokedAt: people.accessRevokedAt, anonymizedAt: people.anonymizedAt })
@@ -57,7 +57,7 @@ async function loadTarget(adminId: string, personId: string): Promise<RemovalTar
   };
 }
 
-export type RemovalPreview = { name: string; /** Open outings nobody can take over: they block cleaning the data. */ outingsWithoutSuccessor: string[]; /** Open outings that pass to another member when the data is cleaned. */ handovers: string[]; /** What stays open with other people, to read before deciding. */ openItems: string[] };
+export type RemovalPreview = { name: string; /** Open outings nobody can take over: they are closed when the data is cleaned. */ closures: string[]; /** Open outings that pass to another member when the data is cleaned. */ handovers: string[]; /** What stays open with other people, to read before deciding. */ openItems: string[] };
 
 /** What the admin should know before banning or cleaning someone: what stays open and whether cleaning is possible. */
 export async function previewRemoval(adminId: string, personId: string): Promise<RemovalPreview> {
@@ -69,7 +69,7 @@ export async function previewRemoval(adminId: string, personId: string): Promise
     ...(input.pendingPayments > 0 ? [`${input.pendingPayments} pagamento(s) esperando confirmação`] : []),
     ...(input.openBills > 0 ? [`${input.openBills} conta(s) por consumo aberta(s)`] : []),
   ];
-  return { name: target.name, outingsWithoutSuccessor: target.outingsWithoutSuccessor, handovers: target.handovers, openItems };
+  return { name: target.name, closures: target.closures, handovers: target.handovers, openItems };
 }
 
 async function record(personId: string, adminId: string, action: "drop" | "ban" | "unban" | "erase") {

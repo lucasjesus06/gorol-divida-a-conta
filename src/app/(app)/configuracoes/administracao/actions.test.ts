@@ -74,8 +74,8 @@ describe("derrubar, banir e limpar", () => {
   const personId = "11111111-1111-4111-8111-111111111111";
 
   it("mostra a prévia antes de decidir", async () => {
-    removal.previewRemoval.mockResolvedValue({ name: "Maria", outingsWithoutSuccessor: [], handovers: [], openItems: ["acerto em aberto com Caio"] });
-    expect(await previewRemovalAction({}, form({ personId }))).toEqual({ preview: { name: "Maria", outingsWithoutSuccessor: [], handovers: [], openItems: ["acerto em aberto com Caio"] } });
+    removal.previewRemoval.mockResolvedValue({ name: "Maria", closures: [], handovers: [], openItems: ["acerto em aberto com Caio"] });
+    expect(await previewRemovalAction({}, form({ personId }))).toEqual({ preview: { name: "Maria", closures: [], handovers: [], openItems: ["acerto em aberto com Caio"] } });
     expect(removal.previewRemoval).toHaveBeenCalledWith("p1", personId);
   });
 
@@ -91,8 +91,8 @@ describe("derrubar, banir e limpar", () => {
   });
 
   it("devolve o aviso da regra e recusa identificador inválido", async () => {
-    removal.eraseData.mockRejectedValue(new DomainError("owns_outing", "É dona de um rolê aberto."));
-    expect(await eraseDataAction({}, form({ personId, confirmation: "LIMPAR" }))).toEqual({ error: "É dona de um rolê aberto." });
+    removal.eraseData.mockRejectedValue(new DomainError("removal_not_confirmed", "Digite LIMPAR para confirmar."));
+    expect(await eraseDataAction({}, form({ personId, confirmation: "LIMPAR" }))).toEqual({ error: "Digite LIMPAR para confirmar." });
     expect((await dropAccessAction({}, form({ personId: "x" }))).error).toBeDefined();
     expect(removal.dropAccess).toHaveBeenCalledTimes(0);
   });

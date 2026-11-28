@@ -21,8 +21,6 @@ export type RemovalTarget = {
   /** Banned: the access was taken away. */
   banned: boolean;
   anonymized: boolean;
-  /** Names of the open outings the person owns and that nobody with an account could take over. */
-  outingsWithoutSuccessor: string[];
 };
 
 function assertWho(target: RemovalTarget) {
@@ -56,11 +54,8 @@ export function assertCanBan(target: RemovalTarget, confirmation: string): void 
   assertWho(target);
 }
 
-/** Erasing hands the open outings of the person to the next member; with nobody to take one over it is refused. */
+/** Erasing hands the open outings of the person to the next member, or closes the ones nobody can take over. */
 export function assertCanErase(target: RemovalTarget, confirmation: string): void {
   assertWord(confirmation, ERASE_CONFIRMATION);
   assertWho(target);
-  if (target.outingsWithoutSuccessor.length > 0) {
-    throw new DomainError("owns_outing", `Esta pessoa é dona de ${target.outingsWithoutSuccessor.join(", ")} e não há outra pessoa com conta para assumir: encerre o rolê antes de limpar os dados.`);
-  }
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { assertCanBan, assertCanDrop, assertCanErase, type RemovalTarget } from "./access-removal";
 
-const target: RemovalTarget = { isSelf: false, isSuperAdmin: false, banned: false, anonymized: false, outingsWithoutSuccessor: [] };
+const target: RemovalTarget = { isSelf: false, isSuperAdmin: false, banned: false, anonymized: false };
 
 describe("quem pode ser alvo", () => {
   it("nunca o próprio admin, outro super administrador nem quem já teve os dados apagados", () => {
@@ -25,17 +25,12 @@ describe("banir", () => {
     expect(() => assertCanBan(target, "banir?")).toThrowError(expect.objectContaining({ code: "removal_not_confirmed" }));
     expect(() => assertCanBan(target, " BANIR ")).not.toThrow();
   });
-
-  it("vale também para quem é dono de rolê aberto sem sucessor", () => {
-    expect(() => assertCanBan({ ...target, outingsWithoutSuccessor: ["Churrasco"] }, "BANIR")).not.toThrow();
-  });
 });
 
 describe("limpar dados", () => {
-  it("exige a palavra LIMPAR e recusa dono de rolê aberto sem quem assuma", () => {
+  it("exige a palavra LIMPAR", () => {
     expect(() => assertCanErase(target, "BANIR")).toThrowError(expect.objectContaining({ code: "removal_not_confirmed" }));
     expect(() => assertCanErase(target, "LIMPAR")).not.toThrow();
-    expect(() => assertCanErase({ ...target, outingsWithoutSuccessor: ["Churrasco"] }, "LIMPAR")).toThrowError(expect.objectContaining({ code: "owns_outing" }));
   });
 
   it("vale para quem já está banido", () => {

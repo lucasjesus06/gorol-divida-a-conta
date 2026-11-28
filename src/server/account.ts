@@ -127,7 +127,7 @@ export async function anonymizePerson(personId: string): Promise<void> {
       const phone = placeholderPhone(personId, salt);
       await tx.update(people).set({ displayName: REMOVED_NAME, phone, nickname: null, pixKey: null, pixKeyType: null, accountApprovedAt: null, anonymizedAt: now }).where(eq(people.id, personId));
 
-      // An outing needs an owner: the ones the person owned pass to the next member, and the closed ones just lose theirs.
+      // An outing needs an owner: the ones the person owned pass to the next member (or are closed if nobody can take over), and the closed ones just lose theirs.
       const owned = await tx
         .select({ id: outingParticipants.id, outingId: outingParticipants.outingId, status: outings.status })
         .from(outingParticipants)
@@ -136,7 +136,8 @@ export async function anonymizePerson(personId: string): Promise<void> {
       for (const membership of owned) {
         const successor = membership.status === "active" ? await outingSuccessor(tx, membership.outingId, personId) : null;
         if (membership.status === "active" && !successor) {
-          throw new DomainError("owns_outing", "Este rolê aberto não tem outra pessoa com conta para assumir: encerre o rolê antes.");
+          // Nobody with an account can run it, and no admin can open someone else's outing: it is closed, and its history stays.
+          await tx.update(outings).set({ status: "closed", closedAt: now, closedBy: personId }).where(eq(outings.id, membership.outingId));
         }
         await tx.update(outingParticipants).set({ role: "member" }).where(eq(outingParticipants.id, membership.id));
         if (successor) {

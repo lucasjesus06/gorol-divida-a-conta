@@ -189,7 +189,6 @@ function RemovalPanel({ kind, personId, name, onCancel }: { kind: "ban" | "erase
     return look.error ? <ErrorLine message={look.error} /> : <p className="text-xs text-muted-foreground">Conferindo o que está em aberto…</p>;
   }
 
-  const blocked = kind === "erase" && preview.outingsWithoutSuccessor.length > 0;
   return (
     <form action={action} className="flex w-full flex-col gap-3 rounded-2xl border border-border p-4">
       <input type="hidden" name="personId" value={personId} />
@@ -217,8 +216,15 @@ function RemovalPanel({ kind, personId, name, onCancel }: { kind: "ban" | "erase
           </ul>
         </div>
       )}
-      {blocked && (
-        <p className="text-sm text-destructive">É dona de {preview.outingsWithoutSuccessor.join(", ")} e não há outra pessoa com conta para assumir: encerre o rolê antes de limpar os dados.</p>
+      {kind === "erase" && preview.closures.length > 0 && (
+        <div className="text-sm">
+          <p className="font-semibold">Rolês abertos que serão encerrados, porque não há outra pessoa com conta para assumir:</p>
+          <ul className="list-disc pl-5 text-muted-foreground">
+            {preview.closures.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </div>
       )}
       <label className="flex flex-col gap-2 text-sm font-medium">
         Para confirmar, digite {text.word}
@@ -229,7 +235,7 @@ function RemovalPanel({ kind, personId, name, onCancel }: { kind: "ban" | "erase
         <Button type="button" variant="ghost" onClick={onCancel}>
           Cancelar
         </Button>
-        <Button type="submit" variant="destructive" disabled={pending || blocked}>
+        <Button type="submit" variant="destructive" disabled={pending}>
           Confirmar
         </Button>
       </div>
