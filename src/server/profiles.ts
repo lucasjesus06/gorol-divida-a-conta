@@ -13,7 +13,7 @@ async function findProfile(userId: string): Promise<Profile | null> {
     .from(people)
     .where(eq(people.userId, userId))
     .limit(1);
-  return profile ? { personId: profile.personId, displayName: profile.displayName, anonymized: profile.anonymizedAt !== null } : null;
+  return profile ? { personId: profile.personId, displayName: profile.displayName, ...(profile.anonymizedAt ? { anonymized: true } : {}) } : null;
 }
 
 async function loadProfileImpl(userId: string): Promise<Profile | null> {
