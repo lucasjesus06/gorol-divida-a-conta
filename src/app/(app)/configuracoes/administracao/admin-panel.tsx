@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { startTransition, useActionState, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { inputClass } from "@/components/ui/field-styles";
 import {
@@ -127,13 +127,13 @@ function ErrorLine({ message }: { message?: string }) {
 }
 
 /** Derrubar acesso: one click; the person only has to log in again. */
-export function DropAccessButton({ personId }: { personId: string }) {
+export function DropAccessButton({ personId, onStart }: { personId: string; onStart?: () => void }) {
   const [state, action, pending] = useActionState<AdminActionState, FormData>(dropAccessAction, {});
 
   return (
     <form action={action} className="flex flex-col items-end gap-1">
       <input type="hidden" name="personId" value={personId} />
-      <Button type="submit" variant="secondary" size="sm" disabled={pending} aria-label="Derrubar o acesso: a pessoa terá de entrar de novo">
+      <Button type="submit" variant="secondary" size="sm" disabled={pending} onClick={onStart} aria-label="Derrubar o acesso: a pessoa terá de entrar de novo">
         Derrubar acesso
       </Button>
       <ErrorLine message={state.error} />
@@ -172,26 +172,24 @@ const copy = {
   },
 } as const;
 
-/** Banir and Limpar dados: shows what stays open first, then asks for the typed word. */
-export function RemovalAction({ kind, personId, name }: { kind: "ban" | "erase"; personId: string; name: string }) {
-  const [look, lookAction, looking] = useActionState<RemovalPreviewState, FormData>(previewRemovalAction, {});
+/** Banir and Limpar dados: the panel opens already showing what stays open, then asks for the typed word. */
+function RemovalPanel({ kind, personId, name, onCancel }: { kind: "ban" | "erase"; personId: string; name: string; onCancel: () => void }) {
+  const [look, lookAction] = useActionState<RemovalPreviewState, FormData>(previewRemovalAction, {});
   const [state, action, pending] = useActionState<AdminActionState, FormData>(copy[kind].action, {});
-  const preview = look.preview;
   const text = copy[kind];
+  const preview = look.preview;
+
+  useEffect(() => {
+    const data = new FormData();
+    data.set("personId", personId);
+    startTransition(() => lookAction(data));
+  }, [lookAction, personId]);
 
   if (!preview) {
-    return (
-      <form action={lookAction} className="flex flex-col items-end gap-1">
-        <input type="hidden" name="personId" value={personId} />
-        <Button type="submit" variant="ghost" size="sm" disabled={looking}>
-          {text.open}
-        </Button>
-        <ErrorLine message={look.error} />
-      </form>
-    );
+    return look.error ? <ErrorLine message={look.error} /> : <p className="text-xs text-muted-foreground">Conferindo o que está em aberto…</p>;
   }
 
-  const blocked = kind === "erase" && preview.ownedActiveOutings.length > 0;
+  const blocked = kind === "erase" && preview.outingsWithoutSuccessor.length > 0;
   return (
     <form action={action} className="flex w-full flex-col gap-3 rounded-2xl border border-border p-4">
       <input type="hidden" name="personId" value={personId} />
@@ -209,15 +207,55 @@ export function RemovalAction({ kind, personId, name }: { kind: "ban" | "erase";
           </ul>
         </div>
       )}
-      {blocked && <p className="text-sm text-destructive">É dona de {preview.ownedActiveOutings.join(", ")}: o rolê precisa ser encerrado antes de limpar os dados.</p>}
+      {kind === "erase" && preview.handovers.length > 0 && (
+        <div className="text-sm">
+          <p className="font-semibold">Rolês abertos que mudam de dono:</p>
+          <ul className="list-disc pl-5 text-muted-foreground">
+            {preview.handovers.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {blocked && (
+        <p className="text-sm text-destructive">É dona de {preview.outingsWithoutSuccessor.join(", ")} e não há outra pessoa com conta para assumir: encerre o rolê antes de limpar os dados.</p>
+      )}
       <label className="flex flex-col gap-2 text-sm font-medium">
         Para confirmar, digite {text.word}
         <input name="confirmation" required autoComplete="off" className={inputClass} />
       </label>
       <ErrorLine message={state.error} />
-      <Button type="submit" variant="destructive" disabled={pending || blocked}>
-        Confirmar
-      </Button>
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="ghost" onClick={onCancel}>
+          Cancelar
+        </Button>
+        <Button type="submit" variant="destructive" disabled={pending || blocked}>
+          Confirmar
+        </Button>
+      </div>
     </form>
+  );
+}
+
+/** What can be done to one account. Only one panel is open at a time: choosing another action replaces it. */
+export function AccountActions({ personId, name, banned }: { personId: string; name: string; banned: boolean }) {
+  const [open, setOpen] = useState<"ban" | "erase" | null>(null);
+  const toggle = (kind: "ban" | "erase") => setOpen((current) => (current === kind ? null : kind));
+
+  return (
+    <div className="flex flex-col items-end gap-2">
+      <div className="flex flex-wrap items-start justify-end gap-2">
+        {banned ? <LiftBanButton personId={personId} /> : <DropAccessButton personId={personId} onStart={() => setOpen(null)} />}
+        {!banned && (
+          <Button type="button" variant="ghost" size="sm" aria-expanded={open === "ban"} onClick={() => toggle("ban")}>
+            {copy.ban.open}
+          </Button>
+        )}
+        <Button type="button" variant="ghost" size="sm" aria-expanded={open === "erase"} onClick={() => toggle("erase")}>
+          {copy.erase.open}
+        </Button>
+      </div>
+      {open && <RemovalPanel key={open} kind={open} personId={personId} name={name} onCancel={() => setOpen(null)} />}
+    </div>
   );
 }

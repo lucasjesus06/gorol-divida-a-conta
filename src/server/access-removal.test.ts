@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { accessBans, accessRemovals, people, superAdmins } from "@/db/schema";
+import { accessBans, accessRemovals, outingParticipants, outings, people, superAdmins } from "@/db/schema";
 import { approveAccount, createTestDatabase } from "@/test/database";
 
 const state = vi.hoisted(() => ({ strict: false, db: undefined as unknown, bans: [] as { id: string; ban: string }[], deleted: [] as string[], banError: false }));
@@ -139,7 +139,27 @@ describe("limpar dados", () => {
     expect(await actions()).toEqual(["erase"]);
   });
 
-  it("não apaga quem é dono de rolê aberto", async () => {
+  it("o rolê aberto do dono passa para o membro mais antigo com conta, e o rolê encerrado fica sem dono", async () => {
+    const [owner] = await db().insert(people).values({ displayName: "Caio", phone: "+5511999990002" }).returning();
+    await approveAccount(db(), owner.id);
+    const open = await outingsServer.createOuting({ personId: owner.id, displayName: "Caio" }, { name: "Praia", kind: "event" });
+    await outingsServer.addParticipant(owner.id, open, { name: "Maria", phone: "11999990001" });
+    const closed = await outingsServer.createOuting({ personId: owner.id, displayName: "Caio" }, { name: "Sítio", kind: "event" });
+    await db().update(outings).set({ status: "closed", closedAt: new Date() }).where(eq(outings.id, closed));
+
+    expect((await server.previewRemoval(admin, owner.id)).handovers).toEqual(["Praia passa para Maria"]);
+    await server.eraseData(admin, owner.id, "LIMPAR");
+
+    const rows = await db().select().from(outingParticipants);
+    const role = (outingId: string, personId: string) => rows.find((row) => row.outingId === outingId && row.personId === personId)?.role;
+    expect(role(open, maria)).toBe("admin");
+    expect(role(open, owner.id)).toBe("member");
+    expect(rows.filter((row) => row.outingId === closed && row.role === "admin")).toEqual([]);
+    expect(rows.find((row) => row.outingId === open && row.personId === owner.id)?.leftAt).toBeInstanceOf(Date);
+    expect(await actions()).toEqual(["erase"]);
+  });
+
+  it("não apaga quem é dono de rolê aberto em que não há outra pessoa com conta para assumir", async () => {
     const [owner] = await db().insert(people).values({ displayName: "Caio", phone: "+5511999990002" }).returning();
     await approveAccount(db(), owner.id);
     await outingsServer.createOuting({ personId: owner.id, displayName: "Caio" }, { name: "Praia", kind: "event" });
@@ -163,9 +183,10 @@ describe("quem pode", () => {
     expect(await actions()).toEqual([]);
   });
 
-  it("a prévia diz o que fica em aberto e quais rolês a pessoa administra", async () => {
+  it("a prévia diz o que fica em aberto e para quem vão os rolês que a pessoa administra", async () => {
     const preview = await server.previewRemoval(admin, admin);
-    expect(preview.ownedActiveOutings).toEqual(["Churrasco"]);
+    expect(preview.handovers).toEqual(["Churrasco passa para Maria"]);
+    expect(preview.outingsWithoutSuccessor).toEqual([]);
     expect((await server.previewRemoval(admin, maria)).openItems).toEqual([]);
   });
 });
