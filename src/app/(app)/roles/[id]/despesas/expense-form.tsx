@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { inputClass } from "@/components/ui/field-styles";
@@ -25,8 +26,11 @@ export function ExpenseForm({
   idempotencyKey,
   intent = "register",
   targetExpenses = [],
+  cancelHref,
 }: {
   outingId: string;
+  /** Where "Cancelar" goes: nothing typed here is saved. */
+  cancelHref: string;
   me: string;
   idempotencyKey: string;
   intent?: "register" | "request";
@@ -155,9 +159,14 @@ export function ExpenseForm({
           {state.error}
         </p>
       )}
-      <Button type="submit" disabled={pending}>
-        {intent === "request" ? "Enviar pedido ao dono" : defaults.expenseId ? "Salvar correção" : "Registrar despesa"}
-      </Button>
+      <div className="flex gap-2">
+        <Button type="submit" className="flex-1" disabled={pending}>
+          {intent === "request" ? "Enviar pedido ao dono" : defaults.expenseId ? "Salvar correção" : "Registrar despesa"}
+        </Button>
+        <Button asChild variant="secondary">
+          <Link href={cancelHref}>Cancelar</Link>
+        </Button>
+      </div>
     </form>
   );
 }

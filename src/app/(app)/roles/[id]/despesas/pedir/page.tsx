@@ -48,6 +48,7 @@ async function RequestPayer({ params }: Pick<PageProps<"/roles/[id]/despesas/ped
           <p className="text-sm">Você já é pagante: registre a despesa direto.</p>
         ) : (
           <ExpenseForm
+            cancelHref={`/roles/${id}?visao=despesas`}
             outingId={id}
             me={profile.personId}
             idempotencyKey={crypto.randomUUID()}

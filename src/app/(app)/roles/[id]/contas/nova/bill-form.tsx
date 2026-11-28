@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { confirmUploadAction, requestUploadAction } from "@/app/(app)/arquivos/actions";
@@ -289,9 +290,14 @@ export function BillForm({
           {state.error}
         </p>
       )}
-      <Button type="submit" disabled={pending}>
-        {mode === "direct" ? "Lançar" : "Abrir conta"}
-      </Button>
+      <div className="flex gap-2">
+        <Button type="submit" className="flex-1" disabled={pending}>
+          {mode === "direct" ? "Lançar" : "Abrir conta"}
+        </Button>
+        <Button asChild variant="secondary">
+          <Link href={`/roles/${outingId}?visao=despesas`}>Cancelar</Link>
+        </Button>
+      </div>
     </form>
   );
 }
