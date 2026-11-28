@@ -10,6 +10,10 @@ import { getIdentity, getRenderProfile } from "@/server/auth";
 import { getRelations, relationTotals } from "@/server/balances";
 import { countPendingJoinRequests } from "@/server/join";
 import { listOutings } from "@/server/outings";
+import { listMyAwaitingPayments } from "@/server/payments";
+import { getProfileCompletion } from "@/server/profiles";
+import { formatCents } from "@/domain/money";
+import { CompleteProfileCard } from "./complete-profile-card";
 import { InstallApp } from "./install-app";
 
 const kindLabels = { event: "Pontual", recurring: "Recorrente" } as const;
@@ -18,12 +22,14 @@ const RECENT_OUTINGS = 5;
 async function Dashboard() {
   const profile = await getRenderProfile();
   const identity = await getIdentity();
-  const [outings, canCreate, pendingJoins, admin, relations] = await Promise.all([
+  const [outings, canCreate, pendingJoins, admin, relations, awaiting, completion] = await Promise.all([
     listOutings(profile.personId),
     isApprovedPerson(profile.personId),
     countPendingJoinRequests(profile.personId),
     identity ? isSuperAdmin(identity.userId) : false,
     getRelations(profile.personId),
+    listMyAwaitingPayments(profile.personId),
+    getProfileCompletion(profile.personId),
   ]);
   const totals = relationTotals(relations);
   const guestRequest = identity?.kind === "guest" ? await getGuestAccessRequest(identity.userId) : null;
@@ -37,9 +43,6 @@ async function Dashboard() {
         description="Um resumo do que está acontecendo nos seus rolês."
         actions={
           <div className="flex gap-2">
-            <Button asChild size="sm" variant="secondary">
-              <Link href="/compartilhar">Enviar documento</Link>
-            </Button>
             {canCreate && (
               <Button asChild size="sm">
                 <Link href="/roles/novo">Novo rolê</Link>
@@ -65,6 +68,31 @@ async function Dashboard() {
             </>
           )}
         </div>
+      )}
+
+      {awaiting.length > 0 && (
+        <section className="card-surface flex flex-col gap-3 p-5" aria-label="Pagamentos esperando comprovante">
+          <h2 className="text-lg font-bold">{awaiting.length === 1 ? "Você tem 1 pagamento esperando comprovante" : `Você tem ${awaiting.length} pagamentos esperando comprovante`}</h2>
+          <ul className="flex flex-col gap-2">
+            {awaiting.map((payment) => (
+              <li key={payment.id}>
+                <Link href={`/roles/${payment.outingId}?visao=pagamentos`} className="flex items-center justify-between gap-3 rounded-2xl border border-border p-3 text-sm transition-colors hover:bg-accent/40">
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate font-semibold">
+                      {formatCents(payment.amountCents)} para {payment.toName}
+                    </span>
+                    <span className="truncate text-xs text-muted-foreground">{payment.outingName}</span>
+                  </span>
+                  <span className="shrink-0 font-semibold text-primary-glow">Enviar comprovante</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {identity?.kind === "account" && (!completion.hasPhoto || !completion.hasNickname) && (
+        <CompleteProfileCard missing={[...(!completion.hasPhoto ? (["foto"] as const) : []), ...(!completion.hasNickname ? (["apelido"] as const) : [])]} />
       )}
 
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-3">
