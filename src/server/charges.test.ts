@@ -58,7 +58,7 @@ beforeEach(async () => {
 
 describe("fila de cobrança", () => {
   it("lista quem deve, com mensagem pronta e link do WhatsApp na conversa certa", async () => {
-    await pixServer.savePixKey(lucas, { type: "email", value: "lucas@exemplo.com" });
+    await pixServer.addPixKey(lucas, { type: "email", value: "lucas@exemplo.com" });
     const queue = await server.getChargeQueue(noon);
 
     expect(queue.map((item) => item.debtor.name).sort()).toEqual(["Caio", "Maria Souza"]);

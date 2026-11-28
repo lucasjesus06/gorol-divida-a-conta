@@ -386,6 +386,20 @@
       "when": 1795869706793,
       "tag": "0054_politicas_conta_excluida",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1795877806950,
+      "tag": "0055_chaves_pix",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1795877807950,
+      "tag": "0056_politicas_chaves_pix",
+      "breakpoints": true
     }
   ]
 }

@@ -1,56 +1,64 @@
 "use client";
 
 import { useActionState } from "react";
+import { PIX_EXPLANATION, PixFields } from "@/components/pix/PixFields";
 import { Button } from "@/components/ui/button";
-import { inputClass } from "@/components/ui/field-styles";
-import { savePixKeyAction, type PixState } from "./actions";
+import { addPixKeyAction, removePixKeyAction, setDefaultPixKeyAction, type PixState } from "./actions";
 
-const typeOptions = [
-  { value: "cpf", label: "CPF" },
-  { value: "cnpj", label: "CNPJ" },
-  { value: "phone", label: "Celular" },
-  { value: "email", label: "E-mail" },
-  { value: "random", label: "Chave aleatória" },
-] as const;
-
-export function PixForm({ current }: { current: { type: string; value: string } | null }) {
-  const [state, action, pending] = useActionState<PixState, FormData>(savePixKeyAction, {});
+export function AddPixKeyForm({ first }: { first: boolean }) {
+  const [state, action, pending] = useActionState<PixState, FormData>(addPixKeyAction, {});
 
   return (
     <form action={action} className="flex flex-col gap-4">
-      <label className="flex flex-col gap-2 text-sm font-medium">
-        Tipo da chave
-        <select name="type" required defaultValue={current?.type ?? ""} className={inputClass}>
-          <option value="" disabled>
-            Escolha o tipo
-          </option>
-          {typeOptions.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="flex flex-col gap-2 text-sm font-medium">
-        Chave Pix
-        <input
-          name="value"
-          required
-          maxLength={80}
-          autoComplete="off"
-          defaultValue={current?.value ?? ""}
-          className={inputClass}
-          aria-describedby={state.error ? "pix-erro" : undefined}
-        />
-      </label>
+      <p className="text-sm text-muted-foreground">{PIX_EXPLANATION}</p>
+      <PixFields describedBy={state.error ? "pix-erro" : undefined} />
       {state.error && (
         <p id="pix-erro" role="alert" className="text-sm text-destructive">
           {state.error}
         </p>
       )}
       <Button type="submit" disabled={pending}>
-        Salvar chave Pix
+        {first ? "Salvar chave Pix" : "Adicionar chave"}
       </Button>
     </form>
+  );
+}
+
+export function PixKeyRow({ id, label, display, isDefault }: { id: string; label: string; display: string; isDefault: boolean }) {
+  const [chosen, choose, choosing] = useActionState<PixState, FormData>(setDefaultPixKeyAction, {});
+  const [removed, remove, removing] = useActionState<PixState, FormData>(removePixKeyAction, {});
+  const error = chosen.error ?? removed.error;
+
+  return (
+    <li className="flex flex-col gap-2 rounded-2xl border border-border p-4">
+      <div className="flex items-center justify-between gap-3">
+        <span className="flex min-w-0 flex-col">
+          <span className="text-xs text-muted-foreground">{label}</span>
+          <span className="truncate font-semibold">{display}</span>
+        </span>
+        {isDefault && <span className="shrink-0 rounded-full bg-primary/15 px-3 py-1 text-xs font-semibold text-primary-glow">Em uso</span>}
+      </div>
+      <div className="flex gap-2">
+        {!isDefault && (
+          <form action={choose}>
+            <input type="hidden" name="keyId" value={id} />
+            <Button type="submit" size="sm" variant="secondary" disabled={choosing}>
+              Usar esta
+            </Button>
+          </form>
+        )}
+        <form action={remove}>
+          <input type="hidden" name="keyId" value={id} />
+          <Button type="submit" size="sm" variant="ghost" disabled={removing}>
+            Remover
+          </Button>
+        </form>
+      </div>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+    </li>
   );
 }

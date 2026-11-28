@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { accessRequests, files, notifications, outingParticipants, outingPayers, payments, people, pushSubscriptions, sharedFunds, superAdmins } from "@/db/schema";
+import { accessRequests, files, notifications, outingParticipants, outingPayers, payments, people, pixKeys, pushSubscriptions, sharedFunds, superAdmins } from "@/db/schema";
 import { approveAccount, createTestDatabase, insertExpense } from "@/test/database";
 
 const state = vi.hoisted(() => ({ db: undefined as unknown, removed: [] as string[], deleted: [] as string[], authError: null as string | null }));
@@ -103,7 +103,8 @@ describe("excluir a conta", () => {
 
   it("apaga o que identifica, mantém o histórico sem nome e encerra o acesso", async () => {
     await churrasco();
-    await db().update(people).set({ nickname: "Mari", pixKey: "maria@exemplo.com", pixKeyType: "email" }).where(eq(people.id, maria));
+    await db().update(people).set({ nickname: "Mari" }).where(eq(people.id, maria));
+    await db().insert(pixKeys).values([{ personId: maria, type: "email", value: "maria@exemplo.com", isDefault: true }, { personId: maria, type: "phone", value: "11988887777" }]);
     await db().insert(pushSubscriptions).values({ personId: maria, endpoint: "https://push.example/1", p256dh: "k", auth: "a" });
     await db().insert(notifications).values({ personId: maria, kind: "payment_declared", title: "t", body: "b", url: "/x" });
     await db().insert(files).values({ kind: "profile_photo", ownerId: maria, path: "fotos/maria", mimeType: "image/jpeg", sizeBytes: 10, originalName: "eu.jpg", status: "ready" });
@@ -112,7 +113,8 @@ describe("excluir a conta", () => {
     await server.deleteAccount(maria, "EXCLUIR");
 
     const [row] = await db().select().from(people).where(eq(people.id, maria));
-    expect(row).toMatchObject({ displayName: "Pessoa removida", nickname: null, pixKey: null, pixKeyType: null, accountApprovedAt: null });
+    expect(row).toMatchObject({ displayName: "Pessoa removida", nickname: null, accountApprovedAt: null });
+    expect(await db().$count(pixKeys)).toBe(0);
     expect(row?.anonymizedAt).toBeInstanceOf(Date);
     expect(row?.phone).toMatch(/^\+9\d{13}$/);
     const [membership] = await db().select().from(outingParticipants).where(eq(outingParticipants.personId, maria));
@@ -167,10 +169,11 @@ describe("baixar meus dados", () => {
   it("traz o que é da pessoa e não traz dado de outras", async () => {
     await churrasco();
     await db().insert(notifications).values({ personId: maria, kind: "payment_declared", title: "Aviso", body: "Corpo", url: "/x" });
-    await db().update(people).set({ pixKey: "maria@exemplo.com", pixKeyType: "email" }).where(eq(people.id, maria));
+    await db().insert(pixKeys).values({ personId: maria, type: "email", value: "maria@exemplo.com", isDefault: true });
 
     const data = await server.exportPersonalData(maria);
-    expect(data.person).toMatchObject({ id: maria, name: "Maria", phone: "+5511999990001", pixKey: "maria@exemplo.com" });
+    expect(data.person).toMatchObject({ id: maria, name: "Maria", phone: "+5511999990001" });
+    expect(data.pixKeys).toEqual([{ type: "email", key: "maria@exemplo.com", inUse: true }]);
     expect(data.outings).toEqual([expect.objectContaining({ outing: "Churrasco", role: "member", nameInOuting: "Maria" })]);
     expect(data.expenses).toEqual([expect.objectContaining({ description: "Carne", totalCents: 6000, paidCents: 0, shareCents: 3000 })]);
     expect(data.payments).toEqual([expect.objectContaining({ direction: "sent", amountCents: 3000, status: "confirmed" })]);

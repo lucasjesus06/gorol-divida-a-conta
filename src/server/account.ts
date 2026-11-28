@@ -17,6 +17,7 @@ import {
   paymentReceiptReadings,
   payments,
   people,
+  pixKeys,
   pushSubscriptions,
   sharedFunds,
   termsAcceptances,
@@ -124,6 +125,7 @@ async function anonymize(personId: string): Promise<void> {
         .update(accessRequests)
         .set({ name: REMOVED_NAME, email: sql`'removido-' || ${accessRequests.id} || '@removido.invalid'`, phone: phone })
         .where(person?.userId ? or(eq(accessRequests.personId, personId), eq(accessRequests.guestUserId, person.userId)) : eq(accessRequests.personId, personId));
+      await tx.delete(pixKeys).where(eq(pixKeys.personId, personId));
       await tx.delete(notifications).where(eq(notifications.personId, personId));
       await tx.delete(pushSubscriptions).where(eq(pushSubscriptions.personId, personId));
 
@@ -162,7 +164,8 @@ export async function finishDeletion(personId: string): Promise<void> {
 
 export type PersonalDataExport = {
   generatedAt: string;
-  person: { id: string; name: string; nickname: string | null; phone: string; pixKeyType: string | null; pixKey: string | null; createdAt: string };
+  person: { id: string; name: string; nickname: string | null; phone: string; createdAt: string };
+  pixKeys: { type: string; key: string; inUse: boolean }[];
   outings: { outing: string; role: string; nameInOuting: string; joinedAt: string; leftAt: string | null }[];
   expenses: { outing: string; description: string; totalCents: number; date: string; status: string; paidCents: number; shareCents: number }[];
   payments: { outing: string; direction: "sent" | "received" | "on_behalf"; amountCents: number; status: string; declaredAt: string }[];
@@ -184,7 +187,8 @@ export async function exportPersonalData(personId: string): Promise<PersonalData
     if (!person) {
       throw new DomainError("person_not_found", "Pessoa não encontrada.");
     }
-    const [memberships, payerRows, shareRows, paymentRows, amnestyRows, fundRows, noticeRows, termsRows, fileRows, pushRows] = await Promise.all([
+    const [pixRows, memberships, payerRows, shareRows, paymentRows, amnestyRows, fundRows, noticeRows, termsRows, fileRows, pushRows] = await Promise.all([
+      db.select().from(pixKeys).where(eq(pixKeys.personId, personId)),
       db
         .select({ outing: outings.name, role: outingParticipants.role, nameInOuting: outingParticipants.displayName, joinedAt: outingParticipants.joinedAt, leftAt: outingParticipants.leftAt })
         .from(outingParticipants)
@@ -225,7 +229,8 @@ export async function exportPersonalData(personId: string): Promise<PersonalData
     const sum = (rows: { expenseId: string; amountCents: number }[], id: string) => rows.filter((row) => row.expenseId === id).reduce((total, row) => total + row.amountCents, 0);
     return {
       generatedAt: new Date().toISOString(),
-      person: { id: person.id, name: person.displayName, nickname: person.nickname, phone: person.phone, pixKeyType: person.pixKeyType, pixKey: person.pixKey, createdAt: person.createdAt.toISOString() },
+      person: { id: person.id, name: person.displayName, nickname: person.nickname, phone: person.phone, createdAt: person.createdAt.toISOString() },
+      pixKeys: pixRows.map((row) => ({ type: row.type, key: row.value, inUse: row.isDefault })),
       outings: memberships.map((row) => ({ outing: row.outing, role: row.role, nameInOuting: row.nameInOuting, joinedAt: row.joinedAt.toISOString(), leftAt: iso(row.leftAt) })),
       expenses: expenseRows.map((row) => ({ outing: row.outing, description: row.description, totalCents: row.totalCents, date: row.date.toISOString(), status: row.status, paidCents: sum(payerRows, row.id), shareCents: sum(shareRows, row.id) })),
       payments: paymentRows.map((row) => ({ outing: row.outing, direction: row.fromId === personId ? "sent" : row.toId === personId ? "received" : "on_behalf", amountCents: row.amountCents, status: row.status, declaredAt: row.declaredAt.toISOString() })),

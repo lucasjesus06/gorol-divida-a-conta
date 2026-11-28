@@ -49,6 +49,30 @@ export const people = pgTable(
   ],
 ).enableRLS();
 
+/**
+ * The Pix keys a person receives on. One is the default, the one handed to whoever has to pay them.
+ * Private: nobody reads this table directly, the server hands a key only to someone who has to pay that person.
+ */
+export const pixKeys = pgTable(
+  "pix_keys",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    personId: uuid("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "restrict" }),
+    type: text("type", { enum: pixKeyTypes }).notNull(),
+    value: text("value").notNull(),
+    isDefault: boolean("is_default").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check("pix_keys_type_valid", oneOf(table.type, pixKeyTypes)),
+    check("pix_keys_value_filled", sql`length(btrim(${table.value})) > 0`),
+    uniqueIndex("pix_keys_person_key_idx").on(table.personId, table.type, table.value),
+    uniqueIndex("pix_keys_one_default_idx").on(table.personId).where(sql`${table.isDefault}`),
+  ],
+).enableRLS();
+
 export const outings = pgTable(
   "outings",
   {
