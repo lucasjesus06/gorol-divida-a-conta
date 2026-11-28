@@ -41,6 +41,7 @@ import { ReceiptSender } from "./pagamentos/receipt-sender";
 import { RequestDecision } from "./despesas/request-item";
 import { AddParticipantsRow } from "./participants-sheet";
 import { JoinRequests, OutingSetup, ParticipantsCard } from "./outing-setup";
+import { CloseAccountsButton, ReplayScene, type SceneData } from "./close-accounts";
 import { PayerButton } from "./payer-button";
 
 export const metadata: Metadata = {
@@ -83,6 +84,24 @@ function Tabs({ outingId, view, isAdmin }: { outingId: string; view: View; isAdm
   );
 }
 
+const smartExplanation = "Ninguém precisa pagar quem pagou a despesa original; só os saldos finais importam.";
+const manualExplanation = "Cada um paga direto a quem deve, só descontando o que duas pessoas devem uma à outra neste rolê.";
+
+/** What the "Fechar as contas" scene stages: the server balances, the expenses they came from and the route. */
+function sceneData(me: string, balances: OutingBalancesView, expenses: ExpenseView[], route: "inteligente" | "manual"): SceneData {
+  return {
+    me,
+    people: balances.balances.filter((balance) => balance.owedCents > 0 || balance.netCents !== 0).map(({ personId, name, owedCents, netCents }) => ({ personId, name, owedCents, netCents })),
+    expenses: expenses
+      .filter((expense) => expense.status === "active" && expense.splitMethod !== "pending")
+      .map((expense) => ({ id: expense.id, description: expense.description, totalCents: expense.totalCents, payerName: expense.payers.map((payer) => (payer.personId === me ? "você" : payer.name)).join(", ") })),
+    transfers: route === "manual" ? balances.manual : balances.smart,
+    manualCount: balances.manual.length,
+    route,
+    explanation: route === "manual" ? manualExplanation : smartExplanation,
+  };
+}
+
 /** How many of the latest expenses the summary lists before "Ver todas". */
 const SUMMARY_EXPENSES = 4;
 
@@ -90,6 +109,7 @@ function Summary({
   outing,
   joinRequests,
   linkActiveUntil,
+  scene,
   pendingPayerRequests,
   paymentsToConfirm,
   expenses,
@@ -100,6 +120,7 @@ function Summary({
   outing: OutingDetail;
   joinRequests: { id: string; name: string }[];
   linkActiveUntil: string | null;
+  scene: SceneData | null;
   pendingPayerRequests: number;
   paymentsToConfirm: number;
   expenses: ExpenseView[];
@@ -173,6 +194,7 @@ function Summary({
               Ver todas as despesas
             </Link>
           )}
+          {scene && scene.expenses.length > 0 && <CloseAccountsButton outingId={outing.id} name={outing.name} icon={outing.icon} data={scene} />}
         </section>
       )}
       {closingVote && <ClosingVotePanel outingId={outing.id} vote={closingVote} />}
@@ -469,7 +491,7 @@ function AloneNotice({ outing }: { outing: OutingDetail }) {
   );
 }
 
-function SettlementsView({ outing, balances, me, route }: { outing: OutingDetail; balances: OutingBalancesView; me: string; route: "inteligente" | "manual" }) {
+function SettlementsView({ outing, balances, me, route, scene }: { outing: OutingDetail; balances: OutingBalancesView; me: string; route: "inteligente" | "manual"; scene: SceneData }) {
   const transfers = route === "manual" ? balances.manual : balances.smart;
   const net = balances.mine.netCents;
 
@@ -518,9 +540,10 @@ function SettlementsView({ outing, balances, me, route }: { outing: OutingDetail
         </div>
         <p className="text-sm text-muted-foreground">
           {route === "inteligente"
-            ? `Menos Pix possível: ${balances.smart.length} no total${balances.transfersSaved > 0 ? `, ${balances.transfersSaved} a menos que na rota manual` : ""}. Ninguém precisa pagar quem pagou a despesa original; só os saldos finais importam.`
-            : "Cada um paga direto a quem deve, só descontando o que duas pessoas devem uma à outra neste rolê."}
+            ? `Menos Pix possível: ${balances.smart.length} no total${balances.transfersSaved > 0 ? `, ${balances.transfersSaved} a menos que na rota manual` : ""}. ${smartExplanation}`
+            : manualExplanation}
         </p>
+        {scene.expenses.length > 0 && <ReplayScene outingId={outing.id} data={scene} />}
         {route === "inteligente" &&
           balances.sharedFundNotices.map((notice) => (
             <details key={`${notice.aId}-${notice.bId}`} className="card-surface p-4 text-sm">
@@ -664,16 +687,16 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
   const isAdmin = outing.role === "admin";
   const query = await searchParams;
   const view = parseView(query.visao, isAdmin);
-  const needsSettings = (view === "resumo" && isAdmin) || view === "acertos";
+  const needsSettings = view === "resumo" || view === "acertos";
   // Everything the view needs is read together; the vote is settled in the same round because it can close the outing.
   const [joinRequests, expenses, people, payerRequests, bills, payments, balances, closingVote, effective, outingSettings, photos] = await Promise.all([
     isAdmin && view === "resumo" ? listJoinRequests(profile.personId, id) : [],
-    view === "resumo" || view === "despesas" ? listExpenses(profile.personId, id) : [],
+    view === "resumo" || view === "despesas" || view === "acertos" ? listExpenses(profile.personId, id) : [],
     listPayers(profile.personId, id),
     view === "despesas" || view === "resumo" ? listPayerRequests(profile.personId, id) : [],
     view === "despesas" ? listBills(profile.personId, id) : [],
     view === "pagamentos" || view === "resumo" ? listPayments(profile.personId, id) : [],
-    view === "acertos" ? getOutingBalances(profile.personId, id) : null,
+    view === "acertos" || view === "resumo" ? getOutingBalances(profile.personId, id) : null,
     view === "resumo" ? getClosingVote(profile.personId, id) : null,
     needsSettings ? getEffectiveSettings(id) : null,
     view === "ajustes" && isAdmin ? getOutingSettings(profile.personId, id) : null,
@@ -689,6 +712,8 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
   const suggestedRoute = effective?.suggestedRoute === "manual" ? "manual" : "inteligente";
   const voteDays = effective?.voteDays ?? CLOSING_VOTE_DAYS;
   const payerIds = new Set(people.filter((person) => person.isPayer).map((person) => person.personId));
+  const route = query.rota === "manual" ? "manual" : query.rota === "inteligente" ? "inteligente" : suggestedRoute;
+  const scene = balances ? sceneData(profile.personId, balances, expenses, route) : null;
 
   return (
     <>
@@ -697,9 +722,9 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
         <OwnershipOffer outingId={outing.id} transferId={ownership.pending.id} fromName={ownership.pending.fromName} toName={ownership.pending.toName} forMe={ownership.pending.toId === profile.personId} />
       )}
       <Tabs outingId={outing.id} view={view} isAdmin={isAdmin} />
-      {view === "resumo" && <Summary outing={outing} joinRequests={joinRequests.map((request) => ({ id: request.id, name: request.name }))} linkActiveUntil={joinLink ? dateFormat.format(joinLink.expiresAt) : null} expenses={expenses} pendingPayerRequests={payerRequests.filter((request) => request.status === "pending").length} paymentsToConfirm={payments.filter((payment) => payment.canResolve).length} closeBlockers={closeBlockers} closingVote={closingVote} voteDays={voteDays} />}
+      {view === "resumo" && <Summary outing={outing} joinRequests={joinRequests.map((request) => ({ id: request.id, name: request.name }))} linkActiveUntil={joinLink ? dateFormat.format(joinLink.expiresAt) : null} scene={scene} expenses={expenses} pendingPayerRequests={payerRequests.filter((request) => request.status === "pending").length} paymentsToConfirm={payments.filter((payment) => payment.canResolve).length} closeBlockers={closeBlockers} closingVote={closingVote} voteDays={voteDays} />}
       {view === "despesas" && <ExpensesView outing={outing} expenses={expenses} canRegister={payerIds.has(profile.personId)} requests={payerRequests} bills={bills} />}
-      {view === "acertos" && balances && <SettlementsView outing={outing} balances={balances} me={profile.personId} route={query.rota === "manual" ? "manual" : query.rota === "inteligente" ? "inteligente" : suggestedRoute} />}
+      {view === "acertos" && balances && scene && <SettlementsView outing={outing} balances={balances} me={profile.personId} route={route} scene={scene} />}
       {view === "pagamentos" && (
         <PaymentsView
           outing={outing}

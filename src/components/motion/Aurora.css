@@ -1,0 +1,101 @@
+/* .aurora, .layer and .edge in style.css. */
+.aurora {
+  position: absolute;
+  left: -30%;
+  right: -30%;
+  bottom: -12%;
+  height: 78%;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(55%);
+  transition: transform 1s var(--motion-out), opacity .7s ease;
+}
+.aurora-on {
+  opacity: 1;
+  transform: none;
+}
+.aurora i {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(46px);
+  mix-blend-mode: screen;
+  transition: opacity .5s;
+}
+.aurora-b1 { width: 70%; height: 60%; left: 15%; bottom: 0; background: var(--primary); animation: aurora-d1 6s ease-in-out infinite; }
+.aurora-b2 { width: 50%; height: 55%; left: 6%; bottom: 18%; background: var(--primary-glow); animation: aurora-d2 7s ease-in-out infinite; }
+.aurora-b3 { width: 50%; height: 50%; right: 6%; bottom: 14%; background: oklch(0.62 0.24 305); animation: aurora-d3 5.5s ease-in-out infinite; }
+.aurora-b4 { width: 38%; height: 40%; left: 31%; bottom: 34%; background: var(--mint); opacity: .45; animation: aurora-d2 8s ease-in-out infinite reverse; }
+@keyframes aurora-d1 { 50% { transform: translate(8%, -10%) scale(1.15); } }
+@keyframes aurora-d2 { 50% { transform: translate(12%, -7%) scale(.88); } }
+@keyframes aurora-d3 { 50% { transform: translate(-10%, -12%) scale(1.12); } }
+.aurora-layer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity .6s;
+}
+.aurora-layer i:nth-child(1) { width: 70%; height: 60%; left: 15%; bottom: 0; }
+.aurora-layer i:nth-child(2) { width: 46%; height: 46%; left: 27%; bottom: 26%; }
+.aurora-attention-layer i:nth-child(1) { background: var(--attention); }
+.aurora-attention-layer i:nth-child(2) { background: oklch(0.72 0.17 55); }
+.aurora-error-layer i:nth-child(1) { background: var(--destructive); }
+.aurora-error-layer i:nth-child(2) { background: oklch(0.55 0.2 15); }
+.aurora-attention > i,
+.aurora-error > i {
+  opacity: .1;
+}
+.aurora-attention .aurora-attention-layer,
+.aurora-error .aurora-error-layer {
+  opacity: .9;
+}
+.aurora-attention.aurora-on,
+.aurora-error.aurora-on {
+  opacity: .8;
+  transform: translateY(22%);
+}
+
+.glow-edge {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .2s;
+}
+.glow-edge-on {
+  opacity: 1;
+  transition: opacity 1.1s .3s ease;
+}
+.glow-edge-line {
+  position: absolute;
+  inset: 0;
+  padding: 2.5px;
+  background: conic-gradient(from var(--ang), var(--primary-glow), var(--mint), oklch(0.8 0.14 300), var(--mint), var(--primary-glow));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: spin 7s linear infinite, breathe 3s ease-in-out infinite;
+}
+.glow-edge-glow {
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 34px 6px color-mix(in oklab, var(--primary-glow) 55%, transparent), inset 0 0 8px 2px color-mix(in oklab, var(--mint) 70%, transparent);
+  animation: breathe 3s ease-in-out infinite;
+}
+:root[data-hidden] .aurora i,
+:root[data-hidden] .glow-edge-line,
+:root[data-hidden] .glow-edge-glow {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .aurora,
+  .aurora-on {
+    transform: none;
+    transition: opacity .22s ease;
+  }
+  .aurora i,
+  .glow-edge-line,
+  .glow-edge-glow {
+    animation: none;
+  }
+}
