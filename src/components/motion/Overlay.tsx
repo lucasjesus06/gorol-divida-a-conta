@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import { haptic } from "./haptics";
@@ -9,6 +9,8 @@ import "./Overlay.css";
 
 /** Pulling the handle further than this closes the sheet; less, and it goes back. */
 const CLOSE_DISTANCE = 110;
+
+const subscribeNothing = () => () => {};
 
 let openOverlays = 0;
 function markOverlay(delta: 1 | -1) {
@@ -29,6 +31,8 @@ type OverlayProps = {
   children: ReactNode;
   /** Called after the closing animation, when the content is gone. */
   onClosed?: () => void;
+  /** The page is about to navigate away with the sheet open: it slides down during the view transition. */
+  leaving?: boolean;
   className?: string;
 };
 
@@ -36,7 +40,7 @@ type OverlayProps = {
  * The base of sheets and dialogs: a real modal <dialog> (focus stays inside, the rest of the page is inert),
  * closed by Esc, by the backdrop or by the caller, with the focus going back to where it was.
  */
-function Overlay({ open, onClose, onClosed, title, children, variant, className, role }: OverlayProps & { variant: "sheet" | "dialog"; role?: "dialog" | "alertdialog" }) {
+function Overlay({ open, onClose, onClosed, title, children, variant, className, role, leaving }: OverlayProps & { variant: "sheet" | "dialog"; role?: "dialog" | "alertdialog" }) {
   const [phase, setPhase] = useState<Phase>(open ? "open" : "closed");
   const [shown, setShown] = useState(false);
   const [drag, setDrag] = useState<number | null>(null);
@@ -44,6 +48,8 @@ function Overlay({ open, onClose, onClosed, title, children, variant, className,
   const returnFocus = useRef<HTMLElement | null>(null);
   const dragStart = useRef(0);
   const titleId = useId();
+  // The portal only exists after hydration, so the server HTML and the first client render match.
+  const hydrated = useSyncExternalStore(subscribeNothing, () => true, () => false);
 
   if (open && phase !== "open") {
     setPhase("open");
@@ -67,8 +73,10 @@ function Overlay({ open, onClose, onClosed, title, children, variant, className,
     return () => {
       cancelAnimationFrame(frame);
       markOverlay(-1);
+      // A screen kept hidden by the router (or gone) must not leave a modal open over the next one.
+      if (element.open) element.close();
     };
-  }, [phase]);
+  }, [phase, hydrated]);
 
   useEffect(() => {
     if (phase !== "closing") {
@@ -83,7 +91,7 @@ function Overlay({ open, onClose, onClosed, title, children, variant, className,
     return () => window.clearTimeout(timer);
   }, [phase, onClosed]);
 
-  if (phase === "closed" || typeof document === "undefined") {
+  if (phase === "closed" || !hydrated) {
     return null;
   }
 
@@ -116,11 +124,11 @@ function Overlay({ open, onClose, onClosed, title, children, variant, className,
         onClose();
       }}
     >
-      <div aria-hidden className="ov-backdrop" style={{ viewTransitionName: "sheet-backdrop" }} onClick={onClose} />
+      <div aria-hidden className="ov-backdrop" style={leaving ? { viewTransitionName: "sheet-backdrop" } : undefined} onClick={onClose} />
       {variant === "sheet" ? (
         <div
           className={cn("ov-sheet", drag !== null && "ov-dragging", className)}
-          style={{ viewTransitionName: "sheet-panel", ...(drag !== null ? { ["--drag" as string]: `${drag}px` } : {}) }}
+          style={{ ...(leaving ? { viewTransitionName: "sheet-panel" } : {}), ...(drag !== null ? { ["--drag" as string]: `${drag}px` } : {}) }}
         >
           <div className="ov-handle" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
             <span aria-hidden className="ov-grab" />

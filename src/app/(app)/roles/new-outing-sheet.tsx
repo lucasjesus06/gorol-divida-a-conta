@@ -55,7 +55,7 @@ export function NewOutingSheet({ startOpen = false, closeHref }: { startOpen?: b
       <Button type="button" variant="hero" size="lg" className="w-full" aria-haspopup="dialog" onClick={() => setOpen(true)}>
         + Novo rolê
       </Button>
-      <Sheet open={open} onClose={close} title="Novo rolê">
+      <Sheet open={open} onClose={close} title="Novo rolê" leaving={Boolean(created)}>
         <form action={action} className="ov-contents">
           <div className="new-outing-preview">
             <div className="new-outing-float">
