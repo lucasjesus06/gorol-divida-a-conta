@@ -144,6 +144,7 @@ function Summary({
       {closeBlockers && (
         <section className="flex flex-col gap-3">
           <h2 className="text-xl font-bold">Encerrar o rolê</h2>
+          <AloneNotice outing={outing} />
           <div className="card-surface flex flex-col gap-3 p-5">
             {closeBlockers.length > 0 ? (
               <>
@@ -273,6 +274,11 @@ function ExpensesView({
               {canRegister ? "Despesa com divisão manual" : "Pedir para virar pagante"}
             </Link>
           </Button>
+          {canRegister && (
+            <Button asChild variant="secondary">
+              <Link href={`/roles/${outing.id}/despesas/lista`}>Lista de despesas</Link>
+            </Button>
+          )}
         </div>
       )}
       {openBills.length > 0 && (
@@ -310,7 +316,10 @@ function ExpensesView({
                     {expense.status === "voided" ? " · anulada" : ""}
                   </span>
                 </span>
-                <span className="font-bold">{formatCents(expense.totalCents)}</span>
+                <span className="flex shrink-0 flex-col items-end gap-1">
+                  <span className="font-bold">{formatCents(expense.totalCents)}</span>
+                  {expense.status === "active" && expense.splitMethod === "pending" && <Pill>Falta dividir</Pill>}
+                </span>
               </Link>
             </li>
           ))}
@@ -400,12 +409,32 @@ function PaymentsView({
   );
 }
 
+/** Alone in the outing there is nothing to divide or to pay: says so and takes the owner to where people are added. */
+function AloneNotice({ outing }: { outing: OutingDetail }) {
+  if (outing.participants.filter((participant) => participant.joined).length > 1) {
+    return null;
+  }
+  return (
+    <div className="card-surface flex flex-col gap-3 p-5">
+      <p className="text-sm">
+        <span className="font-semibold">Você está sozinho neste rolê.</span> Não há divisão a fazer nem pagamentos a distribuir neste formato. Para calcular, é preciso ter mais pessoas.
+      </p>
+      {outing.role === "admin" && outing.status === "active" && (
+        <Button asChild variant="secondary" className="self-start">
+          <Link href={`/roles/${outing.id}?visao=participantes`}>Adicionar pessoas</Link>
+        </Button>
+      )}
+    </div>
+  );
+}
+
 function SettlementsView({ outing, balances, me, route }: { outing: OutingDetail; balances: OutingBalancesView; me: string; route: "inteligente" | "manual" }) {
   const transfers = route === "manual" ? balances.manual : balances.smart;
   const net = balances.mine.netCents;
 
   return (
     <div className="flex flex-col gap-8">
+      <AloneNotice outing={outing} />
       <section className="card-surface flex flex-col gap-2 p-5">
         <h2 className="text-lg font-bold">{net < 0 ? "Você deve" : net > 0 ? "Você tem a receber" : "Você está em dia"}</h2>
         {net !== 0 && <p className="text-3xl font-extrabold">{formatCents(Math.abs(net))}</p>}

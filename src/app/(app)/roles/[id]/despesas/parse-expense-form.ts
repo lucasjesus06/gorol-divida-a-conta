@@ -31,15 +31,17 @@ export function parseExpenseForm(formData: FormData): ExpenseInput {
 
   const method = text(formData, "method");
   const split: ExpenseInput["split"] =
-    method === "exact"
-      ? {
-          method: "exact",
-          shares: idsWithPrefix(formData, "share_")
-            .map((personId) => ({ personId, raw: text(formData, `share_${personId}`).trim() }))
-            .filter((share) => share.raw !== "")
-            .map((share) => ({ personId: share.personId, amountCents: parseMoneyToCents(share.raw) })),
-        }
-      : { method: "equal", personIds: idsWithPrefix(formData, "equal_") };
+    method === "pending"
+      ? { method: "pending" }
+      : method === "exact"
+        ? {
+            method: "exact",
+            shares: idsWithPrefix(formData, "share_")
+              .map((personId) => ({ personId, raw: text(formData, `share_${personId}`).trim() }))
+              .filter((share) => share.raw !== "")
+              .map((share) => ({ personId: share.personId, amountCents: parseMoneyToCents(share.raw) })),
+          }
+        : { method: "equal", personIds: idsWithPrefix(formData, "equal_") };
 
   return {
     description: text(formData, "description"),

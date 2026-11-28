@@ -67,6 +67,26 @@ describe("encerrar o rolê", () => {
     expect((await db().select().from(outings))[0].status).toBe("active");
   });
 
+  it("despesa ainda sem divisão impede encerrar, e dividida deixa encerrar", async () => {
+    const id = await expensesServer.registerExpense(lucas, outingId, {
+      description: "Carne",
+      totalCents: 9000,
+      payers: [{ personId: lucas, amountCents: 9000 }],
+      split: { method: "pending" },
+      occurredAt: new Date("2026-03-10T20:00:00Z"),
+    });
+    expect(await server.getCloseBlockers(lucas, outingId)).toEqual([{ code: "undivided_expenses", message: "Faltam dividir 1 despesa." }]);
+    await expect(server.closeOuting(lucas, outingId)).rejects.toMatchObject({ code: "outing_cannot_close" });
+    await expensesServer.reviseExpense(lucas, outingId, id, {
+      description: "Carne",
+      totalCents: 9000,
+      payers: [{ personId: lucas, amountCents: 9000 }],
+      split: { method: "equal", personIds: [lucas] },
+      occurredAt: new Date("2026-03-10T20:00:00Z"),
+    });
+    await server.closeOuting(lucas, outingId);
+  });
+
   it("depois que todos pagam e o credor confirma, encerra; a dívida acertada some do bloqueio", async () => {
     await expense(lucas, 9000, [lucas, maria, caio]);
     for (const debtor of [maria, caio]) {

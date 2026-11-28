@@ -435,6 +435,20 @@
       "when": 1795879164966,
       "tag": "0061_politicas_banimentos",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1795881634125,
+      "tag": "0062_despesa_sem_divisao",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1795881635125,
+      "tag": "0063_politicas_despesa_sem_divisao",
+      "breakpoints": true
     }
   ]
 }

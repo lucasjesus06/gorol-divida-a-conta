@@ -29,6 +29,8 @@ export type ExpenseItem = {
 
 /** How the expense total is divided among participants, chosen by the rolê admin. */
 export type SplitRule =
+  /** Noted now, divided later: no one takes on a part yet, so it does not enter any balance. */
+  | { method: "pending" }
   | { method: "equal"; participantIds: string[] }
   | { method: "exact"; shares: Array<{ participantId: string; amountCents: Cents }> }
   | {
@@ -52,6 +54,8 @@ export function computeShares(
   const leftoverReceivers = payersByLargestPayment(payers);
 
   switch (rule.method) {
+    case "pending":
+      return new Map();
     case "equal":
       return splitEqually(totalCents, rule.participantIds, leftoverReceivers);
     case "exact":

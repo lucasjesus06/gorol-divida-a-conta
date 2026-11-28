@@ -42,13 +42,21 @@ describe("createExpense", () => {
     ).toThrow("soma dos pagamentos");
   });
 
-  it("requires at least two people", () => {
-    expect(() =>
-      anExpense({
-        payers: [{ participantId: "ana", amountCents: 1000 }],
-        split: { method: "equal", participantIds: ["ana"] },
-      }),
-    ).toThrow("pelo menos duas pessoas");
+  it("accepts an expense of one person alone, which divides with nobody", () => {
+    const expense = anExpense({
+      payers: [{ participantId: "ana", amountCents: 1000 }],
+      split: { method: "equal", participantIds: ["ana"] },
+    });
+    expect([...expense.shares]).toEqual([["ana", 1000]]);
+  });
+
+  it("accepts an expense noted without a division: nobody takes on a part yet", () => {
+    const expense = anExpense({
+      payers: [{ participantId: "ana", amountCents: 1000 }],
+      split: { method: "pending" },
+    });
+    expect(expense.shares.size).toBe(0);
+    expect(expense.split.method).toBe("pending");
   });
 });
 

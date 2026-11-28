@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { assertCanClose, assertCanLeave, closeBlockers, leaveBlockers } from "./outing-closing";
 
-const clear = { balances: [{ name: "Lucas", netCents: 0 }, { name: "Maria", netCents: 0 }], pendingPayments: 0, guestsAwaitingAccount: [], openBills: 0 };
+const clear = { balances: [{ name: "Lucas", netCents: 0 }, { name: "Maria", netCents: 0 }], pendingPayments: 0, guestsAwaitingAccount: [], openBills: 0, undividedExpenses: 0 };
 
 describe("closeBlockers", () => {
+  it("despesa ainda sem divisão impede encerrar e diz quantas faltam", () => {
+    expect(closeBlockers({ ...clear, undividedExpenses: 1 })).toEqual([{ code: "undivided_expenses", message: "Faltam dividir 1 despesa." }]);
+    expect(closeBlockers({ ...clear, undividedExpenses: 3 })[0]?.message).toBe("Faltam dividir 3 despesas.");
+  });
+
   it("rolê com tudo zerado pode encerrar", () => {
     expect(closeBlockers(clear)).toEqual([]);
     expect(() => assertCanClose(clear)).not.toThrow();

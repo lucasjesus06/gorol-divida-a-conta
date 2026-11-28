@@ -210,6 +210,13 @@ Há três níveis de configuração, todos em telas do aplicativo:
 - **Várias chaves:** cada pessoa guarda **até 5**, e **uma fica "Em uso"**: é a que quem precisa pagar recebe. Em Configurações → Chaves Pix dá para **adicionar**, **escolher qual usar** e **remover**. A primeira chave vira a em uso; **a última chave não sai** (é preciso ter onde receber); remover a em uso passa a vez para a mais antiga; a mesma chave não entra duas vezes.
 - **As chaves ficam numa tabela só para o servidor** (nenhuma permissão de leitura para o usuário). As chaves que já existiam foram **copiadas** como a em uso; **as colunas antigas em `people` continuam na tabela, sem uso**, e só serão apagadas numa migração separada, depois de conferido. A exclusão de conta apaga todas as chaves, e o arquivo de dados lista todas.
 
+### Despesa sem divisão e rolê sozinho
+
+- **Despesa "sem divisão":** ao registrar, a divisão pode ser **"Definir depois"**. A despesa guarda descrição, valor, data e **quem pagou**, mas **ninguém assume parte**: ela **não entra em saldo, rota, cobrança nem Resumo** e aparece na lista como **"Falta dividir"**. Para dividir, abre-se a despesa e usa-se **"Dividir despesa"** (uma nova versão, como numa correção), pelo **dono do rolê ou por quem a registrou**. Despesa sem divisão não pode ser contestada, e um **pedido para virar pagante** sempre leva a divisão.
+- **Lista de despesas:** em Despesas → "Lista de despesas", uma por linha, **descrição e valor** ("Carne 120,50"). Todas entram **sem divisão**, pagas por quem escreveu, com a data de hoje, **juntas ou nenhuma** (se uma linha estiver errada, nada é salvo). Até 50 por vez.
+- **Encerrar:** o rolê **não encerra** com despesa sem divisão ("Faltam dividir N despesas"); isso não abre pedido de encerramento por votação, porque não há saldo a discutir.
+- **Sozinho no rolê:** uma despesa pode envolver **uma pessoa só** (a regra antiga de "pelo menos duas pessoas" saiu) e o rolê encerra normalmente se nada estiver em aberto. A tela de Acertos e a de encerramento avisam: **"Você está sozinho neste rolê: não há divisão a fazer nem pagamentos a distribuir. Para calcular, é preciso ter mais pessoas"**, com o botão **"Adicionar pessoas"**, que leva à tela de participantes (para o dono).
+
 ### Painel de números (menu "Painel")
 
 - Tela só de leitura, **calculada no servidor** (`src/domain/dashboard.ts` e `src/server/dashboard.ts`), sem tabela nova. Cada pessoa vê **só os próprios números**, dos rolês em que está; dos pagamentos, só os que ela fez ou recebeu.

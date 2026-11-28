@@ -1,7 +1,7 @@
 import { DomainError } from "./domain-error";
 import { formatCents, type Cents } from "./money";
 
-export type Blocker = { code: "open_balance" | "pending_payments" | "guest_account_pending" | "owner_cannot_leave" | "open_bill"; message: string };
+export type Blocker = { code: "open_balance" | "pending_payments" | "guest_account_pending" | "owner_cannot_leave" | "open_bill" | "undivided_expenses"; message: string };
 
 function joinNames(names: string[]): string {
   if (names.length <= 1) return names.join("");
@@ -17,6 +17,8 @@ export type CloseInput = {
   guestsAwaitingAccount: string[];
   /** Consumption bills still open. */
   openBills: number;
+  /** Expenses noted without a division yet. */
+  undividedExpenses: number;
 };
 
 /** Why the owner cannot close the outing yet; empty when it can be closed. */
@@ -43,6 +45,9 @@ export function closeBlockers(input: CloseInput): Blocker[] {
   }
   if (input.openBills > 0) {
     blockers.push({ code: "open_bill", message: `Há ${input.openBills} conta(s) por consumo ainda aberta(s).` });
+  }
+  if (input.undividedExpenses > 0) {
+    blockers.push({ code: "undivided_expenses", message: `Faltam dividir ${input.undividedExpenses} ${input.undividedExpenses === 1 ? "despesa" : "despesas"}.` });
   }
   return blockers;
 }

@@ -97,14 +97,6 @@ function buildExpense(
 
   const shares = computeShares(input.totalCents, input.split, input.payers);
 
-  const people = new Set([...input.payers.map((payer) => payer.participantId), ...shares.keys()]);
-  if (people.size < 2) {
-    throw new DomainError(
-      "expense_needs_two_people",
-      "Uma despesa compartilhada envolve pelo menos duas pessoas.",
-    );
-  }
-
   return {
     ...input,
     evidence: (input.evidence ?? []).map(validateEvidence),

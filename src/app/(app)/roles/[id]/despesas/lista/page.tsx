@@ -1,0 +1,50 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { ListSkeleton } from "@/components/common/ListSkeleton";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { DomainError } from "@/domain/domain-error";
+import { isUuid } from "@/lib/uuid";
+import { getRenderProfile } from "@/server/auth";
+import { listPayers } from "@/server/expenses";
+import { ExpenseListForm } from "./expense-list-form";
+
+export const metadata: Metadata = {
+  title: "Lista de despesas · GoRolê",
+};
+
+async function ExpenseList({ params }: Pick<PageProps<"/roles/[id]/despesas/lista">, "params">) {
+  const { id } = await params;
+  if (!isUuid(id)) {
+    notFound();
+  }
+  const profile = await getRenderProfile();
+
+  let people;
+  try {
+    people = await listPayers(profile.personId, id);
+  } catch (error) {
+    if (error instanceof DomainError && error.code === "outing_not_found") {
+      notFound();
+    }
+    throw error;
+  }
+  const canRegister = people.find((person) => person.personId === profile.personId)?.isPayer === true;
+
+  return (
+    <>
+      <PageHeader title="Lista de despesas" description="Anote várias de uma vez e divida depois." backHref={`/roles/${id}?visao=despesas`} />
+      <div className="card-surface p-6">
+        {canRegister ? <ExpenseListForm outingId={id} cancelHref={`/roles/${id}?visao=despesas`} /> : <p className="text-sm">Só o dono do rolê e os pagantes declarados registram despesas.</p>}
+      </div>
+    </>
+  );
+}
+
+export default function ExpenseListPage(props: PageProps<"/roles/[id]/despesas/lista">) {
+  return (
+    <Suspense fallback={<ListSkeleton rows={2} />}>
+      <ExpenseList params={props.params} />
+    </Suspense>
+  );
+}

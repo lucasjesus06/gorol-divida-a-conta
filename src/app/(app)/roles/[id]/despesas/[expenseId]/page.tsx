@@ -95,7 +95,11 @@ function VersionCard({ expense }: { expense: ExpenseView }) {
       </p>
       {expense.voidReason && <p className="text-sm">Motivo da anulação: {expense.voidReason}</p>}
       <Breakdown title="Quem pagou" rows={expense.payers} />
-      <Breakdown title="Quanto cada um assume" rows={expense.shares} />
+      {expense.splitMethod === "pending" ? (
+        <p className="text-sm text-muted-foreground">Ainda sem divisão: a despesa não entra em saldo nem em cobrança. Use &quot;Dividir despesa&quot; para escolher quem participou.</p>
+      ) : (
+        <Breakdown title="Quanto cada um assume" rows={expense.shares} />
+      )}
     </div>
   );
 }
@@ -140,7 +144,7 @@ async function ExpenseContent({ params }: Pick<PageProps<"/roles/[id]/despesas/[
         {expense.canChange && (
           <section className="flex flex-col gap-4">
             <Button asChild variant="secondary">
-              <Link href={`/roles/${id}/despesas/${expenseId}/editar`}>Corrigir despesa</Link>
+              <Link href={`/roles/${id}/despesas/${expenseId}/editar`}>{expense.splitMethod === "pending" ? "Dividir despesa" : "Corrigir despesa"}</Link>
             </Button>
             <div className="card-surface p-5">
               <VoidForm outingId={id} expenseId={expenseId} />
@@ -148,7 +152,7 @@ async function ExpenseContent({ params }: Pick<PageProps<"/roles/[id]/despesas/[
           </section>
         )}
         <Disputes outingId={id} expenseId={expenseId} disputes={disputes} canChange={expense.canChange} />
-        {involved && expense.status === "active" && !disputes.some((dispute) => dispute.status === "open" && dispute.openedBy.id === profile.personId) && (
+        {involved && expense.status === "active" && expense.splitMethod !== "pending" && !disputes.some((dispute) => dispute.status === "open" && dispute.openedBy.id === profile.personId) && (
           <section className="flex flex-col gap-3">
             <h2 className="text-xl font-bold">Contestar</h2>
             <div className="card-surface p-5">

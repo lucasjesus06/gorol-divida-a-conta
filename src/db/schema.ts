@@ -4,7 +4,7 @@ import { authUsers } from "drizzle-orm/supabase";
 import { accessRequestSources, accessRequestStatuses } from "../domain/access";
 import { billModes, billStatuses, leftoverModes } from "../domain/bill-status";
 import { approvalDecisions, disputeStatuses, disputeSubjects } from "../domain/dispute-status";
-import { expenseSplitMethods, expenseStatuses } from "../domain/expense-status";
+import { expenseSplitMethods, expenseStatuses, payerRequestSplitMethods } from "../domain/expense-status";
 import { confirmationSources, paymentStatuses } from "../domain/payment-status";
 import { accessBanKinds, accessRemovalActions } from "../domain/access-removal";
 import { sharedFundStatuses } from "../domain/shared-fund-status";
@@ -425,7 +425,7 @@ export const payerRequests = pgTable(
       .references(() => people.id, { onDelete: "restrict" }),
     description: text("description").notNull(),
     totalCents: bigint("total_cents", { mode: "number" }).notNull(),
-    splitMethod: text("split_method", { enum: expenseSplitMethods }).notNull(),
+    splitMethod: text("split_method", { enum: payerRequestSplitMethods }).notNull(),
     occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
     status: text("status", { enum: payerRequestStatuses }).notNull().default("pending"),
     decidedBy: uuid("decided_by").references(() => people.id, { onDelete: "restrict" }),
@@ -437,7 +437,7 @@ export const payerRequests = pgTable(
   },
   (table) => [
     check("payer_requests_status_valid", oneOf(table.status, payerRequestStatuses)),
-    check("payer_requests_split_method_valid", oneOf(table.splitMethod, expenseSplitMethods)),
+    check("payer_requests_split_method_valid", oneOf(table.splitMethod, payerRequestSplitMethods)),
     check("payer_requests_total_positive", sql`${table.totalCents} > 0`),
     check("payer_requests_description_filled", sql`length(btrim(${table.description})) > 0`),
     check("payer_requests_decided_matches_status", sql`(${table.status} = 'pending') = (${table.decidedAt} is null)`),

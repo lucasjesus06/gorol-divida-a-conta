@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, inArray, isNotNull, isNull, or } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import { asService, getDb } from "@/db/client";
 import { amnestyItems, amnesties, sharedFunds, expensePayers, expenseShares, expenses, outingParticipants, outings, payments, people } from "@/db/schema";
 import type { Amnesty } from "@/domain/amnesty";
@@ -61,7 +61,8 @@ export async function loadLedgerForOutings(outingIds: string[]): Promise<Ledger>
       .from(outingParticipants)
       .where(and(inArray(outingParticipants.outingId, outingIds), isNotNull(outingParticipants.confirmedAt)))
       .orderBy(desc(outingParticipants.joinedAt)),
-    getDb().select().from(expenses).where(and(inArray(expenses.outingId, outingIds), eq(expenses.status, "active"))),
+    // An expense still waiting for its division has no shares, so it stays out of every balance until it is divided.
+    getDb().select().from(expenses).where(and(inArray(expenses.outingId, outingIds), eq(expenses.status, "active"), ne(expenses.splitMethod, "pending"))),
     getDb().select().from(payments).where(inArray(payments.outingId, outingIds)),
     // A forgiven debt changes everyone's route, so the amounts are read for the whole outing; the detail stays with the two people.
     asService(() =>

@@ -80,6 +80,10 @@ export async function createPayerRequest(
     createdAt: new Date(),
   });
   validate(context, proposal, [personId]);
+  const splitMethod = proposal.split.method;
+  if (splitMethod === "pending") {
+    throw new DomainError("request_needs_split", "Para pedir ao dono, informe como a despesa se divide.");
+  }
 
   const requestId = crypto.randomUUID();
   try {
@@ -91,7 +95,7 @@ export async function createPayerRequest(
         requestedBy: personId,
         description: proposal.description,
         totalCents: proposal.totalCents,
-        splitMethod: proposal.split.method,
+        splitMethod,
         occurredAt: proposal.occurredAt,
         idempotencyKey: input.idempotencyKey,
       });
