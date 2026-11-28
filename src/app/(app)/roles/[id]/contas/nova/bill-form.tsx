@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { confirmUploadAction, requestUploadAction } from "@/app/(app)/arquivos/actions";
 import { ConfirmCancel } from "@/components/forms/ConfirmCancel";
+import { ItemInput } from "@/components/items/ItemInput";
 import { Button } from "@/components/ui/button";
 import { inputClass } from "@/components/ui/field-styles";
 import { describeUnderTotal, readBillDocument, type BillDraft } from "@/domain/bill-document";
@@ -25,12 +26,15 @@ export function BillForm({
   idempotencyKey,
   serviceFeePercent,
   autoRead,
+  itemHistory = [],
 }: {
   outingId: string;
   today: string;
   idempotencyKey: string;
   /** A document was shared or sent from the start screen: it is read as soon as the form opens. */
   autoRead?: boolean;
+  /** Item names this person typed before, offered as suggestions. */
+  itemHistory?: string[];
   /** The service charge the owner chose for this outing; 0 means none is suggested. */
   serviceFeePercent: number;
 }) {
@@ -272,7 +276,7 @@ export function BillForm({
                 const item = describingSlip ? undefined : draft?.items[row];
                 return (
                   <div key={row} className="grid grid-cols-[1fr_5rem_5.5rem] gap-2">
-                    <input name="itemDescription" placeholder="Item" maxLength={120} defaultValue={item?.description ?? ""} className={inputClass} aria-label="Item" />
+                    <ItemInput name="itemDescription" placeholder="Item" maxLength={120} defaultValue={item?.description ?? ""} history={itemHistory} ariaLabel="Item" />
                     <input name="itemQuantity" placeholder="Qtd" inputMode="decimal" defaultValue={item && item.quantity !== "1" ? item.quantity : ""} className={inputClass} aria-label="Quantidade" />
                     <input name="itemTotal" placeholder="R$" inputMode="decimal" defaultValue={item ? money(item.totalCents) : ""} className={inputClass} aria-label="Valor do item" />
                   </div>

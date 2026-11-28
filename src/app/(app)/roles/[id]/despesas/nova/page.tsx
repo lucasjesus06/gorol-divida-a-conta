@@ -8,6 +8,7 @@ import { isUuid } from "@/lib/uuid";
 import { getRenderProfile } from "@/server/auth";
 import { getEffectiveSettings } from "@/server/outing-settings";
 import { listPayers } from "@/server/expenses";
+import { listItemHistory } from "@/server/item-history";
 import { ExpenseForm } from "../expense-form";
 
 export const metadata: Metadata = {
@@ -30,7 +31,7 @@ async function NewExpense({ params }: Pick<PageProps<"/roles/[id]/despesas/nova"
     }
     throw error;
   }
-  const settings = await getEffectiveSettings(id);
+  const [settings, itemHistory] = await Promise.all([getEffectiveSettings(id), listItemHistory(profile.personId)]);
   const canRegister = people.find((person) => person.personId === profile.personId)?.isPayer === true;
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
 
@@ -45,6 +46,7 @@ async function NewExpense({ params }: Pick<PageProps<"/roles/[id]/despesas/nova"
             me={profile.personId}
             idempotencyKey={crypto.randomUUID()}
             people={people}
+            itemHistory={itemHistory}
             defaults={{ description: "", total: "", date: today, method: settings.defaultSplit, payers: {}, shares: {} }}
           />
         ) : (

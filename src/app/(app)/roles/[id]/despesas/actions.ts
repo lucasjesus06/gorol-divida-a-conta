@@ -10,7 +10,7 @@ import { decideDispute, openDispute } from "@/server/disputes";
 import { createPayerRequest, decidePayerRequest } from "@/server/payer-requests";
 import { disputeSubjects } from "@/domain/dispute-status";
 import { parseExpenseForm } from "./parse-expense-form";
-import { parseExpenseList } from "./parse-expense-list";
+import { parseExpenseRows } from "./parse-expense-list";
 
 export type ExpenseFormState = { error?: string; needsConfirmation?: boolean };
 
@@ -63,7 +63,7 @@ export async function saveExpenseListAction(_prevState: ExpenseFormState, formDa
   let outingId = "";
   const failure = await guarded(async () => {
     outingId = outingIdFrom(formData);
-    const items = parseExpenseList(String(formData.get("list") ?? ""));
+    const items = parseExpenseRows(formData.getAll("description").map(String), formData.getAll("value").map(String));
     const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
     await registerExpenseList(profile.personId, outingId, items, new Date(`${today}${SAO_PAULO_NOON}`));
   });

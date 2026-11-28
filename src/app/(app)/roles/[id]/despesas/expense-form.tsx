@@ -2,6 +2,7 @@
 
 import { useActionState, useRef, useState } from "react";
 import { ConfirmCancel } from "@/components/forms/ConfirmCancel";
+import { ItemInput } from "@/components/items/ItemInput";
 import { Button } from "@/components/ui/button";
 import { inputClass } from "@/components/ui/field-styles";
 import { useClearOnLeave } from "@/lib/use-clear-on-leave";
@@ -28,12 +29,15 @@ export function ExpenseForm({
   intent = "register",
   targetExpenses = [],
   cancelHref,
+  itemHistory = [],
 }: {
   outingId: string;
   /** Where "Cancelar" goes: nothing typed here is saved. */
   cancelHref: string;
   me: string;
   idempotencyKey: string;
+  /** Item names this person typed before, offered as suggestions. */
+  itemHistory?: string[];
   intent?: "register" | "request";
   targetExpenses?: { id: string; label: string }[];
   people: FormPerson[];
@@ -76,7 +80,7 @@ export function ExpenseForm({
       )}
       <label className="flex flex-col gap-2 text-sm font-medium">
         Descrição
-        <input name="description" required maxLength={120} defaultValue={defaults.description} className={inputClass} />
+        <ItemInput name="description" required maxLength={120} defaultValue={defaults.description} history={itemHistory} />
       </label>
       <div className="grid grid-cols-2 gap-3">
         <label className="flex flex-col gap-2 text-sm font-medium">
