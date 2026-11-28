@@ -39,6 +39,7 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-mint: var(--mint);
   --color-mint-deep: var(--mint-deep);
+  --color-attention: var(--attention);
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
   --color-destructive: var(--destructive);
@@ -185,6 +186,15 @@
   --chart-3: oklch(0.66 0.22 290);
   --chart-4: oklch(0.75 0.17 160);
   --chart-5: oklch(0.65 0.22 20);
+
+  /* Outing icon colors and the attention tone (pending things). */
+  --outing-violet: var(--primary);
+  --outing-mint: var(--mint);
+  --outing-pink: oklch(0.68 0.2 350);
+  --outing-blue: oklch(0.62 0.17 245);
+  --outing-amber: oklch(0.8 0.15 75);
+  --outing-orange: oklch(0.66 0.19 30);
+  --attention: oklch(0.8 0.15 75);
 
   --sidebar: oklch(0.19 0.012 285);
   --sidebar-foreground: oklch(0.985 0.003 260);
@@ -348,6 +358,11 @@
   &[data-arrival="terms"] {
     animation-delay: 180ms;
   }
+  /* Opening an outing while its icon flies to the header: only a fade, 140 ms after the flight starts, so the header does not move. */
+  &[data-arrival="morph"],
+  &[data-arrival="created"] {
+    animation: motion-fade-in .35s ease 140ms backwards;
+  }
 }
 
 /*
@@ -367,6 +382,11 @@
 .motion-screen[data-arrival="terms"] > :not(.motion-stagger),
 .motion-screen[data-arrival="terms"] .motion-stagger > * {
   animation-delay: calc(var(--d, 0) * 60ms + 320ms);
+}
+/* Parts that must not move while something flies to them (the outing icon in its header). */
+.motion-stagger > .motion-still,
+.motion-screen > .motion-still {
+  animation: none;
 }
 :is(.motion-screen, .motion-stagger) > :nth-child(2) { --d: 1; }
 :is(.motion-screen, .motion-stagger) > :nth-child(3) { --d: 2; }
@@ -480,4 +500,17 @@
   ::view-transition-old(.terms-exit) {
     animation: terms-exit-fade .22s ease both;
   }
+}
+
+/* The outing icon flying between screens (morph: 620 ms); the icon that arrives only shows when the flight ends. */
+::view-transition-group(.outing-morph) {
+  animation-duration: .62s;
+  animation-timing-function: var(--motion-morph);
+}
+::view-transition-old(.outing-morph) {
+  animation: none;
+}
+::view-transition-new(.outing-morph) {
+  animation: none;
+  opacity: 0;
 }

@@ -9,6 +9,8 @@ import { normalizeParticipantInput } from "@/domain/participant";
 import { isApprovedPerson } from "./access";
 
 export type OutingSummary = { id: string; name: string; kind: OutingKind; status: OutingStatus; role: OutingRole; icon: OutingIcon; createdAt: Date; closedAt: Date | null };
+/** An outing in the lists, with how many people are in it. */
+export type OutingListItem = OutingSummary & { peopleCount: number };
 
 const outingColumns = {
   id: outings.id,
@@ -60,14 +62,17 @@ export async function createOuting(
   });
 }
 
-export async function listOutings(personId: string): Promise<OutingSummary[]> {
+export async function listOutings(personId: string): Promise<OutingListItem[]> {
   const rows = await getDb()
-    .select(outingColumns)
+    .select({
+      ...outingColumns,
+      peopleCount: sql<number>`(select count(*)::int from ${outingParticipants} as others where others.outing_id = ${outings.id} and others.confirmed_at is not null and others.left_at is null)`,
+    })
     .from(outings)
     .innerJoin(outingParticipants, eq(outingParticipants.outingId, outings.id))
     .where(and(eq(outingParticipants.personId, personId), isNotNull(outingParticipants.confirmedAt), isNull(outingParticipants.leftAt)))
     .orderBy(desc(outings.createdAt));
-  return rows.map(toSummary);
+  return rows.map(({ peopleCount, ...row }) => ({ ...toSummary(row), peopleCount: Number(peopleCount) }));
 }
 
 export async function findOuting(personId: string, outingId: string): Promise<OutingSummary> {

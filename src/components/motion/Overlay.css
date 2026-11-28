@@ -103,6 +103,28 @@
 .ov-on .ov-sheet > .ov-handle {
   transition: none;
 }
+/* A form inside a sheet passes the stagger on to its fields. */
+.ov-contents {
+  display: contents;
+}
+.ov-sheet > .ov-contents > * {
+  opacity: 0;
+  transform: translateY(20px);
+}
+.ov-on .ov-sheet > .ov-contents > * {
+  opacity: 1;
+  transform: none;
+  transition: opacity .45s ease, transform .7s var(--motion-spring);
+  transition-delay: calc(var(--d, 0) * 50ms + 140ms);
+}
+.ov-contents > :nth-child(1) { --d: 1; }
+.ov-contents > :nth-child(2) { --d: 2; }
+.ov-contents > :nth-child(3) { --d: 3; }
+.ov-contents > :nth-child(4) { --d: 4; }
+.ov-contents > :nth-child(5) { --d: 5; }
+.ov-contents > :nth-child(6) { --d: 6; }
+.ov-contents > :nth-child(7) { --d: 7; }
+.ov-contents > :nth-child(n + 8) { --d: 8; }
 .ov-sheet > :nth-child(2) { --d: 1; }
 .ov-sheet > :nth-child(3) { --d: 2; }
 .ov-sheet > :nth-child(4) { --d: 3; }
@@ -167,9 +189,25 @@
   .ov-sheet > *,
   .ov-handle > .ov-title,
   .ov-on .ov-sheet > *,
-  .ov-on .ov-handle > .ov-title {
+  .ov-on .ov-handle > .ov-title,
+  .ov-sheet > .ov-contents > *,
+  .ov-on .ov-sheet > .ov-contents > * {
     opacity: 1;
     transform: none;
     transition: none;
   }
+}
+
+/* Leaving the page with a sheet open (creating an outing): the sheet slides down and the backdrop fades. */
+::view-transition-old(sheet-panel) {
+  animation: ov-sheet-leave .45s var(--motion-sheet-out) both;
+}
+::view-transition-old(sheet-backdrop) {
+  animation: ov-backdrop-leave .35s ease both;
+}
+@keyframes ov-sheet-leave {
+  to { transform: translateY(106%); }
+}
+@keyframes ov-backdrop-leave {
+  to { opacity: 0; }
 }

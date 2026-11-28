@@ -116,15 +116,15 @@ function Overlay({ open, onClose, onClosed, title, children, variant, className,
         onClose();
       }}
     >
-      <div aria-hidden className={"ov-backdrop"} onClick={onClose} />
+      <div aria-hidden className="ov-backdrop" style={{ viewTransitionName: "sheet-backdrop" }} onClick={onClose} />
       {variant === "sheet" ? (
         <div
           className={cn("ov-sheet", drag !== null && "ov-dragging", className)}
-          style={drag !== null ? { ["--drag" as string]: `${drag}px` } : undefined}
+          style={{ viewTransitionName: "sheet-panel", ...(drag !== null ? { ["--drag" as string]: `${drag}px` } : {}) }}
         >
-          <div className={"ov-handle"} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
-            <span aria-hidden className={"ov-grab"} />
-            <h2 id={titleId} className={"ov-title"}>
+          <div className="ov-handle" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
+            <span aria-hidden className="ov-grab" />
+            <h2 id={titleId} className="ov-title">
               {title}
             </h2>
           </div>
@@ -132,7 +132,7 @@ function Overlay({ open, onClose, onClosed, title, children, variant, className,
         </div>
       ) : (
         <div className={cn("ov-dialog", className)}>
-          <h2 id={titleId} className={"ov-dialog-title"}>
+          <h2 id={titleId} className="ov-dialog-title">
             {title}
           </h2>
           {children}

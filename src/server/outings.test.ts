@@ -85,7 +85,7 @@ describe("listar e abrir", () => {
 
     const lista = await listOutings(lucas.personId);
     expect(lista.map((outing) => outing.id)).toEqual([segundo, primeiro]);
-    expect(lista[0]).toMatchObject({ name: "Segundo", kind: "recurring", role: "admin" });
+    expect(lista[0]).toMatchObject({ name: "Segundo", kind: "recurring", role: "admin", peopleCount: 1 });
   });
 
   it("quem não participa recebe 'não encontrado'", async () => {
