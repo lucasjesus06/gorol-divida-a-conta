@@ -6,7 +6,7 @@ import * as schema from "@/db/schema";
 
 export async function createTestDatabase() {
   const client = new PGlite();
-  await client.exec("create schema auth; create table auth.users (id uuid primary key, email text);");
+  await client.exec("create schema auth; create table auth.users (id uuid primary key, email text); create table auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid not null);");
   const db = drizzle(client, { schema });
   await migrate(db, { migrationsFolder: "drizzle" });
   return db;

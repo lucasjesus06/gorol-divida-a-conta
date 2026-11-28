@@ -4,6 +4,7 @@ const supabase = vi.hoisted(() => ({
   auth: { signInWithOtp: vi.fn(), verifyOtp: vi.fn(), signOut: vi.fn() },
 }));
 const access = vi.hoisted(() => ({ hasPendingAccessRequest: vi.fn() }));
+const bans = vi.hoisted(() => ({ isBanned: vi.fn() }));
 const navigation = vi.hoisted(() => ({
   redirect: vi.fn((path: string) => {
     throw new Error(`REDIRECT:${path}`);
@@ -12,6 +13,7 @@ const navigation = vi.hoisted(() => ({
 
 vi.mock("@/lib/supabase/server", () => ({ createSupabaseServerClient: async () => supabase }));
 vi.mock("@/server/access", () => access);
+vi.mock("@/server/bans", () => bans);
 vi.mock("next/navigation", () => navigation);
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
@@ -26,6 +28,7 @@ function form(values: Record<string, string>) {
 beforeEach(() => {
   vi.clearAllMocks();
   access.hasPendingAccessRequest.mockResolvedValue(false);
+  bans.isBanned.mockResolvedValue(false);
   supabase.auth.signInWithOtp.mockResolvedValue({ error: null });
   supabase.auth.verifyOtp.mockResolvedValue({ error: null });
   supabase.auth.signOut.mockResolvedValue({ error: null });
@@ -111,5 +114,13 @@ describe("signOut", () => {
   it("encerra a sessão e volta para o login", async () => {
     await expect(signOut()).rejects.toThrow("REDIRECT:/login");
     expect(supabase.auth.signOut).toHaveBeenCalled();
+  });
+});
+
+describe("e-mail banido", () => {
+  it("não pede código e avisa", async () => {
+    bans.isBanned.mockResolvedValue(true);
+    expect(await sendCode({}, form({ email: "ana@exemplo.com" }))).toEqual({ error: "Este e-mail não pode ter acesso ao GoRolê." });
+    expect(supabase.auth.signInWithOtp).not.toHaveBeenCalled();
   });
 });

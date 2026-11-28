@@ -4,7 +4,8 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { inviteState } from "@/domain/access";
 import { listAccessRequests, listAccounts, listInvites } from "@/server/access";
 import { requireSuperAdmin } from "@/server/auth";
-import { DismissInviteButton, InviteCreator, RemoveAccess, RequestCard, RestoreAccessButton, RevokeInviteButton } from "./admin-panel";
+import { listBannedPeople } from "@/server/bans";
+import { DismissInviteButton, DropAccessButton, InviteCreator, LiftBanButton, RemovalAction, RequestCard, RevokeInviteButton } from "./admin-panel";
 
 export const metadata: Metadata = {
   title: "Administração · GoRolê",
@@ -15,7 +16,7 @@ const dateFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeSt
 
 async function AdminContent() {
   const me = await requireSuperAdmin();
-  const [requests, invites, accounts] = await Promise.all([listAccessRequests(), listInvites(), listAccounts()]);
+  const [requests, invites, accounts, banned] = await Promise.all([listAccessRequests(), listInvites(), listAccounts(), listBannedPeople()]);
   const pending = requests.filter((request) => request.status === "pending");
   const now = new Date();
 
@@ -68,19 +69,38 @@ async function AdminContent() {
                   <span className="truncate font-medium">{account.displayName}</span>
                   <span className="text-muted-foreground">{account.phone}</span>
                 </span>
-                {account.accessRevokedAt && <span className="shrink-0 rounded-full bg-destructive/15 px-3 py-1 text-xs font-semibold text-destructive">Acesso removido</span>}
+                {account.accessRevokedAt && <span className="shrink-0 rounded-full bg-destructive/15 px-3 py-1 text-xs font-semibold text-destructive">Banido</span>}
                 {account.isSuperAdmin && <span className="shrink-0 rounded-full bg-primary/15 px-3 py-1 text-xs font-semibold text-primary-glow">Super admin</span>}
               </div>
               {!account.isSuperAdmin && account.id !== me.personId && (
                 <div className="flex flex-wrap items-start justify-end gap-2">
-                  {account.accessRevokedAt && <RestoreAccessButton personId={account.id} />}
-                  <RemoveAccess personId={account.id} name={account.displayName} revoked={account.accessRevokedAt !== null} />
+                  {account.accessRevokedAt ? <LiftBanButton personId={account.id} /> : <DropAccessButton personId={account.id} />}
+                  {!account.accessRevokedAt && <RemovalAction kind="ban" personId={account.id} name={account.displayName} />}
+                  <RemovalAction kind="erase" personId={account.id} name={account.displayName} />
                 </div>
               )}
             </li>
           ))}
         </ul>
       </section>
+
+      {banned.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-xl font-bold">Banidos</h2>
+          <ul className="flex flex-col gap-2">
+            {banned.map((entry) => (
+              <li key={entry.personId} className="card-surface flex items-center justify-between gap-3 p-3 text-sm">
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate font-medium">{entry.name}</span>
+                  <span className="truncate text-muted-foreground">{entry.contacts.join(" · ")}</span>
+                  <span className="text-muted-foreground">desde {dateFormat.format(entry.since)}</span>
+                </span>
+                <LiftBanButton personId={entry.personId} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }
@@ -90,7 +110,7 @@ export default function AdminPage() {
     <>
       <PageHeader
         title="Administração"
-        description="Pedidos de acesso, convites e contas: aqui também se remove o acesso de alguém."
+        description="Pedidos de acesso, convites e contas. Só o super administrador derruba o acesso, bane ou limpa os dados de alguém."
         backHref="/configuracoes"
       />
       <Suspense fallback={null}>

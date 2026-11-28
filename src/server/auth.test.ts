@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   claims: undefined as Record<string, unknown> | undefined,
-  profile: null as { personId: string; displayName: string; anonymized?: boolean; accessRevoked?: boolean } | null,
+  profile: null as { personId: string; displayName: string; anonymized?: boolean; accessRevoked?: boolean; sessionsValidAfter?: Date } | null,
   terms: false,
   pix: false,
   admin: false,
@@ -94,6 +94,17 @@ describe("acesso removido pelo administrador", () => {
     expect(await auth.isOnboarded()).toBe(false);
     await expect(auth.requireReadyAccount()).rejects.toThrow("REDIRECT:/acesso-removido");
     await expect(auth.getRenderProfile()).rejects.toThrow("REDIRECT:/acesso-removido");
+  });
+});
+
+describe("acesso derrubado pelo administrador", () => {
+  it("a sessão iniciada antes de derrubar sai e vai para /sair; a nova passa", async () => {
+    state.profile = { personId: "p1", displayName: "Ana", sessionsValidAfter: new Date("2026-01-01T12:00:00Z") };
+    state.claims = { ...state.claims, iat: Date.parse("2026-01-01T11:00:00Z") / 1000 };
+    expect(await auth.isOnboarded()).toBe(false);
+    await expect(auth.requireReadyAccount()).rejects.toThrow("REDIRECT:/sair");
+    state.claims = { ...state.claims, iat: Date.parse("2026-01-01T13:00:00Z") / 1000 };
+    expect(await auth.isOnboarded()).toBe(true);
   });
 });
 

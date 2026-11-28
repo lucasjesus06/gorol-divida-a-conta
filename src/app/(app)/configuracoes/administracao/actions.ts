@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { DomainError } from "@/domain/domain-error";
-import { previewRemoval, removeAccess, restoreAccess, type RemovalPreview } from "@/server/access-removal";
+import { banAccess, dropAccess, eraseData, liftBan, previewRemoval, type RemovalPreview } from "@/server/access-removal";
 import { approveAccessRequest, createInvite, dismissInvite, rejectAccessRequest, revokeInvite } from "@/server/access";
 import { isUuid } from "@/lib/uuid";
 import { requireSuperAdmin } from "@/server/auth";
@@ -73,11 +73,18 @@ export async function previewRemovalAction(_prevState: RemovalPreviewState, form
   }
 }
 
-export async function removeAccessAction(_prevState: AdminActionState, formData: FormData) {
-  const mode = formData.get("mode") === "erase" ? "erase" : "keep";
-  return decide((adminId) => removeAccess(adminId, personIdFrom(formData), { mode, confirmation: String(formData.get("confirmation") ?? "") }));
+export async function dropAccessAction(_prevState: AdminActionState, formData: FormData) {
+  return decide((adminId) => dropAccess(adminId, personIdFrom(formData)));
 }
 
-export async function restoreAccessAction(_prevState: AdminActionState, formData: FormData) {
-  return decide((adminId) => restoreAccess(adminId, personIdFrom(formData)));
+export async function banAccessAction(_prevState: AdminActionState, formData: FormData) {
+  return decide((adminId) => banAccess(adminId, personIdFrom(formData), String(formData.get("confirmation") ?? "")));
+}
+
+export async function liftBanAction(_prevState: AdminActionState, formData: FormData) {
+  return decide((adminId) => liftBan(adminId, personIdFrom(formData)));
+}
+
+export async function eraseDataAction(_prevState: AdminActionState, formData: FormData) {
+  return decide((adminId) => eraseData(adminId, personIdFrom(formData), String(formData.get("confirmation") ?? "")));
 }

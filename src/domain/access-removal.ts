@@ -1,45 +1,66 @@
 import { DomainError } from "./domain-error";
 
-/** keep: the access is taken away and the data stays. erase: the personal data is erased too. restore: the access comes back. */
-export const accessRemovalActions = ["keep", "erase", "restore"] as const;
+/**
+ * drop: the person has to log in again. ban: no access and no new registration with the same e-mail or phone.
+ * unban: the ban is lifted. erase: the personal data is erased and the person has to ask for access again.
+ * keep and restore are what the first version of the panel recorded; they stay valid so the history can be read.
+ */
+export const accessRemovalActions = ["drop", "ban", "unban", "erase", "keep", "restore"] as const;
 export type AccessRemovalAction = (typeof accessRemovalActions)[number];
 
-/** The word the admin types to confirm. */
-export const REMOVE_CONFIRMATION = "REMOVER";
+export const accessBanKinds = ["email", "phone"] as const;
+export type AccessBanKind = (typeof accessBanKinds)[number];
+
+/** The words the admin types for the two actions that cannot be undone with one click. */
+export const BAN_CONFIRMATION = "BANIR";
+export const ERASE_CONFIRMATION = "LIMPAR";
 
 export type RemovalTarget = {
   isSelf: boolean;
   isSuperAdmin: boolean;
-  alreadyRevoked: boolean;
+  /** Banned: the access was taken away. */
+  banned: boolean;
   anonymized: boolean;
   /** Names of the open outings the person owns. */
   ownedActiveOutings: string[];
 };
 
-/** Who may be removed, and in which way. Erasing is never done for the owner of an open outing: it would leave the outing with nobody to run it. */
-export function assertCanRemove(target: RemovalTarget, mode: "keep" | "erase", confirmation: string): void {
-  if (confirmation.trim() !== REMOVE_CONFIRMATION) {
-    throw new DomainError("removal_not_confirmed", `Digite ${REMOVE_CONFIRMATION} para confirmar.`);
-  }
+function assertWho(target: RemovalTarget) {
   if (target.isSelf) {
-    throw new DomainError("cannot_remove_self", "Você não pode remover o seu próprio acesso por aqui.");
+    throw new DomainError("cannot_remove_self", "Você não pode fazer isso com a sua própria conta.");
   }
   if (target.isSuperAdmin) {
-    throw new DomainError("cannot_remove_super_admin", "Não dá para remover o acesso de outro super administrador.");
+    throw new DomainError("cannot_remove_super_admin", "Não dá para fazer isso com outro super administrador.");
   }
   if (target.anonymized) {
     throw new DomainError("already_erased", "Os dados desta pessoa já foram apagados.");
   }
-  if (mode === "erase" && target.ownedActiveOutings.length > 0) {
-    throw new DomainError("owns_outing", `Esta pessoa é dona de ${target.ownedActiveOutings.join(", ")}: o rolê precisa ser encerrado antes de apagar os dados.`);
+}
+
+function assertWord(typed: string, word: string) {
+  if (typed.trim() !== word) {
+    throw new DomainError("removal_not_confirmed", `Digite ${word} para confirmar.`);
   }
 }
 
-export function assertCanRestore(target: Pick<RemovalTarget, "alreadyRevoked" | "anonymized">): void {
-  if (target.anonymized) {
-    throw new DomainError("already_erased", "Os dados desta pessoa foram apagados: não há acesso a restaurar.");
+/** Make the person log in again: for someone who can still use the app. */
+export function assertCanDrop(target: RemovalTarget): void {
+  assertWho(target);
+  if (target.banned) {
+    throw new DomainError("already_banned", "Esta pessoa está banida e não consegue entrar.");
   }
-  if (!target.alreadyRevoked) {
-    throw new DomainError("not_revoked", "O acesso desta pessoa não está removido.");
+}
+
+export function assertCanBan(target: RemovalTarget, confirmation: string): void {
+  assertWord(confirmation, BAN_CONFIRMATION);
+  assertWho(target);
+}
+
+/** Erasing is never done for the owner of an open outing: it would leave the outing with nobody to run it. */
+export function assertCanErase(target: RemovalTarget, confirmation: string): void {
+  assertWord(confirmation, ERASE_CONFIRMATION);
+  assertWho(target);
+  if (target.ownedActiveOutings.length > 0) {
+    throw new DomainError("owns_outing", `Esta pessoa é dona de ${target.ownedActiveOutings.join(", ")}: o rolê precisa ser encerrado antes de limpar os dados.`);
   }
 }

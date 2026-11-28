@@ -9,8 +9,8 @@ export const metadata: Metadata = {
 };
 
 async function LoginFormWithNext({ searchParams }: Pick<PageProps<"/login">, "searchParams">) {
-  const { next, conta } = await searchParams;
-  return <LoginForm next={safeNextPath(next)} deleted={conta === "excluida"} />;
+  const { next, conta, sessao } = await searchParams;
+  return <LoginForm next={safeNextPath(next)} deleted={conta === "excluida"} ended={sessao === "encerrada"} />;
 }
 
 export default function LoginPage(props: PageProps<"/login">) {

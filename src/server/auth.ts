@@ -47,6 +47,11 @@ export async function requireSuperAdmin(): Promise<{ userId: string; personId: s
   return { userId: identity.userId, personId: profile.personId };
 }
 
+/** True when the session was started before the admin made the person log in again. */
+function sessionIsStale(identity: Identity, profile: Profile): boolean {
+  return identity.kind === "account" && identity.issuedAt !== undefined && profile.sessionsValidAfter !== undefined && identity.issuedAt * 1000 < profile.sessionsValidAfter.getTime();
+}
+
 /**
  * True when the person may use the app: guests always, accounts only after the profile, the terms
  * and the Pix key are done. Until then the menu is not shown and nothing else is reachable.
@@ -60,7 +65,7 @@ export const isOnboarded = cache(async (): Promise<boolean> => {
     return true;
   }
   const profile = await getProfile(identity.userId);
-  if (!profile || profile.anonymized || profile.accessRevoked) {
+  if (!profile || profile.anonymized || profile.accessRevoked || sessionIsStale(identity, profile)) {
     return false;
   }
   const [terms, pix] = await Promise.all([acceptedTerms(profile.personId), hasPix(profile.personId)]);
@@ -79,6 +84,9 @@ export async function requireReadyAccount(): Promise<{ identity: Extract<Identit
   }
   if (profile.accessRevoked) {
     redirect("/acesso-removido");
+  }
+  if (sessionIsStale(identity, profile)) {
+    redirect("/sair");
   }
   const [terms, pix] = await Promise.all([acceptedTerms(profile.personId), hasPix(profile.personId)]);
   if (!terms) {
@@ -101,6 +109,9 @@ async function currentProfile(): Promise<Profile> {
   }
   if (profile.accessRevoked) {
     redirect("/acesso-removido");
+  }
+  if (sessionIsStale(identity, profile)) {
+    redirect("/sair");
   }
   if (identity.kind === "account") {
     const [terms, pix] = await Promise.all([acceptedTerms(profile.personId), hasPix(profile.personId)]);

@@ -78,7 +78,7 @@ function CodeStep({
   );
 }
 
-export function LoginForm({ next, deleted }: { next: string; deleted?: boolean }) {
+export function LoginForm({ next, deleted, ended }: { next: string; deleted?: boolean; ended?: boolean }) {
   const [sent, sendAction, sending] = useActionState<SendCodeState, FormData>(sendCode, {});
   // "Use another e-mail" goes back to the first step without reloading the page.
   const [dismissed, setDismissed] = useState<number | null>(null);
@@ -102,6 +102,11 @@ export function LoginForm({ next, deleted }: { next: string; deleted?: boolean }
       {deleted && (
         <p role="status" className="text-sm text-muted-foreground">
           Sua conta foi excluída.
+        </p>
+      )}
+      {ended && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Sua sessão foi encerrada. Entre de novo para continuar.
         </p>
       )}
       <label className="flex flex-col gap-2 text-sm font-medium">
