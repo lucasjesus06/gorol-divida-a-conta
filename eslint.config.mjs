@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Protótipo de movimento: referência visual em HTML/JS puro, não é código do app.
+    "docs/prototipo-motion/**",
   ]),
 ]);
 
