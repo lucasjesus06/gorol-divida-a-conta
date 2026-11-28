@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { DomainError } from "@/domain/domain-error";
 import { requireAccount } from "@/server/auth";
@@ -25,5 +26,7 @@ export async function acceptTermsAction(_prevState: TermsState, formData: FormDa
     }
     throw error;
   }
+  // Without this the browser keeps the page it saw before accepting and sends the person back to the terms.
+  revalidatePath("/", "layout");
   redirect("/");
 }
