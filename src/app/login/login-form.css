@@ -1,0 +1,108 @@
+/* Steps of the login form: .login-steps, .login-step, .login-field and .login-st in style.css. */
+.login-steps {
+  display: grid;
+  line-height: normal;
+  min-height: 318px;
+}
+.login-step {
+  grid-area: 1 / 1;
+  align-self: end;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: opacity .35s ease, transform .6s var(--motion-spring), filter .35s ease;
+}
+.login-step:not(.login-active) {
+  opacity: 0;
+  pointer-events: none;
+  filter: blur(6px);
+  transform: translateX(56px);
+  visibility: hidden;
+  transition: opacity .35s ease, transform .6s var(--motion-spring), filter .35s ease, visibility 0s .6s;
+}
+.login-left:not(.login-active) {
+  transform: translateX(-56px);
+}
+.login-title {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -.025em;
+}
+.login-lead {
+  font-size: 15px;
+  color: var(--muted-foreground);
+  line-height: 1.45;
+  margin-bottom: 8px;
+}
+.login-lead b {
+  color: var(--foreground);
+  font-weight: 600;
+}
+.login-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.login-field input {
+  height: 52px;
+  border-radius: 16px;
+  border: 1px solid var(--input);
+  background: var(--background);
+  padding: 0 16px;
+  font-size: 16px;
+  outline: none;
+  transition: border-color .2s, box-shadow .2s;
+}
+.login-field input::placeholder {
+  color: color-mix(in oklab, var(--muted-foreground) 60%, transparent);
+}
+.login-field input:focus {
+  border-color: var(--primary-glow);
+  box-shadow: var(--shadow-glow-sm);
+}
+.login-foot {
+  text-align: center;
+  font-size: 14px;
+  color: var(--muted-foreground);
+  margin-top: 4px;
+}
+.login-foot a {
+  color: var(--primary-glow);
+  font-weight: 600;
+}
+.login-message {
+  font-size: 14px;
+  line-height: 1.45;
+}
+.login-error {
+  min-height: 20px;
+  font-size: 14px;
+  color: var(--destructive);
+}
+
+/* The email step comes in after the opening: translateY(18px), opacity .5s, transform .8s spring, 60 ms apart. */
+.login-st {
+  opacity: 0;
+  transform: translateY(18px);
+}
+.login-in .login-st {
+  opacity: 1;
+  transform: none;
+  transition: opacity .5s ease, transform .8s var(--motion-spring);
+  transition-delay: calc(var(--d, 0) * 60ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-step,
+  .login-step:not(.login-active),
+  .login-in .login-st {
+    transform: none;
+    filter: none;
+    transition: opacity .22s ease, visibility 0s .22s;
+  }
+  .login-st {
+    transform: none;
+  }
+}

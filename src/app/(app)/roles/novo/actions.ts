@@ -1,12 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { DomainError } from "@/domain/domain-error";
 import { getRenderProfile } from "@/server/auth";
 import { createOuting } from "@/server/outings";
 
-export type CreateOutingState = { error?: string };
+/** On success the sheet flies the icon to the new outing and then opens it. */
+export type CreateOutingState = { error?: string; outingId?: string };
 
 export async function createOutingAction(_prevState: CreateOutingState, formData: FormData): Promise<CreateOutingState> {
   const profile = await getRenderProfile();
@@ -16,6 +16,7 @@ export async function createOutingAction(_prevState: CreateOutingState, formData
     outingId = await createOuting(profile, {
       name: String(formData.get("name") ?? ""),
       kind: String(formData.get("kind") ?? ""),
+      icon: { emoji: formData.get("iconEmoji") ?? "", color: formData.get("iconColor") ?? "", shine: formData.get("iconShine") ?? "" },
     });
   } catch (error) {
     if (error instanceof DomainError) {
@@ -25,5 +26,6 @@ export async function createOutingAction(_prevState: CreateOutingState, formData
   }
 
   revalidatePath("/");
-  redirect(`/roles/${outingId}`);
+  revalidatePath("/roles");
+  return { outingId };
 }

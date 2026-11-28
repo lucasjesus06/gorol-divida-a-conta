@@ -56,6 +56,20 @@ describe("criar rolê", () => {
     expect(await db().$count(outings)).toBe(0);
   });
 
+  it("guarda o ícone escolhido e, sem escolha, usa a inicial em violeta", async () => {
+    const praia = await createOuting(lucas, { name: "Praia", kind: "event", icon: { emoji: "🏖️", color: "blue", shine: "on" } });
+    const bar = await createOuting(lucas, { name: "Bar", kind: "event" });
+
+    expect((await getOuting(lucas.personId, praia)).icon).toEqual({ emoji: "🏖️", color: "blue", shine: true });
+    expect((await listOutings(lucas.personId)).find((outing) => outing.id === bar)?.icon).toEqual({ emoji: null, color: "violet", shine: false });
+  });
+
+  it("recusa ícone ou cor fora da lista sem criar nada", async () => {
+    await expect(createOuting(lucas, { name: "Bar", kind: "event", icon: { emoji: "💣" } })).rejects.toMatchObject({ code: "invalid_outing_icon" });
+    await expect(createOuting(lucas, { name: "Bar", kind: "event", icon: { color: "red" } })).rejects.toMatchObject({ code: "invalid_outing_color" });
+    expect(await db().$count(outings)).toBe(0);
+  });
+
   it("não deixa o rolê sem dono se o cadastro do dono falhar", async () => {
     await expect(createOuting({ personId: lucas.personId, displayName: "  " }, { name: "Bar", kind: "event" })).rejects.toThrow();
     expect(await db().$count(outings)).toBe(0);
@@ -71,7 +85,7 @@ describe("listar e abrir", () => {
 
     const lista = await listOutings(lucas.personId);
     expect(lista.map((outing) => outing.id)).toEqual([segundo, primeiro]);
-    expect(lista[0]).toMatchObject({ name: "Segundo", kind: "recurring", role: "admin" });
+    expect(lista[0]).toMatchObject({ name: "Segundo", kind: "recurring", role: "admin", peopleCount: 1 });
   });
 
   it("quem não participa recebe 'não encontrado'", async () => {

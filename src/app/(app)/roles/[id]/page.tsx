@@ -7,7 +7,6 @@ import { ListSkeleton } from "@/components/common/ListSkeleton";
 import { Pill } from "@/components/common/Pill";
 import { ItemIcon } from "@/components/items/ItemIcon";
 import { StatCard } from "@/components/common/StatCard";
-import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { formatCents } from "@/domain/money";
 import { DomainError } from "@/domain/domain-error";
@@ -33,11 +32,16 @@ import { getPhotoUrls, listFiles, type FileView } from "@/server/files";
 import { FileList } from "@/components/files/FileList";
 import { formatFileSize } from "@/domain/file-rules";
 import { getOuting, type OutingDetail } from "@/server/outings";
-import { JoinLinkPanel, JoinRequestItem, ReleaseButton } from "./join-panel";
+import { SegmentedNav } from "@/components/motion/SegmentedNav";
+import { ExpenseFab } from "@/components/outing/ExpenseFab";
+import { OutingHeader } from "@/components/outing/OutingHeader";
+import { JoinLinkPanel, ReleaseButton } from "./join-panel";
 import { ContestPayment, DeclarePaymentForm, PixReveal, ResolvePayment } from "./pagamentos/payment-forms";
 import { ReceiptSender } from "./pagamentos/receipt-sender";
 import { RequestDecision } from "./despesas/request-item";
-import { ParticipantForm } from "./participant-form";
+import { AddParticipantsRow } from "./participants-sheet";
+import { JoinRequests, OutingSetup, ParticipantsCard } from "./outing-setup";
+import { CloseAccountsButton, ReplayScene, type SceneData } from "./close-accounts";
 import { PayerButton } from "./payer-button";
 
 export const metadata: Metadata = {
@@ -70,27 +74,42 @@ function Tabs({ outingId, view, isAdmin }: { outingId: string; view: View; isAdm
   ];
 
   return (
-    <nav aria-label="Visões do rolê" className="mb-6 flex flex-wrap gap-2">
-      {tabs.map((tab) => (
-        <Link
-          key={tab.view}
-          href={`/roles/${outingId}?visao=${tab.view}`}
-          aria-current={tab.view === view ? "page" : undefined}
-          className={cn(
-            "whitespace-nowrap rounded-full border px-4 py-2 text-sm font-semibold transition-colors",
-            tab.view === view ? "border-primary-glow bg-primary/15 text-foreground" : "border-border text-muted-foreground hover:bg-accent",
-          )}
-        >
-          {tab.label}
-        </Link>
-      ))}
-    </nav>
+    <SegmentedNav
+      label="Visões do rolê"
+      current={view}
+      enter
+      className="mb-6"
+      items={tabs.map((tab) => ({ key: tab.view, label: tab.label, href: `/roles/${outingId}?visao=${tab.view}` }))}
+    />
   );
 }
 
+const smartExplanation = "Ninguém precisa pagar quem pagou a despesa original; só os saldos finais importam.";
+const manualExplanation = "Cada um paga direto a quem deve, só descontando o que duas pessoas devem uma à outra neste rolê.";
+
+/** What the "Fechar as contas" scene stages: the server balances, the expenses they came from and the route. */
+function sceneData(me: string, balances: OutingBalancesView, expenses: ExpenseView[], route: "inteligente" | "manual"): SceneData {
+  return {
+    me,
+    people: balances.balances.filter((balance) => balance.owedCents > 0 || balance.netCents !== 0).map(({ personId, name, owedCents, netCents }) => ({ personId, name, owedCents, netCents })),
+    expenses: expenses
+      .filter((expense) => expense.status === "active" && expense.splitMethod !== "pending")
+      .map((expense) => ({ id: expense.id, description: expense.description, totalCents: expense.totalCents, payerName: expense.payers.map((payer) => (payer.personId === me ? "você" : payer.name)).join(", ") })),
+    transfers: route === "manual" ? balances.manual : balances.smart,
+    manualCount: balances.manual.length,
+    route,
+    explanation: route === "manual" ? manualExplanation : smartExplanation,
+  };
+}
+
+/** How many of the latest expenses the summary lists before "Ver todas". */
+const SUMMARY_EXPENSES = 4;
+
 function Summary({
   outing,
-  pendingRequests,
+  joinRequests,
+  linkActiveUntil,
+  scene,
   pendingPayerRequests,
   paymentsToConfirm,
   expenses,
@@ -99,7 +118,9 @@ function Summary({
   voteDays,
 }: {
   outing: OutingDetail;
-  pendingRequests: number;
+  joinRequests: { id: string; name: string }[];
+  linkActiveUntil: string | null;
+  scene: SceneData | null;
   pendingPayerRequests: number;
   paymentsToConfirm: number;
   expenses: ExpenseView[];
@@ -115,6 +136,11 @@ function Summary({
 
   return (
     <div className="flex flex-col gap-6">
+      {isAdmin && outing.status === "active" ? (
+        <OutingSetup outingId={outing.id} name={outing.name} icon={outing.icon} people={outing.participants} requests={joinRequests} linkActiveUntil={linkActiveUntil} />
+      ) : (
+        <ParticipantsCard people={outing.participants} />
+      )}
       {active.length > 0 && (
         <p className="text-sm text-muted-foreground">
           Total gasto no rolê: <span className="font-semibold text-foreground">{formatCents(total)}</span>
@@ -126,9 +152,9 @@ function Summary({
         {isAdmin && (
           <StatCard
             label="Pedidos para aprovar"
-            value={pendingRequests}
+            value={joinRequests.length}
             href={`/roles/${outing.id}?visao=convite`}
-            highlight={pendingRequests > 0}
+            highlight={joinRequests.length > 0}
           />
         )}
         {paymentsToConfirm > 0 && <StatCard label="Pagamentos a confirmar" value={paymentsToConfirm} href={`/roles/${outing.id}?visao=pagamentos`} highlight />}
@@ -142,6 +168,35 @@ function Summary({
         )}
         {isAdmin && waiting > 0 && <StatCard label="Ainda não entraram" value={waiting} href={`/roles/${outing.id}?visao=participantes`} />}
       </section>
+      {active.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-[13px] font-bold uppercase tracking-[.06em] text-muted-foreground">Despesas</h2>
+          <ul className="flex flex-col gap-2">
+            {active.slice(0, SUMMARY_EXPENSES).map((expense) => (
+              <li key={expense.id}>
+                <Link href={`/roles/${outing.id}/despesas/${expense.id}`} className="motion-press flex items-center gap-3 rounded-[20px] border border-border bg-card/70 p-3">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-[13px] bg-primary/20 text-lg">
+                    <ItemIcon description={expense.description} />
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <b className="truncate text-sm">{expense.description}</b>
+                    <span className="text-xs text-muted-foreground">
+                      {expense.payers.map((payer) => payer.name).join(", ")} pagou{expense.payers.length > 1 ? "ram" : ""}
+                    </span>
+                  </span>
+                  <strong className="text-[15px] font-extrabold">{formatCents(expense.totalCents)}</strong>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {active.length > SUMMARY_EXPENSES && (
+            <Link href={`/roles/${outing.id}?visao=despesas`} className="text-sm font-semibold text-primary-glow">
+              Ver todas as despesas
+            </Link>
+          )}
+          {scene && scene.expenses.length > 0 && <CloseAccountsButton outingId={outing.id} name={outing.name} icon={outing.icon} data={scene} />}
+        </section>
+      )}
       {closingVote && <ClosingVotePanel outingId={outing.id} vote={closingVote} />}
       {closeBlockers && (
         <section className="flex flex-col gap-3">
@@ -403,7 +458,9 @@ function PaymentsView({
                     </ul>
                   </div>
                 )}
-                {payment.canSendReceipt && <ReceiptSender outingId={outing.id} paymentId={payment.id} />}
+                {payment.from.id === me && (
+                  <ReceiptSender canSend={payment.canSendReceipt} outingId={outing.id} paymentId={payment.id} creditorName={payment.to.name} amountCents={payment.amountCents} outingName={outing.name} />
+                )}
                 {payment.canResolve && <ResolvePayment outingId={outing.id} paymentId={payment.id} />}
                 {payment.canContest && payment.contestableUntil && (
                   <ContestPayment outingId={outing.id} paymentId={payment.id} until={dateFormat.format(payment.contestableUntil)} />
@@ -436,7 +493,7 @@ function AloneNotice({ outing }: { outing: OutingDetail }) {
   );
 }
 
-function SettlementsView({ outing, balances, me, route }: { outing: OutingDetail; balances: OutingBalancesView; me: string; route: "inteligente" | "manual" }) {
+function SettlementsView({ outing, balances, me, route, scene }: { outing: OutingDetail; balances: OutingBalancesView; me: string; route: "inteligente" | "manual"; scene: SceneData }) {
   const transfers = route === "manual" ? balances.manual : balances.smart;
   const net = balances.mine.netCents;
 
@@ -485,9 +542,10 @@ function SettlementsView({ outing, balances, me, route }: { outing: OutingDetail
         </div>
         <p className="text-sm text-muted-foreground">
           {route === "inteligente"
-            ? `Menos Pix possível: ${balances.smart.length} no total${balances.transfersSaved > 0 ? `, ${balances.transfersSaved} a menos que na rota manual` : ""}. Ninguém precisa pagar quem pagou a despesa original; só os saldos finais importam.`
-            : "Cada um paga direto a quem deve, só descontando o que duas pessoas devem uma à outra neste rolê."}
+            ? `Menos Pix possível: ${balances.smart.length} no total${balances.transfersSaved > 0 ? `, ${balances.transfersSaved} a menos que na rota manual` : ""}. ${smartExplanation}`
+            : manualExplanation}
         </p>
+        {scene.expenses.length > 0 && <ReplayScene outingId={outing.id} data={scene} />}
         {route === "inteligente" &&
           balances.sharedFundNotices.map((notice) => (
             <details key={`${notice.aId}-${notice.bId}`} className="card-surface p-4 text-sm">
@@ -586,14 +644,7 @@ function Participants({ outing, payerIds, photos, candidates }: { outing: Outing
           </div>
         </section>
       )}
-      {isAdmin && outing.status === "active" && (
-        <section className="flex flex-col gap-3">
-          <h2 className="text-xl font-bold">Adicionar participante</h2>
-          <div className="card-surface p-6">
-            <ParticipantForm outingId={outing.id} />
-          </div>
-        </section>
-      )}
+      {isAdmin && outing.status === "active" && <AddParticipantsRow outingId={outing.id} names={outing.participants.map((participant) => participant.displayName)} />}
     </div>
   );
 }
@@ -603,20 +654,11 @@ async function Invite({ outing, personId }: { outing: OutingDetail; personId: st
 
   return (
     <div className="flex flex-col gap-8">
-      {requests.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <h2 className="text-xl font-bold">Pedidos para entrar</h2>
-          <ul className="flex flex-col gap-3">
-            {requests.map((request) => (
-              <JoinRequestItem key={request.id} outingId={outing.id} request={{ id: request.id, name: request.name }} />
-            ))}
-          </ul>
-        </section>
-      )}
+      <JoinRequests outingId={outing.id} requests={requests.map((request) => ({ id: request.id, name: request.name }))} />
       {outing.status === "active" ? (
         <section className="flex flex-col gap-3">
           <h2 className="text-xl font-bold">Link do rolê</h2>
-          <div className="card-surface p-6">
+          <div className="card-surface p-5">
             <JoinLinkPanel outingId={outing.id} activeUntil={link ? dateFormat.format(link.expiresAt) : null} />
           </div>
         </section>
@@ -647,45 +689,44 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
   const isAdmin = outing.role === "admin";
   const query = await searchParams;
   const view = parseView(query.visao, isAdmin);
-  const needsSettings = (view === "resumo" && isAdmin) || view === "acertos";
+  const needsSettings = view === "resumo" || view === "acertos";
   // Everything the view needs is read together; the vote is settled in the same round because it can close the outing.
-  const [pendingRequests, expenses, people, payerRequests, bills, payments, balances, closingVote, effective, outingSettings, photos] = await Promise.all([
-    isAdmin && view === "resumo" ? listJoinRequests(profile.personId, id).then((requests) => requests.length) : 0,
-    view === "resumo" || view === "despesas" ? listExpenses(profile.personId, id) : [],
+  const [joinRequests, expenses, people, payerRequests, bills, payments, balances, closingVote, effective, outingSettings, photos] = await Promise.all([
+    isAdmin && view === "resumo" ? listJoinRequests(profile.personId, id) : [],
+    view === "resumo" || view === "despesas" || view === "acertos" ? listExpenses(profile.personId, id) : [],
     listPayers(profile.personId, id),
     view === "despesas" || view === "resumo" ? listPayerRequests(profile.personId, id) : [],
     view === "despesas" ? listBills(profile.personId, id) : [],
     view === "pagamentos" || view === "resumo" ? listPayments(profile.personId, id) : [],
-    view === "acertos" ? getOutingBalances(profile.personId, id) : null,
+    view === "acertos" || view === "resumo" ? getOutingBalances(profile.personId, id) : null,
     view === "resumo" ? getClosingVote(profile.personId, id) : null,
     needsSettings ? getEffectiveSettings(id) : null,
     view === "ajustes" && isAdmin ? getOutingSettings(profile.personId, id) : null,
     view === "participantes" ? getPhotoUrls(profile.personId, outing.participants.map((participant) => participant.personId)) : new Map<string, string>(),
   ]);
-  const [closeBlockers, receipts, partnerId, ownership] = await Promise.all([
+  const [closeBlockers, receipts, partnerId, ownership, joinLink] = await Promise.all([
     isAdmin && view === "resumo" && outing.status === "active" ? getCloseBlockers(profile.personId, id) : null,
     view === "pagamentos" ? listFiles(profile.personId, "payment_receipt", id, payments.map((payment) => payment.id)) : [],
     view === "pagamentos" ? getActivePartnerId(profile.personId) : null,
     getOwnershipState(profile.personId, id),
+    isAdmin && view === "resumo" && outing.status === "active" ? getActiveJoinLink(profile.personId, id) : null,
   ]);
   const suggestedRoute = effective?.suggestedRoute === "manual" ? "manual" : "inteligente";
   const voteDays = effective?.voteDays ?? CLOSING_VOTE_DAYS;
   const payerIds = new Set(people.filter((person) => person.isPayer).map((person) => person.personId));
+  const route = query.rota === "manual" ? "manual" : query.rota === "inteligente" ? "inteligente" : suggestedRoute;
+  const scene = balances ? sceneData(profile.personId, balances, expenses, route) : null;
 
   return (
     <>
-      <PageHeader
-        title={outing.name}
-        backHref="/roles"
-        actions={<Pill>{outing.status === "closed" ? "Encerrado" : kindLabels[outing.kind]}</Pill>}
-      />
+      <OutingHeader id={outing.id} name={outing.name} icon={outing.icon} backHref={outing.status === "closed" ? "/historico" : "/roles"} subtitle={outing.status === "closed" ? `${kindLabels[outing.kind]} · Encerrado` : kindLabels[outing.kind]} />
       {ownership.pending && outing.status === "active" && (
         <OwnershipOffer outingId={outing.id} transferId={ownership.pending.id} fromName={ownership.pending.fromName} toName={ownership.pending.toName} forMe={ownership.pending.toId === profile.personId} />
       )}
       <Tabs outingId={outing.id} view={view} isAdmin={isAdmin} />
-      {view === "resumo" && <Summary outing={outing} pendingRequests={pendingRequests} expenses={expenses} pendingPayerRequests={payerRequests.filter((request) => request.status === "pending").length} paymentsToConfirm={payments.filter((payment) => payment.canResolve).length} closeBlockers={closeBlockers} closingVote={closingVote} voteDays={voteDays} />}
+      {view === "resumo" && <Summary outing={outing} joinRequests={joinRequests.map((request) => ({ id: request.id, name: request.name }))} linkActiveUntil={joinLink ? dateFormat.format(joinLink.expiresAt) : null} scene={scene} expenses={expenses} pendingPayerRequests={payerRequests.filter((request) => request.status === "pending").length} paymentsToConfirm={payments.filter((payment) => payment.canResolve).length} closeBlockers={closeBlockers} closingVote={closingVote} voteDays={voteDays} />}
       {view === "despesas" && <ExpensesView outing={outing} expenses={expenses} canRegister={payerIds.has(profile.personId)} requests={payerRequests} bills={bills} />}
-      {view === "acertos" && balances && <SettlementsView outing={outing} balances={balances} me={profile.personId} route={query.rota === "manual" ? "manual" : query.rota === "inteligente" ? "inteligente" : suggestedRoute} />}
+      {view === "acertos" && balances && scene && <SettlementsView outing={outing} balances={balances} me={profile.personId} route={route} scene={scene} />}
       {view === "pagamentos" && (
         <PaymentsView
           outing={outing}
@@ -700,6 +741,12 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
       {view === "participantes" && <Participants outing={outing} payerIds={payerIds} photos={photos} candidates={new Set(ownership.candidates)} />}
       {view === "convite" && <Invite outing={outing} personId={profile.personId} />}
       {view === "ajustes" && outingSettings && <SettingsForm outingId={outing.id} view={outingSettings as OutingSettingsView} />}
+      {outing.status === "active" && (
+        <>
+          <div aria-hidden className="h-[120px]" />
+          <ExpenseFab outingId={outing.id} canRegister={payerIds.has(profile.personId)} attention={(view === "resumo" || view === "despesas") && expenses.length === 0} />
+        </>
+      )}
     </>
   );
 }

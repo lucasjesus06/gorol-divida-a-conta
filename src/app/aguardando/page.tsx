@@ -51,7 +51,7 @@ async function Status() {
 
 export default function WaitingPage() {
   return (
-    <Shell>
+    <Shell lights>
       <section className="mt-4 flex flex-col gap-6">
         <h1 className="text-3xl font-extrabold tracking-tight">Aguardando aprovação</h1>
         <div className="card-surface p-6">

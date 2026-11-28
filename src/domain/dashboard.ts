@@ -53,7 +53,7 @@ export type Dashboard = {
     paidCents: number;
     biggest: { description: string; outingName: string; cents: number }[];
   };
-  outings: { count: number; active: number; closed: number; buckets: Bucket[]; averageCents: number; costliest: { name: string; cents: number }[] };
+  outings: { count: number; active: number; closed: number; buckets: Bucket[]; averageCents: number; costliest: { outingId: string; name: string; cents: number }[] };
   /** People the person splits the most money with: the total of the expenses they were both in. */
   topSpending: RankedPerson[];
   /** People who were in the most outings with the person. */
@@ -240,7 +240,7 @@ export function buildDashboard(input: DashboardInput, period: DashboardPeriod, n
       closed: outingsInPeriod.filter((outing) => outing.closedAt !== null).length,
       buckets: timeline(start, now, weekly, createdBuckets),
       averageCents: byOuting.size === 0 ? 0 : Math.round(totalCents / byOuting.size),
-      costliest: [...byOuting].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id, cents]) => ({ name: outingName.get(id) ?? "", cents })),
+      costliest: [...byOuting].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id, cents]) => ({ outingId: id, name: outingName.get(id) ?? "", cents })),
     },
     topSpending: topBy(togetherCents, input.personNames, 5),
     topEncounters: topBy(encounters, input.personNames, 5),

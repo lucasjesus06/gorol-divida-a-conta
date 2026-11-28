@@ -3,15 +3,9 @@ import { DomainError } from "@/domain/domain-error";
 
 const auth = vi.hoisted(() => ({ getRenderProfile: vi.fn() }));
 const outings = vi.hoisted(() => ({ createOuting: vi.fn() }));
-const navigation = vi.hoisted(() => ({
-  redirect: vi.fn((path: string) => {
-    throw new Error(`REDIRECT:${path}`);
-  }),
-}));
 
 vi.mock("@/server/auth", () => auth);
 vi.mock("@/server/outings", () => outings);
-vi.mock("next/navigation", () => navigation);
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 const { createOutingAction } = await import("./actions");
@@ -31,9 +25,14 @@ beforeEach(() => {
 });
 
 describe("createOutingAction", () => {
-  it("cria o rolê em nome de quem está logado e abre a página dele", async () => {
-    await expect(createOutingAction({}, form({ name: "Churrasco", kind: "event" }))).rejects.toThrow("REDIRECT:/roles/o1");
-    expect(outings.createOuting).toHaveBeenCalledWith(profile, { name: "Churrasco", kind: "event" });
+  it("cria o rolê em nome de quem está logado e devolve o rolê novo, para a tela abri-lo", async () => {
+    expect(await createOutingAction({}, form({ name: "Churrasco", kind: "event" }))).toEqual({ outingId: "o1" });
+    expect(outings.createOuting).toHaveBeenCalledWith(profile, { name: "Churrasco", kind: "event", icon: { emoji: "", color: "", shine: "" } });
+  });
+
+  it("leva o ícone escolhido para o servidor validar", async () => {
+    await createOutingAction({}, form({ name: "Praia", kind: "event", iconEmoji: "🏖️", iconColor: "blue", iconShine: "on" }));
+    expect(outings.createOuting).toHaveBeenCalledWith(profile, { name: "Praia", kind: "event", icon: { emoji: "🏖️", color: "blue", shine: "on" } });
   });
 
   it("mostra o aviso da regra de negócio, sem sair da tela", async () => {
@@ -41,7 +40,6 @@ describe("createOutingAction", () => {
     expect(await createOutingAction({}, form({ name: "Churrasco", kind: "event" }))).toEqual({
       error: "Só quem tem conta aprovada cria rolês.",
     });
-    expect(navigation.redirect).not.toHaveBeenCalled();
   });
 
   it("não esconde erro inesperado", async () => {

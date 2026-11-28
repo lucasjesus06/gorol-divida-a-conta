@@ -39,6 +39,7 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-mint: var(--mint);
   --color-mint-deep: var(--mint-deep);
+  --color-attention: var(--attention);
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
   --color-destructive: var(--destructive);
@@ -186,6 +187,21 @@
   --chart-4: oklch(0.75 0.17 160);
   --chart-5: oklch(0.65 0.22 20);
 
+  /* Outing icon colors and the attention tone (pending things). */
+  --outing-violet: var(--primary);
+  --outing-mint: var(--mint);
+  --outing-pink: oklch(0.68 0.2 350);
+  --outing-blue: oklch(0.62 0.17 245);
+  --outing-amber: oklch(0.8 0.15 75);
+  --outing-orange: oklch(0.66 0.19 30);
+  --attention: oklch(0.8 0.15 75);
+
+  /* Chart roles (validated for the dark surfaces): you spending or paying, you receiving, context. */
+  --graph-you: var(--primary-glow);
+  --graph-in: oklch(0.66 0.14 175);
+  --graph-ctx: color-mix(in oklab, var(--primary-glow) 34%, var(--card));
+  --graph-grid: color-mix(in oklab, #fff 8%, transparent);
+
   --sidebar: oklch(0.19 0.012 285);
   --sidebar-foreground: oklch(0.985 0.003 260);
   --sidebar-primary: oklch(0.52 0.27 285);
@@ -263,4 +279,244 @@
   &::-webkit-scrollbar {
     display: none;
   }
+}
+
+/*
+ * motion — the motion layer, ported literally from docs/prototipo-motion (curves, durations, delays,
+ * sizes and keyframes). The same values are in src/components/motion/tokens.ts.
+ */
+:root {
+  --motion-spring: cubic-bezier(.34,1.56,.64,1);
+  --motion-out: cubic-bezier(.22,1,.36,1);
+  --motion-sheet-in: cubic-bezier(.34,1.15,.64,1);
+  --motion-sheet-out: cubic-bezier(.32,.72,0,1);
+  --motion-morph: cubic-bezier(.34,1.18,.64,1);
+  --motion-fall: cubic-bezier(.55,0,.75,.4);
+  --motion-draw: cubic-bezier(.65,0,.35,1);
+}
+
+@property --ang {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes spin {
+  to {
+    --ang: 360deg;
+  }
+}
+@keyframes shake {
+  20% { transform: translateX(-7px); }
+  40% { transform: translateX(7px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(4px); }
+}
+@keyframes pop {
+  from { transform: scale(.55); }
+  to { transform: scale(1); }
+}
+@keyframes btnshim {
+  from { background-position: 160% 0; }
+  to { background-position: -60% 0; }
+}
+@keyframes shim {
+  from { background-position: 100% 0; }
+  to { background-position: -150% 0; }
+}
+@keyframes breathe {
+  50% { opacity: .5; }
+}
+@keyframes motion-fade-in {
+  from { opacity: 0; }
+}
+
+/* A screen arriving: scale(.92) → 1, blur(8px) → 0, opacity .5s, transform .8s out. */
+@keyframes screen-fade {
+  from { opacity: 0; filter: blur(8px); }
+}
+@keyframes screen-scale {
+  from { transform: scale(.92); }
+}
+/* The screen after the login dive: scale(.86), blur(10px), opacity .6s, transform 1s out. */
+@keyframes warp-fade {
+  from { opacity: 0; filter: blur(10px); }
+}
+@keyframes warp-scale {
+  from { transform: scale(.86); }
+}
+/* Blocks of a screen: translateY(16px) → 0, opacity .5s, transform .8s spring. */
+@keyframes rise-fade {
+  from { opacity: 0; }
+}
+@keyframes rise-move {
+  from { transform: translateY(16px); }
+}
+@keyframes rise-move-18 {
+  from { transform: translateY(18px); }
+}
+
+@utility motion-screen {
+  animation: screen-fade .5s ease backwards, screen-scale .8s var(--motion-out) backwards;
+  &[data-arrival="warp"] {
+    animation: warp-fade .6s ease backwards, warp-scale 1s var(--motion-out) backwards;
+  }
+  &[data-arrival="terms"] {
+    animation-delay: 180ms;
+  }
+  /* Opening an outing while its icon flies to the header: only a fade, 140 ms after the flight starts, so the header does not move. */
+  &[data-arrival="morph"],
+  &[data-arrival="created"] {
+    animation: motion-fade-in .35s ease 140ms backwards;
+  }
+}
+
+/*
+ * The blocks of a screen rise one after the other. A screen's direct children do it on their own; a child
+ * marked motion-stagger passes the stagger on to its own children instead.
+ */
+.motion-screen > :not(.motion-stagger),
+.motion-stagger > * {
+  animation: rise-fade .5s ease backwards, rise-move .8s var(--motion-spring) backwards;
+  animation-delay: calc(var(--d, 0) * 60ms + 140ms);
+}
+.motion-screen[data-arrival="warp"] > :not(.motion-stagger),
+.motion-screen[data-arrival="warp"] .motion-stagger > * {
+  animation: rise-fade .5s ease backwards, rise-move-18 .8s var(--motion-spring) backwards;
+  animation-delay: calc(var(--d, 0) * 70ms + 180ms);
+}
+.motion-screen[data-arrival="terms"] > :not(.motion-stagger),
+.motion-screen[data-arrival="terms"] .motion-stagger > * {
+  animation-delay: calc(var(--d, 0) * 60ms + 320ms);
+}
+/* Parts that must not move while something flies to them (the outing icon in its header). */
+.motion-stagger > .motion-still,
+.motion-screen > .motion-still {
+  animation: none;
+}
+:is(.motion-screen, .motion-stagger) > :nth-child(2) { --d: 1; }
+:is(.motion-screen, .motion-stagger) > :nth-child(3) { --d: 2; }
+:is(.motion-screen, .motion-stagger) > :nth-child(4) { --d: 3; }
+:is(.motion-screen, .motion-stagger) > :nth-child(5) { --d: 4; }
+:is(.motion-screen, .motion-stagger) > :nth-child(6) { --d: 5; }
+:is(.motion-screen, .motion-stagger) > :nth-child(7) { --d: 6; }
+:is(.motion-screen, .motion-stagger) > :nth-child(8) { --d: 7; }
+:is(.motion-screen, .motion-stagger) > :nth-child(n + 9) { --d: 8; }
+
+/* A block inside a screen or a sheet, with the delay given by --d (and --step / --start). */
+@utility motion-rise {
+  animation: rise-fade .5s ease backwards, rise-move .8s var(--motion-spring) backwards;
+  animation-delay: calc(var(--d, 0) * var(--step, 60ms) + var(--start, 140ms));
+}
+
+/* A tappable card or row: scale(.97) with the spring. */
+@utility motion-press {
+  transition: transform .3s var(--motion-spring), background-color .2s;
+  &:active {
+    transform: scale(.97);
+  }
+}
+
+@utility motion-shake {
+  animation: shake .45s ease;
+}
+
+/* The shimmer of a button that is waiting for the server: a band at 100°, background-size 220%, 1s linear. */
+@utility motion-loading {
+  position: relative;
+  overflow: hidden;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .35) 50%, transparent 70%);
+    background-size: 220% 100%;
+    animation: btnshim 1s linear infinite;
+    pointer-events: none;
+  }
+}
+
+/* Text with a light running over it, 1.8s linear. */
+@utility motion-shimmer {
+  display: inline-block;
+  background: linear-gradient(90deg, rgba(255, 255, 255, .4) 0 35%, #fff 50%, rgba(255, 255, 255, .4) 65% 100%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shim 1.8s linear infinite;
+}
+
+/* "Reduzir movimento": no loops, no movement; each entrance becomes a short fade and the end state shows at once. */
+@media (prefers-reduced-motion: reduce) {
+  .motion-screen,
+  .motion-screen[data-arrival],
+  .motion-screen > *,
+  .motion-screen .motion-stagger > *,
+  .motion-rise {
+    animation: motion-fade-in .22s ease backwards !important;
+    animation-delay: 0s !important;
+  }
+  .motion-loading::after,
+  .motion-shimmer {
+    animation: none !important;
+  }
+  .motion-shimmer {
+    color: inherit;
+    background: none;
+  }
+  .motion-press:active {
+    transform: none;
+  }
+}
+
+/* The screen behind a sheet or a dialog: scale(.93) translateY(10px), brightness(.5) blur(1px). */
+@utility motion-behind {
+  transition: transform .8s var(--motion-out), filter .5s ease;
+  :root[data-overlay] & {
+    transform: scale(.93) translateY(10px);
+    filter: brightness(.5) blur(1px);
+    pointer-events: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-overlay] .motion-behind {
+    transform: none;
+  }
+}
+
+/*
+ * View transitions: the page itself never crossfades (each screen has its own arrival); only named parts move.
+ * Leaving the terms: translateX(-60px), blur(8px) and fade, opacity .6s, transform 1s out.
+ */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+::view-transition-old(.terms-exit) {
+  animation: terms-exit-fade .6s ease both, terms-exit-move 1s var(--motion-out) both;
+}
+@keyframes terms-exit-fade {
+  to { opacity: 0; filter: blur(8px); }
+}
+@keyframes terms-exit-move {
+  to { transform: translateX(-60px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(.terms-exit) {
+    animation: terms-exit-fade .22s ease both;
+  }
+}
+
+/* The outing icon flying between screens (morph: 620 ms); the icon that arrives only shows when the flight ends. */
+::view-transition-group(.outing-morph) {
+  animation-duration: .62s;
+  animation-timing-function: var(--motion-morph);
+}
+::view-transition-old(.outing-morph) {
+  animation: none;
+}
+::view-transition-new(.outing-morph) {
+  animation: none;
+  opacity: 0;
 }

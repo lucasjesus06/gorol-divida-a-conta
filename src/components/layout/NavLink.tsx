@@ -33,7 +33,7 @@ export function NavLink({
         variant === "side"
           ? "rounded-2xl px-4 py-3 hover:bg-accent"
           : "flex-1 flex-col justify-center gap-1 py-2 text-[11px]",
-        active ? (variant === "side" ? "bg-primary/15 text-foreground" : "text-primary-glow") : "text-muted-foreground",
+        active ? (variant === "side" ? "text-foreground" : "text-primary-glow") : "text-muted-foreground",
       )}
     >
       <Icon className={cn("size-5", active && "text-primary-glow")} />

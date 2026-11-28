@@ -1,0 +1,52 @@
+/* .ava in roles.css. */
+.outing-icon {
+  --pc: var(--primary);
+  --sz: 52px;
+  position: relative;
+  flex: none;
+  width: var(--sz);
+  height: var(--sz);
+  border-radius: calc(var(--sz) * .3);
+  display: grid;
+  place-items: center;
+  font-size: calc(var(--sz) * .46);
+  line-height: 1;
+  font-weight: 800;
+  color: #fff;
+  background: linear-gradient(145deg, color-mix(in oklab, var(--pc) 70%, #fff) 0%, var(--pc) 45%, color-mix(in oklab, var(--pc) 60%, #000) 100%);
+  box-shadow: 0 10px 26px -12px var(--pc), inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 -6px 14px rgba(0, 0, 0, .18);
+}
+.outing-icon-letter {
+  font-size: calc(var(--sz) * .42);
+}
+.outing-icon-shine::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: calc(var(--sz) * .3 + 3px);
+  padding: 2px;
+  pointer-events: none;
+  background: conic-gradient(from var(--ang), transparent 0 55%, #fff 70%, color-mix(in oklab, var(--pc) 40%, #fff) 80%, transparent 95%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: spin 3.5s linear infinite;
+  filter: drop-shadow(0 0 4px #fff);
+}
+:root[data-hidden] .outing-icon-shine::after {
+  animation-play-state: paused;
+}
+.outing-icon-pop {
+  animation: outing-icon-pop .5s var(--motion-spring);
+}
+@keyframes outing-icon-pop {
+  0% { transform: scale(.82); }
+  100% { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .outing-icon-shine::after,
+  .outing-icon-pop {
+    animation: none;
+  }
+}

@@ -1,0 +1,416 @@
+/* The COMPROVANTE section of style.css, on a full-screen modal. */
+.rc {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  color: inherit;
+  background: var(--background);
+  isolation: isolate;
+}
+.rc::backdrop {
+  background: var(--background);
+}
+.rc-page-glow {
+  position: absolute;
+  inset: 0;
+  background-image: var(--gradient-page);
+  pointer-events: none;
+}
+.rc-top {
+  position: absolute;
+  top: max(70px, calc(env(safe-area-inset-top) + 30px));
+  inset-inline: 0;
+  text-align: center;
+  font-size: 14px;
+  color: var(--muted-foreground);
+  font-weight: 600;
+  transition: opacity .45s, filter .5s, transform .6s var(--motion-out);
+}
+.rc-confirm {
+  position: absolute;
+  top: max(166px, calc(env(safe-area-inset-top) + 126px));
+  inset-inline: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  transition: opacity .45s, filter .55s, transform .7s var(--motion-out);
+}
+.rc-thumb {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: #f2f0f7;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 0 0 5px color-mix(in oklab, var(--primary) 25%, transparent);
+  margin-bottom: 4px;
+}
+.rc-thumb svg {
+  width: 38px;
+  height: 38px;
+}
+.rc-to {
+  font-size: 14px;
+  color: var(--muted-foreground);
+}
+.rc-to b {
+  color: var(--foreground);
+  font-weight: 700;
+}
+.rc-amount {
+  font-size: 54px;
+  font-weight: 800;
+  letter-spacing: -.035em;
+  font-variant-numeric: tabular-nums;
+}
+.rc-amount span {
+  color: color-mix(in oklab, var(--foreground) 45%, transparent);
+}
+.rc-desc {
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+.rc-processing .rc-confirm,
+.rc-processing .rc-top {
+  opacity: 0;
+  filter: blur(14px);
+  transform: translateY(-40px) scale(.95);
+}
+.rc-sheet {
+  --p: 0;
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  margin: 0 auto;
+  max-width: 28rem;
+  border-radius: 36px 36px 46px 46px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  padding: 18px;
+  z-index: 5;
+  box-shadow: 0 10px 40px -16px rgba(0, 0, 0, .7), 0 -10px 90px color-mix(in oklab, var(--primary-glow) calc(var(--p) * 65%), transparent);
+  transition: opacity .45s, filter .55s, transform .7s var(--motion-out);
+}
+.rc-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+  padding: 11px 6px;
+  border-bottom: 1px solid var(--border);
+}
+.rc-row span:first-child {
+  color: var(--muted-foreground);
+  flex: none;
+}
+.rc-row span:last-child {
+  font-weight: 600;
+  min-width: 0;
+}
+.rc-row:nth-child(3) {
+  border: 0;
+}
+.rc-processing .rc-sheet {
+  opacity: 0;
+  filter: blur(10px);
+  transform: translateY(40px);
+  pointer-events: none;
+}
+.rc-aurora {
+  z-index: 2;
+}
+.rc-ring .rc-aurora {
+  opacity: 0;
+  transform: translateY(-22%) scale(.28);
+  transition: transform .75s cubic-bezier(.6,0,.4,1), opacity .6s ease;
+}
+
+.rc-rocket {
+  position: absolute;
+  left: 50%;
+  bottom: 240px;
+  width: 90px;
+  height: 170px;
+  margin-left: -45px;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .5s .25s;
+}
+.rc-processing .rc-rocket {
+  opacity: 1;
+}
+.rc-ring .rc-rocket,
+.rc-warn .rc-rocket {
+  opacity: 0;
+  transition-delay: 0s;
+}
+.rc-arrow {
+  position: absolute;
+  left: 10px;
+  top: 0;
+  width: 70px;
+  filter: drop-shadow(0 0 4px #fff) drop-shadow(0 0 12px #fff) drop-shadow(0 0 28px var(--primary-glow));
+  animation: rc-rise 1.25s cubic-bezier(.3,0,.2,1) infinite;
+}
+.rc-trail {
+  position: absolute;
+  left: 50%;
+  top: 22px;
+  width: 7px;
+  height: 130px;
+  margin-left: -3.5px;
+  border-radius: 4px;
+  background: linear-gradient(#fff, rgba(255, 255, 255, 0));
+  filter: blur(3px);
+  animation: rc-rise 1.25s cubic-bezier(.3,0,.2,1) infinite;
+}
+@keyframes rc-rise {
+  0% { transform: translateY(70px); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: translateY(-50px); opacity: 0; }
+}
+.rc-error .rc-arrow {
+  animation: shake .45s ease 3;
+  filter: drop-shadow(0 0 10px var(--destructive));
+}
+.rc-error .rc-trail {
+  animation: none;
+  opacity: 0;
+}
+.rc-error .rc-rocket {
+  opacity: 0;
+  transition: opacity .4s 1.4s;
+}
+
+.rc-status {
+  position: absolute;
+  top: max(128px, calc(env(safe-area-inset-top) + 88px));
+  inset-inline: 0;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 700;
+  z-index: 6;
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity .5s .3s, transform .6s .3s var(--motion-out);
+}
+.rc-processing .rc-status {
+  opacity: 1;
+  transform: none;
+}
+.rc-ring .rc-status {
+  opacity: 0;
+  transition-delay: 0s;
+}
+.rc-error .rc-status .motion-shimmer,
+.rc-error .rc-status span {
+  color: color-mix(in oklab, var(--destructive) 70%, #fff);
+}
+.rc-warn .rc-status span {
+  color: var(--attention);
+}
+
+.rc-outbox {
+  position: absolute;
+  inset: 230px 24px 44px;
+  margin: 0 auto;
+  max-width: 28rem;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  text-align: center;
+  z-index: 7;
+  opacity: 0;
+  transform: translateY(24px);
+  pointer-events: none;
+  transition: opacity .5s .2s, transform .7s .2s var(--motion-spring);
+}
+.rc-error .rc-outbox,
+.rc-warn .rc-outbox {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+.rc-out-icon {
+  --c: var(--attention);
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  margin-bottom: 6px;
+  background: color-mix(in oklab, var(--c) 22%, transparent);
+  color: var(--c);
+  box-shadow: 0 0 40px -6px var(--c);
+}
+.rc-out-icon svg {
+  width: 30px;
+  height: 30px;
+}
+.rc-error .rc-out-icon {
+  --c: var(--destructive);
+}
+.rc-outbox h3 {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -.02em;
+}
+.rc-outbox p {
+  color: var(--muted-foreground);
+  font-size: 14px;
+  line-height: 1.45;
+  margin-bottom: 8px;
+}
+
+.rc-ring-wrap {
+  position: absolute;
+  left: 50%;
+  top: 300px;
+  width: 170px;
+  height: 170px;
+  margin: -85px 0 0 -85px;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(1.9);
+  filter: drop-shadow(0 0 14px color-mix(in oklab, var(--primary-glow) 90%, transparent)) drop-shadow(0 0 30px color-mix(in oklab, var(--mint) 45%, transparent));
+  transition: opacity .5s, transform .8s var(--motion-spring);
+}
+.rc-ring-line {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: conic-gradient(from var(--ang), var(--primary), var(--primary-glow), var(--mint), var(--primary-glow), var(--primary));
+  animation: spin 1.1s linear infinite;
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 9px), #000 calc(100% - 8px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 9px), #000 calc(100% - 8px));
+}
+.rc-ring .rc-ring-wrap {
+  opacity: 1;
+  transform: scale(1);
+}
+.rc-success .rc-ring-wrap {
+  opacity: 0;
+  transform: scale(.45);
+  transition: opacity .35s .15s, transform .5s cubic-bezier(.6,0,.4,1);
+}
+.rc-burst {
+  position: absolute;
+  left: 50%;
+  top: 300px;
+  width: 200px;
+  height: 200px;
+  margin: -100px 0 0 -100px;
+  border-radius: 50%;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0;
+  background: conic-gradient(from var(--ang), var(--primary), var(--primary-glow), var(--mint), var(--primary-glow), var(--primary));
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 22px), #000 calc(100% - 21px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 22px), #000 calc(100% - 21px));
+}
+.rc-success .rc-burst {
+  animation: spin 2s linear infinite, rc-burst 1.4s .3s cubic-bezier(.2,.7,.2,1) forwards;
+}
+@keyframes rc-burst {
+  0% { opacity: 0; transform: scale(.3); }
+  12% { opacity: .95; }
+  100% { opacity: 0; transform: scale(5.5); }
+}
+
+.rc-done {
+  position: absolute;
+  top: 262px;
+  inset-inline: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  z-index: 6;
+  pointer-events: none;
+}
+.rc-success .rc-done {
+  pointer-events: auto;
+}
+.rc-done > * {
+  opacity: 0;
+  transform: translateY(14px);
+}
+.rc-done > :nth-child(1) {
+  transform: none;
+}
+.rc-success .rc-done > * {
+  opacity: 1;
+  transform: none;
+  transition: opacity .5s, transform .8s var(--motion-spring);
+}
+.rc-success .rc-done > :nth-child(1) { transition-delay: .25s; }
+.rc-success .rc-done > :nth-child(2) { transition-delay: .55s; }
+.rc-success .rc-done > :nth-child(3) { transition-delay: .62s; }
+.rc-success .rc-done > :nth-child(4) { transition-delay: .69s; }
+.rc-success .rc-done > :nth-child(5) { transition-delay: .8s; }
+.rc-check {
+  width: 76px;
+  height: 76px;
+}
+.rc-check path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 60;
+  stroke-dashoffset: 60;
+  filter: drop-shadow(0 0 10px color-mix(in oklab, var(--mint) 70%, transparent));
+}
+.rc-success .rc-check path {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset .45s .3s var(--motion-draw);
+}
+.rc-done-amount {
+  font-size: 46px;
+  margin-top: 14px;
+}
+.rc-s1 {
+  font-size: 16px;
+  font-weight: 700;
+}
+.rc-s2 {
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+:root[data-hidden] .rc-arrow,
+:root[data-hidden] .rc-trail,
+:root[data-hidden] .rc-ring-line {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rc-arrow,
+  .rc-trail,
+  .rc-ring-line,
+  .rc-success .rc-burst {
+    animation: none;
+  }
+  .rc-top,
+  .rc-confirm,
+  .rc-sheet,
+  .rc-status,
+  .rc-outbox,
+  .rc-ring-wrap,
+  .rc-success .rc-done > * {
+    transition: opacity .22s ease;
+    transform: none !important;
+    filter: none !important;
+  }
+}

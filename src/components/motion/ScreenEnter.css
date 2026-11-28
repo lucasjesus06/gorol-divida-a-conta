@@ -1,0 +1,22 @@
+/* The rest of the radial flash of the login dive, continued on the screen that arrives. */
+.se-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 28%, color-mix(in oklab, #fff 70%, var(--primary-glow)) 0%, color-mix(in oklab, var(--primary-glow) 60%, transparent) 22%, transparent 60%);
+  animation: se-flash .9s ease-out;
+}
+
+@keyframes se-flash {
+  0% { opacity: 0; }
+  30% { opacity: .85; }
+  100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .se-flash {
+    display: none;
+  }
+}

@@ -6,6 +6,9 @@ import { Avatar } from "@/components/common/Avatar";
 import { Backdrop } from "@/components/layout/Backdrop";
 import { Logo } from "@/components/layout/Logo";
 import { NavLink } from "@/components/layout/NavLink";
+import { NavIndicator } from "@/components/motion/NavIndicator";
+import { RefreshOnReturn } from "@/components/motion/RefreshOnReturn";
+import { RouteLights } from "@/components/motion/RouteLights";
 import { ServiceWorkerRegistration } from "@/components/layout/ServiceWorkerRegistration";
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/app/login/actions";
@@ -38,7 +41,7 @@ async function NoticesBell() {
     <Button asChild variant="ghost" size="icon" aria-label={unread > 0 ? `Avisos, ${unread} não lidos` : "Avisos"} title="Avisos" className="relative">
       <Link href="/avisos">
         <Bell />
-        {unread > 0 && <span className="absolute right-1.5 top-1.5 size-2.5 rounded-full bg-primary-glow" />}
+        {unread > 0 && <span key={unread} className="nav-dot-pop absolute right-1.5 top-1.5 size-2.5 rounded-full bg-primary-glow" />}
       </Link>
     </Button>
   );
@@ -76,7 +79,8 @@ async function SideNav() {
     return <div className="flex-1" />;
   }
   return (
-    <nav aria-label="Principal" className="flex flex-1 flex-col gap-1">
+    <nav aria-label="Principal" className="relative isolate flex flex-1 flex-col gap-1">
+      <NavIndicator direction="vertical" />
       <NavLink href="/" label="Início" icon="home" variant="side" />
       <NavLink href="/roles" label="Rolês" icon="outings" variant="side" />
       <NavLink href="/resumo" label="Resumo" icon="summary" variant="side" />
@@ -97,8 +101,9 @@ async function BottomNav() {
   return (
     <nav
       aria-label="Principal"
-      className="fixed inset-x-0 bottom-0 z-20 flex border-t border-border bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+      className="glass fixed inset-x-0 bottom-0 z-20 flex border-x-0 border-b-0 pb-[env(safe-area-inset-bottom)] md:hidden"
     >
+      <NavIndicator direction="horizontal" />
       <NavLink href="/" label="Início" icon="home" variant="tab" />
       <NavLink href="/roles" label="Rolês" icon="outings" variant="tab" />
       <NavLink href="/resumo" label="Resumo" icon="summary" variant="tab" />
@@ -113,7 +118,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="relative min-h-screen bg-background bg-page-glow">
       <Backdrop />
+      <Suspense fallback={null}>
+        <RouteLights />
+      </Suspense>
       <ServiceWorkerRegistration />
+      <RefreshOnReturn />
 
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col gap-6 border-r border-border bg-background/80 p-5 backdrop-blur md:flex">
         <Logo />
@@ -136,7 +145,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-3xl px-5 pb-28 pt-6 md:px-10 md:pb-12 md:pt-10">{children}</main>
+        <main className="mx-auto w-full max-w-3xl px-5 pb-28 pt-6 md:px-10 md:pb-12 md:pt-10">
+          {children}
+        </main>
       </div>
 
       <Suspense fallback={null}>

@@ -1,4 +1,6 @@
 import type { Metadata, Viewport } from "next";
+import { PageVisibility } from "@/components/motion/PageVisibility";
+import { ToastProvider } from "@/components/motion/Toast";
 import { plusJakarta } from "./fonts";
 import "./globals.css";
 
@@ -28,7 +30,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="pt-BR" className={`dark ${plusJakarta.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col font-sans">{children}</body>
+      <body className="min-h-full flex flex-col font-sans">
+        <PageVisibility />
+        <ToastProvider>{children}</ToastProvider>
+      </body>
     </html>
   );
 }

@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Suspense } from "react";
-import { TermsText } from "@/components/legal/TermsText";
-import { PageHeader } from "@/components/layout/PageHeader";
+import { Suspense, ViewTransition } from "react";
 import { requireAccount } from "@/server/auth";
 import { loadProfile } from "@/server/profiles";
 import { hasAcceptedTerms } from "@/server/terms";
 import { TermsForm } from "./terms-form";
+import { TermsSummary } from "./terms-summary";
 
 export const metadata: Metadata = {
   title: "Termos de uso · GoRolê",
@@ -23,24 +22,25 @@ async function TermsContent() {
     redirect("/");
   }
   return (
-    <div className="flex flex-col gap-6">
-      <div className="card-surface p-6">
-        <TermsText />
-      </div>
-      <div className="card-surface p-6">
-        <TermsForm />
-      </div>
-    </div>
+    <>
+      <TermsSummary />
+      <TermsForm />
+    </>
   );
 }
 
 export default function TermsPage() {
   return (
-    <>
-      <PageHeader title="Termos de uso" description="Leia com calma e aceite para continuar." />
-      <Suspense fallback={null}>
-        <TermsContent />
-      </Suspense>
-    </>
+    // Accepting leaves to the left, out of focus, while the start screen comes in (terms-exit in globals.css).
+    <ViewTransition exit="terms-exit">
+      <div className="motion-stagger flex flex-col gap-2.5">
+        <p className="text-[13px] font-semibold text-primary-glow">Termos de uso</p>
+        <h1 className="text-3xl font-extrabold tracking-tight">Antes de começar</h1>
+        <p className="-mt-1 text-[15px] text-muted-foreground">Leia o resumo e aceite para usar o GoRolê.</p>
+        <Suspense fallback={null}>
+          <TermsContent />
+        </Suspense>
+      </div>
+    </ViewTransition>
   );
 }

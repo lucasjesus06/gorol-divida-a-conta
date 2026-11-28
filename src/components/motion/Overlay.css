@@ -1,0 +1,213 @@
+/* Sheet, dialog and backdrop: the values of .ov-backdrop, .ov-sheet-modal and .ov-dialog in roles.css. */
+.ov-root {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  overflow: hidden;
+}
+.ov-root::backdrop {
+  background: transparent;
+}
+
+.ov-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(6, 4, 14, .5);
+  opacity: 0;
+  -webkit-backdrop-filter: blur(0);
+  backdrop-filter: blur(0);
+  transition: opacity .35s ease, backdrop-filter .35s ease;
+}
+.ov-on .ov-backdrop {
+  opacity: 1;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.ov-sheet {
+  --drag: 0px;
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: calc(8px + env(safe-area-inset-bottom));
+  margin: 0 auto;
+  max-width: 28rem;
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 36px 36px 46px 46px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: 0 -20px 60px -20px rgba(0, 0, 0, .8);
+  padding: 8px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transform: translateY(106%);
+  transition: transform .45s var(--motion-sheet-out);
+}
+.ov-on .ov-sheet {
+  transform: translateY(var(--drag));
+  transition: transform .6s var(--motion-sheet-in);
+}
+.ov-on .ov-sheet.dragging {
+  transition: none;
+}
+
+.ov-handle {
+  cursor: grab;
+  touch-action: none;
+  padding-top: 4px;
+}
+.ov-grab {
+  display: block;
+  width: 44px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--muted-foreground);
+  opacity: .45;
+  margin: 0 auto 8px;
+}
+.ov-title {
+  font-size: 20px;
+  font-weight: 800;
+  text-align: center;
+  letter-spacing: -.02em;
+}
+
+/* Content of a sheet: translateY(20px), opacity .45s, transform .7s spring, 50 ms apart from 140 ms. */
+.ov-sheet > *,
+.ov-handle > .ov-title {
+  opacity: 0;
+  transform: translateY(20px);
+}
+.ov-sheet > .ov-handle {
+  opacity: 1;
+  transform: none;
+}
+.ov-on .ov-sheet > *,
+.ov-on .ov-handle > .ov-title {
+  opacity: 1;
+  transform: none;
+  transition: opacity .45s ease, transform .7s var(--motion-spring);
+  transition-delay: calc(var(--d, 0) * 50ms + 140ms);
+}
+.ov-on .ov-sheet > .ov-handle {
+  transition: none;
+}
+/* A form inside a sheet passes the stagger on to its fields. */
+.ov-contents {
+  display: contents;
+}
+.ov-sheet > .ov-contents > * {
+  opacity: 0;
+  transform: translateY(20px);
+}
+.ov-on .ov-sheet > .ov-contents > * {
+  opacity: 1;
+  transform: none;
+  transition: opacity .45s ease, transform .7s var(--motion-spring);
+  transition-delay: calc(var(--d, 0) * 50ms + 140ms);
+}
+.ov-contents > :nth-child(1) { --d: 1; }
+.ov-contents > :nth-child(2) { --d: 2; }
+.ov-contents > :nth-child(3) { --d: 3; }
+.ov-contents > :nth-child(4) { --d: 4; }
+.ov-contents > :nth-child(5) { --d: 5; }
+.ov-contents > :nth-child(6) { --d: 6; }
+.ov-contents > :nth-child(7) { --d: 7; }
+.ov-contents > :nth-child(n + 8) { --d: 8; }
+.ov-sheet > :nth-child(2) { --d: 1; }
+.ov-sheet > :nth-child(3) { --d: 2; }
+.ov-sheet > :nth-child(4) { --d: 3; }
+.ov-sheet > :nth-child(5) { --d: 4; }
+.ov-sheet > :nth-child(6) { --d: 5; }
+.ov-sheet > :nth-child(7) { --d: 6; }
+.ov-sheet > :nth-child(8) { --d: 7; }
+.ov-sheet > :nth-child(n + 9) { --d: 8; }
+
+.ov-dialog {
+  position: absolute;
+  left: 26px;
+  right: 26px;
+  top: 50%;
+  margin: 0 auto;
+  max-width: 24rem;
+  padding: 24px 20px 20px;
+  border-radius: 32px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: 0 30px 80px -20px #000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  opacity: 0;
+  transform: translateY(-50%) scale(.9);
+  filter: blur(4px);
+  transition: opacity .25s ease, transform .45s var(--motion-spring), filter .25s;
+}
+.ov-on .ov-dialog {
+  opacity: 1;
+  transform: translateY(-50%) scale(1);
+  filter: none;
+}
+.ov-dialog-title {
+  font-size: 19px;
+  font-weight: 800;
+  margin-top: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ov-sheet,
+  .ov-on .ov-sheet,
+  .ov-dialog,
+  .ov-on .ov-dialog {
+    transition: opacity .22s ease;
+  }
+  .ov-sheet {
+    transform: none;
+    opacity: 0;
+  }
+  .ov-on .ov-sheet {
+    opacity: 1;
+  }
+  .ov-dialog,
+  .ov-on .ov-dialog {
+    transform: translateY(-50%);
+    filter: none;
+  }
+  .ov-sheet > *,
+  .ov-handle > .ov-title,
+  .ov-on .ov-sheet > *,
+  .ov-on .ov-handle > .ov-title,
+  .ov-sheet > .ov-contents > *,
+  .ov-on .ov-sheet > .ov-contents > * {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+/* Leaving the page with a sheet open (creating an outing): the sheet slides down and the backdrop fades. */
+::view-transition-old(sheet-panel) {
+  animation: ov-sheet-leave .45s var(--motion-sheet-out) both;
+}
+::view-transition-old(sheet-backdrop) {
+  animation: ov-backdrop-leave .35s ease both;
+}
+@keyframes ov-sheet-leave {
+  to { transform: translateY(106%); }
+}
+@keyframes ov-backdrop-leave {
+  to { opacity: 0; }
+}

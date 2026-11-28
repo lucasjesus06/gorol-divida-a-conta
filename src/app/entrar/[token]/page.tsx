@@ -26,7 +26,7 @@ async function JoinGate({ params }: Pick<PageProps<"/entrar/[token]">, "params">
 
 export default function JoinPage(props: PageProps<"/entrar/[token]">) {
   return (
-    <Shell>
+    <Shell lights>
       <section className="mt-4 flex flex-col gap-6">
         <div className="flex flex-col gap-2">
           <h1 className="text-3xl font-extrabold tracking-tight">Entrar no rolê</h1>

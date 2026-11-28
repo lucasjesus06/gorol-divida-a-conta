@@ -171,7 +171,7 @@ export function ShareFlow({
               <p className="text-sm">
                 Comprovante do pagamento de {formatCents(chosenPayment.amountCents)} para {chosenPayment.toName} em {chosenPayment.outingName}.
               </p>
-              <ReceiptSender outingId={chosenPayment.outingId} paymentId={chosenPayment.id} initialFile={file} />
+              <ReceiptSender outingId={chosenPayment.outingId} paymentId={chosenPayment.id} creditorName={chosenPayment.toName} amountCents={chosenPayment.amountCents} outingName={chosenPayment.outingName} initialFile={file} />
               <Link href={`/roles/${chosenPayment.outingId}?visao=pagamentos`} className="text-sm font-semibold text-primary-glow hover:underline">
                 Ver os pagamentos do rolê
               </Link>

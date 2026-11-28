@@ -96,17 +96,13 @@ describe("verifyCode", () => {
     });
   });
 
-  it("entra e volta para a página pedida", async () => {
-    await expect(
-      verifyCode({}, form({ email: "ana@exemplo.com", code: "123 456", next: "/rolês/1" })),
-    ).rejects.toThrow("REDIRECT:/rolês/1");
+  it("entra e devolve a página pedida, para a tela navegar depois do mergulho", async () => {
+    expect(await verifyCode({}, form({ email: "ana@exemplo.com", code: "123 456", next: "/rolês/1" }))).toEqual({ next: "/rolês/1" });
     expect(supabase.auth.verifyOtp).toHaveBeenCalledWith({ email: "ana@exemplo.com", token: "123456", type: "email" });
   });
 
   it("não deixa o destino levar para outro site", async () => {
-    await expect(
-      verifyCode({}, form({ email: "ana@exemplo.com", code: "123456", next: "//outro.com" })),
-    ).rejects.toThrow("REDIRECT:/");
+    expect(await verifyCode({}, form({ email: "ana@exemplo.com", code: "123456", next: "//outro.com" }))).toEqual({ next: "/" });
   });
 });
 
