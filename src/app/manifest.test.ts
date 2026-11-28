@@ -17,6 +17,11 @@ describe("manifesto do aplicativo", () => {
     expect(result.shortcuts).toEqual([expect.objectContaining({ url: "/roles/novo" })]);
   });
 
+  it("aparece na lista de compartilhar do Android e recebe só imagem e PDF", () => {
+    expect(result.share_target).toMatchObject({ action: "/compartilhar/receber", method: "POST", enctype: "multipart/form-data" });
+    expect(result.share_target?.params.files).toEqual([{ name: "documento", accept: ["image/jpeg", "image/png", "image/webp", "application/pdf"] }]);
+  });
+
   it("aponta para ícones que existem na pasta pública", () => {
     for (const icon of result.icons ?? []) {
       expect(existsSync(path.join(process.cwd(), "public", icon.src)), icon.src).toBe(true);

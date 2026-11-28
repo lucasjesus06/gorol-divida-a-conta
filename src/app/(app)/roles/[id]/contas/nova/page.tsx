@@ -14,8 +14,9 @@ export const metadata: Metadata = {
   title: "Nova conta · GoRolê",
 };
 
-async function NewBill({ params }: Pick<PageProps<"/roles/[id]/contas/nova">, "params">) {
+async function NewBill({ params, searchParams }: Pick<PageProps<"/roles/[id]/contas/nova">, "params" | "searchParams">) {
   const { id } = await params;
+  const { documento } = await searchParams;
   if (!isUuid(id)) {
     notFound();
   }
@@ -40,7 +41,7 @@ async function NewBill({ params }: Pick<PageProps<"/roles/[id]/contas/nova">, "p
         backHref={`/roles/${id}?visao=despesas`}
       />
       <div className="card-surface p-6">
-        <BillForm outingId={id} today={today} idempotencyKey={crypto.randomUUID()} serviceFeePercent={settings.serviceFeePercent} />
+        <BillForm outingId={id} today={today} idempotencyKey={crypto.randomUUID()} serviceFeePercent={settings.serviceFeePercent} autoRead={documento === "1"} />
       </div>
     </>
   );
@@ -49,7 +50,7 @@ async function NewBill({ params }: Pick<PageProps<"/roles/[id]/contas/nova">, "p
 export default function NewBillPage(props: PageProps<"/roles/[id]/contas/nova">) {
   return (
     <Suspense fallback={<ListSkeleton rows={2} />}>
-      <NewBill params={props.params} />
+      <NewBill params={props.params} searchParams={props.searchParams} />
     </Suspense>
   );
 }

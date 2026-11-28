@@ -163,3 +163,15 @@ describe("contestar", () => {
     await expect(server.contestReceiptPayment(lucas, outingId, paymentId, "x")).rejects.toMatchObject({ code: "payment_not_contestable" });
   });
 });
+
+describe("onde um comprovante compartilhado pode ir", () => {
+  it("lista só os pagamentos de quem está logado que ainda esperam comprovante", async () => {
+    const waiting = await declared(3000);
+    const sent = await declared(4500);
+    await server.sendReceipt(maria, outingId, sent.paymentId, { fileId: sent.fileId, text: receiptText({ amount: "1,00" }) });
+
+    const mine = await paymentsServer.listMyAwaitingPayments(maria);
+    expect(mine.map((payment) => [payment.id, payment.toName, payment.amountCents, payment.outingName])).toEqual([[waiting.paymentId, "Lucas", 3000, "Churrasco"]]);
+    expect(await paymentsServer.listMyAwaitingPayments(lucas)).toEqual([]);
+  });
+});

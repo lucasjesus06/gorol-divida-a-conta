@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { confirmUploadAction, requestUploadAction } from "@/app/(app)/arquivos/actions";
 import { Button } from "@/components/ui/button";
 import { inputClass } from "@/components/ui/field-styles";
@@ -9,6 +9,7 @@ import { describeUnderTotal, readBillDocument, type BillDraft } from "@/domain/b
 import { formatCents, parseMoneyToCents } from "@/domain/money";
 import { suggestedServiceCharge } from "@/domain/outing-settings";
 import { readDocumentText } from "@/lib/ocr/read-document";
+import { takePendingDocument } from "@/lib/pending-document";
 import { createSupabaseUploadClient } from "@/lib/supabase/browser";
 import { openBillAction, type BillFormState } from "../actions";
 
@@ -21,10 +22,13 @@ export function BillForm({
   today,
   idempotencyKey,
   serviceFeePercent,
+  autoRead,
 }: {
   outingId: string;
   today: string;
   idempotencyKey: string;
+  /** A document was shared or sent from the start screen: it is read as soon as the form opens. */
+  autoRead?: boolean;
   /** The service charge the owner chose for this outing; 0 means none is suggested. */
   serviceFeePercent: number;
 }) {
@@ -88,6 +92,16 @@ export function BillForm({
     setFormKey((key) => key + 1);
     setReading(null);
   }
+
+  const started = useRef(false);
+  useEffect(() => {
+    if (autoRead && !started.current) {
+      started.current = true;
+      void takePendingDocument().then((file) => (file ? readNote(file) : undefined));
+    }
+    // The waiting document is read once, when the form opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function updateDescribed() {
     if (slip === null) return;
