@@ -1,7 +1,7 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { accessBans, accessRemovals, outingParticipants, outings, people, superAdmins } from "@/db/schema";
-import { approveAccount, createTestDatabase } from "@/test/database";
+import { accessBans, accessRemovals, notifications, outingParticipants, outings, people, superAdmins } from "@/db/schema";
+import { approveAccount, createTestDatabase, insertExpense } from "@/test/database";
 
 const state = vi.hoisted(() => ({ strict: false, db: undefined as unknown, bans: [] as { id: string; ban: string }[], deleted: [] as string[], banError: false }));
 vi.mock("@/db/client", async () => {
@@ -31,6 +31,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 
 const outingsServer = await import("./outings");
+const expensesServer = await import("./expenses");
 const real = await import("./access-removal");
 // The server functions run strictly: only the test setup may read the database without a service scope.
 const server = Object.fromEntries(
@@ -157,6 +158,25 @@ describe("limpar dados", () => {
     expect(rows.filter((row) => row.outingId === closed && row.role === "admin")).toEqual([]);
     expect(rows.find((row) => row.outingId === open && row.personId === owner.id)?.leftAt).toBeInstanceOf(Date);
     expect(await actions()).toEqual(["erase"]);
+  });
+
+  it("quem registrou mais despesas no rolê assume antes do membro mais antigo, e é avisado", async () => {
+    const [owner] = await db().insert(people).values({ displayName: "Caio", phone: "+5511999990002" }).returning();
+    await approveAccount(db(), owner.id);
+    const praia = await outingsServer.createOuting({ personId: owner.id, displayName: "Caio" }, { name: "Praia", kind: "event" });
+    await outingsServer.addParticipant(owner.id, praia, { name: "Maria", phone: "11999990001" });
+    const [joana] = await db().insert(people).values({ displayName: "Joana", phone: "+5511999990005" }).returning();
+    await approveAccount(db(), joana.id);
+    await outingsServer.addParticipant(owner.id, praia, { name: "Joana", phone: "11999990005" });
+    await expensesServer.declarePayer(owner.id, praia, joana.id);
+    await insertExpense(db(), { outingId: praia, registeredBy: joana.id, totalCents: 1000, payers: { [joana.id]: 1000 }, shares: { [owner.id]: 500, [joana.id]: 500 } });
+
+    expect((await server.previewRemoval(admin, owner.id)).handovers).toEqual(["Praia passa para Joana"]);
+    await server.eraseData(admin, owner.id, "LIMPAR");
+    const role = async (personId: string) => (await db().select().from(outingParticipants).where(and(eq(outingParticipants.outingId, praia), eq(outingParticipants.personId, personId))))[0]?.role;
+    expect(await role(joana.id)).toBe("admin");
+    expect(await role(maria)).toBe("member");
+    expect((await db().select().from(notifications).where(eq(notifications.personId, joana.id))).map((notice) => notice.kind)).toEqual(["ownership_received"]);
   });
 
   it("o rolê aberto em que não há outra pessoa com conta para assumir é encerrado, e a limpeza segue", async () => {

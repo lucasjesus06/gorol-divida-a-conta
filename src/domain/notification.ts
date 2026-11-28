@@ -180,3 +180,28 @@ export function paymentContested(input: { toName: string; amountCents: Cents; ou
     `/roles/${input.outingId}?visao=pagamentos`,
   );
 }
+
+/** To the person chosen: the owner offers the outing and waits for the answer. */
+export function ownershipOffered(input: { fromName: string; outingId: string; outingName: string }) {
+  return draft("ownership_offered", "Você foi indicado para dono do rolê", `${input.fromName} quer passar ${input.outingName} para você. Aceita?`, `/roles/${input.outingId}`);
+}
+
+/** To the owner who made the offer: it was accepted or refused. */
+export function ownershipAnswered(input: { toName: string; accepted: boolean; outingId: string; outingName: string }) {
+  return draft(
+    "ownership_answered",
+    input.accepted ? "Oferta aceita" : "Oferta recusada",
+    input.accepted ? `${input.toName} aceitou ser dono de ${input.outingName}.` : `${input.toName} não aceitou ser dono de ${input.outingName}.`,
+    `/roles/${input.outingId}?visao=participantes`,
+  );
+}
+
+/** To the other members: the outing has a new owner. */
+export function ownershipChanged(input: { newOwnerName: string; outingId: string; outingName: string }) {
+  return draft("ownership_changed", "Rolê com novo dono", `${input.newOwnerName} agora é dono de ${input.outingName}.`, `/roles/${input.outingId}?visao=participantes`);
+}
+
+/** To the person who became the owner without being asked: the previous owner left the platform. */
+export function ownershipReceived(input: { outingId: string; outingName: string }) {
+  return draft("ownership_received", "Você agora é dono do rolê", `O dono anterior saiu e ${input.outingName} passou para você.`, `/roles/${input.outingId}`);
+}

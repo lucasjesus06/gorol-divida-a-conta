@@ -15,6 +15,10 @@ export const notificationKinds = [
   "shared_fund_resolved",
   "payment_receipt_review",
   "payment_contested",
+  "ownership_offered",
+  "ownership_answered",
+  "ownership_changed",
+  "ownership_received",
 ] as const;
 
 export type NotificationKind = (typeof notificationKinds)[number];
