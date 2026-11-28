@@ -159,12 +159,14 @@ describe("limpar dados", () => {
     expect(await actions()).toEqual(["erase"]);
   });
 
-  it("não apaga quem é dono de rolê aberto em que não há outra pessoa com conta para assumir", async () => {
+  it("o rolê aberto em que não há outra pessoa com conta para assumir é encerrado, e a limpeza segue", async () => {
     const [owner] = await db().insert(people).values({ displayName: "Caio", phone: "+5511999990002" }).returning();
     await approveAccount(db(), owner.id);
-    await outingsServer.createOuting({ personId: owner.id, displayName: "Caio" }, { name: "Praia", kind: "event" });
-    await expect(server.eraseData(admin, owner.id, "LIMPAR")).rejects.toMatchObject({ code: "owns_outing" });
-    expect(await actions()).toEqual([]);
+    const alone = await outingsServer.createOuting({ personId: owner.id, displayName: "Caio" }, { name: "Praia", kind: "event" });
+    expect((await server.previewRemoval(admin, owner.id)).closures).toEqual(["Praia"]);
+    await server.eraseData(admin, owner.id, "LIMPAR");
+    expect((await db().select().from(outings).where(eq(outings.id, alone)))[0]).toMatchObject({ status: "closed", closedBy: owner.id });
+    expect(await actions()).toEqual(["erase"]);
   });
 
   it("o banimento continua depois de limpar os dados", async () => {
@@ -186,7 +188,7 @@ describe("quem pode", () => {
   it("a prévia diz o que fica em aberto e para quem vão os rolês que a pessoa administra", async () => {
     const preview = await server.previewRemoval(admin, admin);
     expect(preview.handovers).toEqual(["Churrasco passa para Maria"]);
-    expect(preview.outingsWithoutSuccessor).toEqual([]);
+    expect(preview.closures).toEqual([]);
     expect((await server.previewRemoval(admin, maria)).openItems).toEqual([]);
   });
 });
