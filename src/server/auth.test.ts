@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   claims: undefined as Record<string, unknown> | undefined,
-  profile: null as { personId: string; displayName: string } | null,
+  profile: null as { personId: string; displayName: string; anonymized?: boolean } | null,
   terms: false,
   pix: false,
   admin: false,
@@ -76,6 +76,15 @@ describe("requireReadyAccount", () => {
     state.terms = true;
     state.pix = false;
     await expect(auth.requireReadyAccount()).rejects.toThrow("REDIRECT:/configuracoes/pix");
+  });
+});
+
+describe("conta excluída", () => {
+  it("não está pronta, não vê o menu e é levada para concluir a exclusão", async () => {
+    state.profile = { personId: "p1", displayName: "Pessoa removida", anonymized: true };
+    expect(await auth.isOnboarded()).toBe(false);
+    await expect(auth.requireReadyAccount()).rejects.toThrow("REDIRECT:/conta-excluida");
+    await expect(auth.getRenderProfile()).rejects.toThrow("REDIRECT:/conta-excluida");
   });
 });
 

@@ -34,6 +34,8 @@ export const people = pgTable(
     pixKey: text("pix_key"),
     pixKeyType: text("pix_key_type", { enum: pixKeyTypes }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    /** When the person asked to delete their account: the personal data is gone and only the history stays, without a name. */
+    anonymizedAt: timestamp("anonymized_at", { withTimezone: true }),
   },
   (table) => [
     check("people_pix_key_type_valid", sql`${table.pixKeyType} is null or ${oneOf(table.pixKeyType, pixKeyTypes)}`),

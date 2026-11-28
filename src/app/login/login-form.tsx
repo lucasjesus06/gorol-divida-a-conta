@@ -7,7 +7,7 @@ import { inputClass } from "@/components/ui/field-styles";
 import { OtpInput } from "@/components/ui/otp-input";
 import { sendCode, verifyCode, type SendCodeState, type VerifyCodeState } from "./actions";
 
-export function LoginForm({ next }: { next: string }) {
+export function LoginForm({ next, deleted }: { next: string; deleted?: boolean }) {
   const [sent, sendAction, sending] = useActionState<SendCodeState, FormData>(sendCode, {});
   const [verified, verifyAction, verifying] = useActionState<VerifyCodeState, FormData>(verifyCode, {});
 
@@ -35,6 +35,11 @@ export function LoginForm({ next }: { next: string }) {
 
   return (
     <form action={sendAction} className="flex flex-col gap-4">
+      {deleted && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Sua conta foi excluída.
+        </p>
+      )}
       <label className="flex flex-col gap-2 text-sm font-medium">
         E-mail
         <input

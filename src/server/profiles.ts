@@ -5,15 +5,15 @@ import { people } from "@/db/schema";
 import { DomainError } from "@/domain/domain-error";
 import { normalizeNickname } from "@/domain/person";
 
-export type Profile = { personId: string; displayName: string };
+export type Profile = { personId: string; displayName: string; /** The person asked to delete the account: nothing else of the app is theirs to use. */ anonymized?: boolean };
 
 async function findProfile(userId: string): Promise<Profile | null> {
   const [profile] = await getDb()
-    .select({ personId: people.id, displayName: people.displayName })
+    .select({ personId: people.id, displayName: people.displayName, anonymizedAt: people.anonymizedAt })
     .from(people)
     .where(eq(people.userId, userId))
     .limit(1);
-  return profile ?? null;
+  return profile ? { personId: profile.personId, displayName: profile.displayName, ...(profile.anonymizedAt ? { anonymized: true } : {}) } : null;
 }
 
 async function loadProfileImpl(userId: string): Promise<Profile | null> {
