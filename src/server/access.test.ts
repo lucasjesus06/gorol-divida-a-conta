@@ -80,6 +80,20 @@ describe("pedido de acesso", () => {
   });
 });
 
+describe("pedido ainda esperando resposta", () => {
+  it("é reconhecido pelo e-mail, de qualquer jeito que ele seja digitado, e deixa de valer ao ser decidido", async () => {
+    expect(await access.hasPendingAccessRequest("maria@exemplo.com")).toBe(false);
+    await access.submitAccessRequest(pedido);
+    expect(await access.hasPendingAccessRequest("maria@exemplo.com")).toBe(true);
+    expect(await access.hasPendingAccessRequest(" Maria@Exemplo.com ")).toBe(true);
+    expect(await access.hasPendingAccessRequest("outra@exemplo.com")).toBe(false);
+
+    const [request] = await access.listAccessRequests();
+    await access.approveAccessRequest(request.id, admin);
+    expect(await access.hasPendingAccessRequest("maria@exemplo.com")).toBe(false);
+  });
+});
+
 describe("decisão do super admin", () => {
   it("aprovar cria o acesso, a pessoa aprovada e fecha o pedido", async () => {
     await access.submitAccessRequest(pedido);

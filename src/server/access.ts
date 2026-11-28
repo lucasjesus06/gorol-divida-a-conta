@@ -299,6 +299,14 @@ async function redeemInviteImpl(token: string, input: { name: string; email: str
   });
 }
 
+async function hasPendingAccessRequestImpl(email: string) {
+  const [row] = await getDb()
+    .select({ id: accessRequests.id })
+    .from(accessRequests)
+    .where(and(eq(accessRequests.email, normalizeEmail(email)), eq(accessRequests.status, "pending")));
+  return row !== undefined;
+}
+
 async function listAccountsImpl() {
   return getDb()
     .select({ id: people.id, displayName: people.displayName, phone: people.phone, approvedAt: people.accountApprovedAt })
@@ -322,3 +330,5 @@ export const listInvites = () => asService(listInvitesImpl);
 export const inviteIsUsable = (...args: Parameters<typeof inviteIsUsableImpl>) => asService(() => inviteIsUsableImpl(...args));
 export const redeemInvite = (...args: Parameters<typeof redeemInviteImpl>) => asService(() => redeemInviteImpl(...args));
 export const listAccounts = () => asService(listAccountsImpl);
+/** Whether this e-mail asked for access and is still waiting for the answer. */
+export const hasPendingAccessRequest = (...args: Parameters<typeof hasPendingAccessRequestImpl>) => asService(() => hasPendingAccessRequestImpl(...args));

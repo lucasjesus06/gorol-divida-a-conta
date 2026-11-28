@@ -20,6 +20,8 @@ Um único repositório, `lucasjesus06/gorol-divida-a-conta`, na mesma stack e no
 - **Deploy:** Vercel.
 - **Substituídos:** o backend NestJS com MySQL (`gorole-service`) e o app Vite com `localStorage`. O código de domínio do `gorole-service` é a origem de `src/domain`.
 - **Autenticação:** sessão do Supabase. Login de conta por código de uso único (sem senha). Entrada no rolê por link único com conferência do telefone (ver "Entrada no rolê").
+  - **A tela de login avisa antes de enviar o código** quando o e-mail **não tem acesso** ("Não encontramos este e-mail entre as contas com acesso, então nenhum código foi enviado", com o link para pedir acesso) ou quando o **pedido de acesso ainda aguarda aprovação**. **Troca de segurança aceita:** isso revela se um e-mail tem ou não conta; o risco é de privacidade (o acesso continua exigindo o código) e foi aceito porque o acesso é por aprovação, o grupo é pequeno e quem espera código que nunca chega se frustra. O freio é o limite de envios do Supabase.
+  - **Reenvio e troca de e-mail sem recarregar:** na tela do código há **"Reenviar código"**, liberado depois de **30 segundos** (contagem na tela), que limpa o que foi digitado e recomeça a contagem, e **"Usar outro e-mail"**. Se o Supabase recusar o reenvio por limite, a tela continua no código, com o aviso "Aguarde um pouco antes de pedir outro código".
 - Valores em centavos inteiros, datas em UTC, textos em `utf8mb4`/UTF-8.
 
 ## 2. Glossário (produto → código)
