@@ -1,0 +1,144 @@
+/* =============== PAINEL =============== */
+/* cores de gráfico (validadas com o validador da skill de dataviz, modo escuro, superfície #131319):
+   --s-you  = primary-glow  #9570ff  -> o que você gasta/paga, e toda série única
+   --s-in   = mint de gráfico oklch(0.66 0.14 175) #00ad8d -> o que você recebe
+   --s-ctx  = violeta apagado (contexto, sem destaque)                                     */
+.dash{--s-you:var(--glow);--s-in:oklch(0.66 0.14 175);--s-ctx:color-mix(in oklab,var(--glow) 34%,var(--card));--gridc:color-mix(in oklab,#fff 8%,transparent)}
+.dash .lights{opacity:.45}
+.d-scroll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;padding:56px 16px 112px;scrollbar-width:none;z-index:5;overscroll-behavior:contain}
+.d-scroll::-webkit-scrollbar{display:none}
+.d-rise{opacity:0;transform:translateY(16px)}
+.dash.in .d-rise{opacity:1;transform:none;transition:opacity .5s ease,transform .8s var(--spring);transition-delay:calc(var(--d) * 60ms + 140ms)}
+.d-head{margin:6px 2px 14px}
+.d-head h2{font-size:30px;font-weight:800;letter-spacing:-.025em}
+.d-head p{font-size:13px;color:var(--muted);line-height:1.4;margin-top:4px}
+
+/* período: uma linha acima de tudo, fixa ao rolar */
+.periods{position:sticky;top:46px;z-index:8;display:flex;gap:2px;padding:4px;border-radius:999px;margin-bottom:14px;background:color-mix(in oklab,var(--card) 80%,transparent);border:1px solid var(--border);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.periods button{position:relative;z-index:1;flex:1;height:34px;border:0;background:none;border-radius:999px;font-size:12.5px;font-weight:700;color:var(--muted);cursor:pointer;white-space:nowrap;transition:color .25s}
+.periods button[aria-selected="true"]{color:#fff}
+.periods button:focus-visible{outline:2px solid var(--glow);outline-offset:1px}
+.p-ind{position:absolute;top:4px;bottom:4px;left:0;width:0;border-radius:999px;background:var(--grad);box-shadow:var(--shadow-glow-sm);transition:transform .5s var(--spring),width .5s var(--spring)}
+
+.d-body{display:flex;flex-direction:column;gap:12px;transition:opacity .16s ease}
+.d-body.refetch{opacity:.45}
+
+/* cartões: aparecem ao entrar na tela (rolagem) */
+.dcard{padding:16px;border-radius:24px;background:color-mix(in oklab,var(--card) 84%,transparent);border:1px solid var(--border);box-shadow:0 10px 40px -16px rgba(0,0,0,.7);
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);display:flex;flex-direction:column;gap:12px;opacity:0;transform:translateY(22px)}
+.dcard.vis{opacity:1;transform:none;transition:opacity .5s ease,transform .8s var(--spring)}
+.dcard.stay{opacity:1;transform:none}
+.dc-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.dc-title{font-size:15px;font-weight:700}
+.dc-hint{font-size:12px;color:var(--muted);margin-top:2px;line-height:1.35}
+.tbl-btn{flex:none;height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--border);background:var(--card-el);font-size:11.5px;font-weight:700;color:var(--muted);cursor:pointer;transition:color .2s,border-color .2s}
+.tbl-btn:hover,.tbl-btn[aria-pressed="true"]{color:var(--fg);border-color:color-mix(in oklab,var(--glow) 55%,transparent)}
+.swap-area{transition:opacity .2s ease}
+.swap-area.fading{opacity:0}
+
+/* número herói */
+.hero-num{font-size:50px;font-weight:800;letter-spacing:-.035em;line-height:1}
+.hero-num small{font-size:24px;color:color-mix(in oklab,var(--fg) 45%,transparent);letter-spacing:-.02em}
+.delta{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);line-height:1.4}
+.delta .chip2{display:inline-flex;align-items:center;gap:3px;padding:3px 8px;border-radius:999px;background:var(--card-el);border:1px solid var(--border);color:var(--fg);font-weight:800}
+
+/* colunas (HTML) */
+.cchart{--h:140px;--gutter:44px}
+.cchart .plot{position:relative;height:var(--h);margin-left:var(--gutter)}
+.cchart .gl{position:absolute;left:0;right:0;bottom:var(--y);border-top:1px solid var(--gridc)}
+.cchart .gl em{position:absolute;right:calc(100% + 6px);top:-7px;font-style:normal;font-size:10.5px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cchart .cols{position:absolute;inset:0;display:flex;align-items:flex-end;gap:2px}
+.col{position:relative;flex:1;height:100%;display:flex;align-items:flex-end;justify-content:center;cursor:pointer;outline:none;border-radius:6px}
+.col:focus-visible{box-shadow:inset 0 0 0 2px var(--glow)}
+.bar{width:14px;max-width:72%;height:calc(var(--v) * 100%);border-radius:4px 4px 0 0;background:var(--s-ctx);transform:scaleY(0);transform-origin:bottom;transition:filter .15s}
+.bar.cur{background:var(--s-you);box-shadow:0 0 20px -4px var(--s-you)}
+.bar.zero{height:3px;border-radius:2px;background:var(--gridc)}
+.bar.full{background:var(--s-you)}
+/* o conteúdo some sob a barra de status ao rolar */
+.dash::after{content:"";position:absolute;left:0;right:0;top:0;height:58px;z-index:7;pointer-events:none;background:linear-gradient(var(--background) 62%,transparent)}
+.vis .bar,.keep .bar{transform:scaleY(1);transition:transform .7s var(--spring),filter .15s;transition-delay:calc(var(--i) * 28ms + 150ms),0s}
+.col:hover .bar,.col:focus-visible .bar,.col.hot .bar{filter:brightness(1.35)}
+.cap{position:absolute;bottom:calc(var(--v) * 100% + 6px);font-size:11px;font-weight:800;white-space:nowrap;opacity:0;pointer-events:none}
+.vis .cap,.keep .cap{opacity:1;transition:opacity .4s ease;transition-delay:calc(var(--i) * 28ms + 650ms)}
+.cchart .xl{display:flex;gap:2px;margin:6px 0 0 var(--gutter)}
+.cchart .xl span{flex:1;text-align:center;font-size:10px;color:var(--muted);white-space:nowrap;overflow:visible}
+.cchart.cmini{--h:54px;--gutter:22px}
+
+/* barras horizontais ranqueadas */
+.hbars{display:flex;flex-direction:column;gap:10px}
+.hrow{display:grid;grid-template-columns:104px 1fr auto;align-items:center;gap:10px;font-size:13px;border-radius:10px;cursor:default;outline:none}
+.hrow:focus-visible{box-shadow:0 0 0 2px var(--glow)}
+.hn{display:flex;align-items:center;gap:8px;min-width:0;font-weight:600}
+.hn span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hn .mini{width:26px;height:26px;font-size:11px}
+.hn .emo2{width:26px;height:26px;border-radius:9px;display:grid;place-items:center;font-size:14px;background:color-mix(in oklab,var(--primary) 22%,transparent);flex:none}
+.htrack{position:relative;height:10px}
+.htrack i{position:absolute;left:0;top:0;bottom:0;width:calc(var(--v) * 100%);min-width:3px;border-radius:0 4px 4px 0;background:var(--c,var(--s-you));transform:scaleX(0);transform-origin:left}
+.vis .htrack i,.keep .htrack i{transform:scaleX(1);transition:transform .8s var(--spring);transition-delay:calc(var(--i) * 70ms + 200ms)}
+.hrow b{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hrow.sub{grid-template-columns:1fr auto;gap:4px 10px}
+.hrow.sub .htrack{grid-column:1 / -1}
+.hrow.sub .meta{font-size:11.5px;color:var(--muted)}
+
+/* pontos: cada ponto é um rolê */
+.dots{display:flex;flex-wrap:wrap;gap:4px}
+.dots i{width:9px;height:9px;border-radius:50%;background:var(--s-you);transform:scale(0)}
+.vis .dots i,.keep .dots i{transform:none;transition:transform .45s var(--spring);transition-delay:calc(var(--i) * 30ms + var(--r) * 90ms + 200ms)}
+
+/* blocos de números */
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tiles.three{grid-template-columns:repeat(3,1fr)}
+.tile{padding:11px 12px;border-radius:18px;background:color-mix(in oklab,var(--background) 70%,transparent);border:1px solid var(--border);display:flex;flex-direction:column;gap:3px}
+.tile span{font-size:11.5px;color:var(--muted);font-weight:600}
+.tile b{font-size:19px;font-weight:800;letter-spacing:-.02em}
+.tile .ti{display:flex;align-items:center;gap:6px}
+.tile .ti svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.note{font-size:12.5px;color:var(--muted);line-height:1.4}
+.note b{color:var(--fg)}
+.sec2{font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+
+/* barra segmentada fina (abertos x encerrados) */
+.seg8{display:flex;gap:2px;height:8px}
+.seg8 i{height:100%;width:0;border-radius:999px}
+.vis .seg8 i,.keep .seg8 i{width:var(--w);transition:width .9s var(--out) .25s}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:3px;background:var(--c)}
+
+/* melhores dias para rolê */
+.bd{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;align-items:end}
+.bdc{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;cursor:default;outline:none;border-radius:12px}
+.bdc:focus-visible{box-shadow:0 0 0 2px var(--glow)}
+.bd-badges{min-height:44px;display:flex;flex-direction:column;justify-content:flex-end;gap:4px;align-items:center}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;font-size:10.5px;font-weight:800;background:var(--card-el);border:1px solid var(--border);white-space:nowrap;opacity:0;transform:scale(.6)}
+.vis .badge,.keep .badge{opacity:1;transform:none;transition:opacity .3s ease 1s,transform .55s var(--spring) 1s}
+.bd-col{position:relative;width:100%;height:96px;display:flex;align-items:flex-end;justify-content:center}
+.bd-col i{width:24px;height:calc(var(--v) * 100%);border-radius:4px 4px 0 0;background:var(--s-in);transform:scaleY(0);transform-origin:bottom}
+.bd-col i.peak{box-shadow:0 0 22px -4px var(--s-in)}
+.vis .bd-col i,.keep .bd-col i{transform:scaleY(1);transition:transform .8s var(--spring);transition-delay:calc(var(--i) * 90ms + 250ms)}
+.bd-col::after{content:"";position:absolute;left:0;right:0;bottom:0;border-top:1px solid var(--gridc)}
+.bdc b{font-size:12.5px}
+.bdc span{font-size:11px;color:var(--muted);line-height:1.35}
+.ruler{display:grid;grid-template-columns:10fr 10fr 11fr;gap:8px}
+.ruler div{display:flex;justify-content:space-between}
+.ruler i{width:3px;height:3px;border-radius:50%;background:color-mix(in oklab,#fff 22%,transparent)}
+.ghost{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;align-items:end;height:70px;opacity:.6}
+.ghost i{height:var(--v);border-radius:6px 6px 0 0;border:1.5px dashed color-mix(in oklab,var(--s-in) 60%,transparent);border-bottom:0}
+
+/* tabela (o gêmeo acessível de cada gráfico) */
+.dtable{width:100%;border-collapse:collapse;font-size:13px}
+.dtable th{text-align:left;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;padding:0 0 6px}
+.dtable th:last-child,.dtable td:last-child{text-align:right}
+.dtable td{padding:7px 0;border-top:1px solid var(--border);font-variant-numeric:tabular-nums}
+
+/* dica (tooltip): valor em destaque, rótulo embaixo */
+.d-tip{position:absolute;z-index:30;left:0;top:0;padding:7px 10px;border-radius:12px;background:var(--card-el);border:1px solid var(--border);box-shadow:0 12px 30px -10px #000;pointer-events:none;
+  opacity:0;transform:translate(-50%,-100%) translateY(4px) scale(.96);transition:opacity .15s,transform .2s var(--spring);white-space:nowrap;text-align:center}
+.d-tip.on{opacity:1;transform:translate(-50%,-100%) translateY(-8px)}
+.d-tip strong{display:block;font-size:14px;font-weight:800}
+.d-tip span{font-size:11px;color:var(--muted)}
+
+/* navegação real do app: 6 itens */
+.dash-tab{position:absolute;left:12px;right:12px;bottom:22px;z-index:20;margin:0}
+.dash-tab a{font-size:9.5px;padding:4px 2px}
+.dash-tab svg{width:21px;height:21px}

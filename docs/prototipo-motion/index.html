@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GoRolê · conceito de motion</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="roles.css?v=6">
+<link rel="stylesheet" href="dashboard.css?v=6">
+</head>
+<body>
+<header class="top">
+  <span class="mini-logo"><i class="dia mint"></i><i class="dia grad"></i><b>G</b></span>
+  <div>
+    <h1>GoRolê · conceito de motion</h1>
+    <p>Mock navegável, só casca, com os tokens do <code>globals.css</code>. Dados fictícios.</p>
+  </div>
+</header>
+
+<main class="stage">
+  <!-- ================= LOGIN ================= -->
+  <section class="demo">
+    <div class="phone">
+      <div class="screen login splashing" id="login">
+        <div class="page-glow"></div>
+        <div class="lights" id="lights" aria-hidden="true"><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><i class="l5"></i><i class="l6"></i></div>
+        <div class="island"></div>
+        <div class="statusbar"><span>9:41</span><span class="sb"><i class="sig"></i><i class="bat"></i></span></div>
+
+        <div class="hero-area">
+          <div class="orbit" id="orbit"></div>
+          <div class="logo-base center" id="logoBase">
+            <div class="logo" id="logo" aria-hidden="true">
+              <span class="dia mint"></span><span class="dia grad"></span><span class="g">G</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="login-bottom">
+          <div class="steps">
+            <form class="step active" id="stepEmail">
+              <h2 class="st">Entrar</h2>
+              <p class="st">Sem senha: mandamos um código de 6 dígitos para o seu e-mail.</p>
+              <label class="field st"><span>E-mail</span><input id="email" type="email" placeholder="voce@email.com" autocomplete="email"></label>
+              <button class="btn hero st" id="sendCode" type="submit">Enviar código</button>
+              <p class="foot st">Ainda não tem conta? <a href="#" onclick="return false">Peça acesso</a></p>
+            </form>
+
+            <form class="step" id="stepCode">
+              <h2>Código</h2>
+              <p>Se <b id="emailEcho">voce@email.com</b> tiver acesso, enviamos um código para esse e-mail.</p>
+              <div class="otp" id="otp">
+                <input id="otpInput" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="Código de 6 dígitos">
+                <div class="box" style="--i:0"></div><div class="box" style="--i:1"></div><div class="box" style="--i:2"></div>
+                <div class="box" style="--i:3"></div><div class="box" style="--i:4"></div><div class="box" style="--i:5"></div>
+              </div>
+              <p class="otp-err" id="otpErr" role="alert"></p>
+              <button class="btn hero" id="verify" type="submit" disabled>Entrar</button>
+              <button class="btn link" id="backEmail" type="button">Trocar e-mail</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="flash" id="flash"></div>
+
+        <div class="next">
+          <!-- Termos (primeiro acesso) -->
+          <section class="scr scr-terms" id="scrTerms">
+            <div class="scr-head rise" style="--d:0"><span class="mini-logo"><i class="dia mint"></i><i class="dia grad"></i><b>G</b></span><span>Termos de uso</span></div>
+            <h2 class="rise" style="--d:1">Antes de começar</h2>
+            <p class="lead rise" style="--d:2">Leia o resumo e aceite para usar o GoRolê.</p>
+            <ul class="terms rise" style="--d:3">
+              <li><i></i>O GoRolê não movimenta dinheiro: o Pix é feito no seu banco e registrado aqui.</li>
+              <li><i></i>Seu telefone só é visto pelo dono do rolê.</li>
+              <li><i></i>Sua chave Pix só aparece para quem deve a você.</li>
+              <li><i></i>Comprovantes ficam guardados como prova do pagamento.</li>
+              <li class="more"><a href="#" onclick="return false">Ler os termos completos</a></li>
+            </ul>
+            <div class="spacer"></div>
+            <label class="accept rise" style="--d:4"><input type="checkbox" id="acceptTerms"><span class="cbox"><svg viewBox="0 0 20 20"><path d="M5 10.5l3.2 3.2L15 7"/></svg></span>Li e aceito os termos de uso e a política de privacidade</label>
+            <button class="btn hero rise" style="--d:5" id="acceptBtn" disabled>Aceitar e continuar</button>
+          </section>
+
+          <!-- Início (painel) -->
+          <section class="scr scr-home" id="scrHome">
+            <div class="home-top rise" style="--d:0">
+              <span class="mini-logo"><i class="dia mint"></i><i class="dia grad"></i><b>G</b></span>
+              <span class="av-me">L</span>
+            </div>
+            <h2 class="rise" style="--d:1">Oi, Lucas</h2>
+            <p class="lead rise" style="--d:2">Seu resumo em todos os rolês</p>
+            <div class="stats rise" style="--d:3">
+              <div class="stat"><span>A receber</span><b class="pos">R$ 132,00</b></div>
+              <div class="stat"><span>Você deve</span><b>R$ 86,40</b></div>
+            </div>
+            <h3 class="sec rise" style="--d:4">Rolês em andamento</h3>
+            <div class="role rise" style="--d:5"><div class="role-ic">🎂</div><div><b>Aniversário da Bia</b><span>6 pessoas · R$ 412,50</span></div><em>2 pendentes</em></div>
+            <div class="role rise" style="--d:6"><div class="role-ic">🍺</div><div><b>Sexta no Bar do Zé</b><span>4 pessoas · R$ 238,00</span></div><em class="ok">Em dia</em></div>
+            <button class="btn hero rise" style="--d:7">+ Novo rolê</button>
+            <nav class="tabbar rise" style="--d:8">
+              <a class="on"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Início</a>
+              <a><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>Rolês</a>
+              <a><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Histórico</a>
+              <a><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Resumo</a>
+              <a><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Ajustes</a>
+            </nav>
+          </section>
+        </div>
+
+        <div class="splash" id="splash"></div>
+        <div class="homebar"></div>
+      </div>
+    </div>
+    <div class="caption">
+      <h3>Login</h3>
+      <p>Arraste o logo em qualquer direção. No código, <b>123456</b> entra (e dispara o mergulho na órbita) e qualquer outro mostra o erro.</p>
+      <div class="ctrls" role="radiogroup" aria-label="Depois do código">
+        <label class="chip"><input type="radio" name="after" value="terms" checked> Depois: Termos</label>
+        <label class="chip"><input type="radio" name="after" value="home"> Depois: Início</label>
+        <button class="chip" id="replayIntro">↻ Repetir</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= ROLÊS ================= -->
+  <section class="demo">
+    <div class="phone">
+      <div class="screen app" id="app">
+        <div class="page-glow"></div>
+        <div class="lights" aria-hidden="true"><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l5"></i></div>
+        <div class="island"></div>
+        <div class="statusbar"><span>9:41</span><span class="sb"><i class="sig"></i><i class="bat"></i></span></div>
+
+        <!-- lista de rolês -->
+        <section class="view show" id="vRoles">
+          <div class="v-head rise" style="--d:0"><h2>Rolês</h2><span class="av-me">L</span></div>
+          <p class="lead rise" style="--d:1">Em andamento</p>
+          <div class="role-list" id="roleList"></div>
+          <button class="btn hero rise" style="--d:5" id="openCreate">+ Novo rolê</button>
+          <nav class="tabbar rise" style="--d:6">
+            <a><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Início</a>
+            <a class="on"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>Rolês</a>
+            <a><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Histórico</a>
+            <a><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Resumo</a>
+            <a><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Ajustes</a>
+          </nav>
+        </section>
+
+        <!-- rolê aberto (preenchido pelo JS) -->
+        <section class="view" id="vRole"></section>
+
+        <!-- fechamento -->
+        <section class="closing" id="closing" data-phase="">
+          <div class="cl-aurora"><i class="a1"></i><i class="a2"></i><i class="a3"></i><i class="a4"></i></div>
+          <div class="cl-status" aria-live="polite"><span class="shimmer" id="clStatus"></span></div>
+          <button class="cl-skip" id="clSkip">Pular</button>
+          <div class="cl-stage">
+            <div class="cl-ring" id="clRing">
+              <svg class="ring-svg" viewBox="0 0 200 200" aria-hidden="true">
+                <defs><linearGradient id="gProg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="oklch(0.66 0.22 290)"/><stop offset=".6" stop-color="oklch(0.52 0.27 285)"/><stop offset="1" stop-color="oklch(0.85 0.15 175)"/></linearGradient></defs>
+                <circle class="trk" cx="100" cy="100" r="88"/>
+                <circle class="prog" id="clProg" cx="100" cy="100" r="88"/>
+                <g id="clSegs"></g>
+              </svg>
+              <div class="cc-num"><small id="clSmall">Total do rolê</small><b id="clTotal">R$ 0</b></div>
+              <svg class="cl-check" viewBox="0 0 66 66" aria-hidden="true"><path d="M14 33 L27 46 L52 19"/></svg>
+            </div>
+            <div class="cl-chips" id="clChips"></div>
+            <div class="cl-people" id="clPeople"></div>
+          </div>
+          <div class="cl-sheet" id="clSheet"></div>
+          <div class="cl-edge"><div class="edge-glow"></div><div class="edge"></div></div>
+        </section>
+
+        <!-- modais -->
+        <div class="backdrop" id="rBackdrop"></div>
+
+        <div class="sheet-modal" id="createSheet" role="dialog" aria-modal="true" aria-labelledby="createTitle">
+          <div class="sheet-drag" id="sheetDrag"><span class="grab"></span><h3 id="createTitle" class="m-rise" style="--d:0">Novo rolê</h3></div>
+          <div class="avatar-preview m-rise" style="--d:1"><div class="pv-float" id="pvWrap"></div><span class="opt">Avatar do rolê · opcional</span></div>
+          <div class="m-rise" style="--d:2"><div class="flabel">Ícone</div><div class="emoji-row" id="emojiRow"></div></div>
+          <div class="pick-row m-rise" style="--d:3">
+            <div><div class="flabel">Cor</div><div class="color-row" id="colorRow"></div></div>
+            <label class="toggle"><input type="checkbox" id="ringToggle"><span class="track"></span>Brilho</label>
+          </div>
+          <label class="field m-rise" style="--d:4"><span>Nome do rolê</span><input id="roleName" maxlength="120" placeholder="Ex.: Churrasco da firma" autocomplete="off"></label>
+          <div class="seg m-rise" style="--d:5" role="radiogroup" aria-label="Tipo">
+            <label><input type="radio" name="kind" value="Pontual" checked><span>Pontual</span><small>Churrasco, viagem, festa</small></label>
+            <label><input type="radio" name="kind" value="Recorrente"><span>Recorrente</span><small>Turma que divide sempre</small></label>
+          </div>
+          <button class="btn hero m-rise" style="--d:6" id="createBtn" disabled>Criar rolê</button>
+        </div>
+
+        <div class="sheet-modal" id="peopleSheet" role="dialog" aria-modal="true" aria-labelledby="peopleTitle">
+          <div class="sheet-drag"><span class="grab"></span><h3 id="peopleTitle" class="m-rise" style="--d:0">Adicionar participantes</h3></div>
+          <p class="sh-sub m-rise" style="--d:1">Quem você cadastrar aqui entra pelo link do rolê, confirmando o próprio telefone.</p>
+          <div class="m-rise" style="--d:2"><div class="flabel">Na mesa</div><div class="table-row" id="tableRow"></div></div>
+          <button class="btn secondary m-rise" style="--d:3" id="pickContact" type="button">📇 Escolher da agenda</button>
+          <label class="field m-rise" style="--d:4" id="fName"><span>Nome no rolê</span><input id="pName" maxlength="80" autocomplete="off" placeholder="Ex.: Bia"></label>
+          <label class="field m-rise" style="--d:5" id="fPhone"><span>Telefone com DDD</span><input id="pPhone" inputmode="tel" autocomplete="off" placeholder="(11) 98765-4321"></label>
+          <p class="p-msg" id="pMsg" role="status"></p>
+          <div class="two m-rise" style="--d:6"><button class="btn secondary" id="pDone" type="button">Concluir</button><button class="btn hero" id="pAdd" type="button" disabled>Adicionar</button></div>
+        </div>
+
+        <div class="sheet-modal" id="linkSheet" role="dialog" aria-modal="true" aria-labelledby="linkTitle">
+          <div class="sheet-drag"><span class="grab"></span><h3 id="linkTitle" class="m-rise" style="--d:0">Link do rolê</h3></div>
+          <p class="sh-sub m-rise" style="--d:1">Gere um link e compartilhe no grupo do WhatsApp ou mostre o QR code. Ele vale 3 dias.</p>
+          <div class="qr-wrap m-rise" style="--d:2" id="qrWrap"><div class="qr" id="qr" role="img" aria-label="QR code para entrar no rolê"></div><div class="qr-ph">O QR code aparece aqui</div></div>
+          <div class="url-row" id="urlRow"><input readonly id="urlField" value="gorole.app/entrar/k7Qm2xR9" aria-label="Link do rolê"><button class="btn copy" id="copyBtn" type="button">Copiar</button></div>
+          <p class="foot-note" id="linkNote">Por segurança, o link só aparece agora. Para ver de novo, gere outro.</p>
+          <div class="two m-rise" style="--d:3"><button class="btn secondary" id="shareBtn" type="button" disabled>Compartilhar</button><button class="btn hero" id="genBtn" type="button">Gerar link</button></div>
+        </div>
+
+        <div class="sheet-modal" id="expSheet" role="dialog" aria-modal="true" aria-labelledby="expTitle">
+          <div class="sheet-drag"><span class="grab"></span><h3 id="expTitle" class="m-rise" style="--d:0">Nova despesa</h3></div>
+          <p class="sh-sub m-rise" style="--d:1">Como você quer lançar?</p>
+          <div class="act opt-main m-rise" style="--d:2" data-exp="nova" role="button" tabindex="0"><span class="ic">🧾</span><span class="info"><b>Lançar despesa</b><span>Valor, quem pagou e como dividir</span></span><span class="chev">›</span></div>
+          <div class="act m-rise" style="--d:3" data-exp="foto" role="button" tabindex="0"><span class="ic">📸</span><span class="info"><b>Foto da notinha</b><span>A gente lê e monta o rascunho para você revisar</span></span><span class="chev">›</span></div>
+          <div class="act m-rise" style="--d:4" data-exp="consumo" role="button" tabindex="0"><span class="ic">🍽️</span><span class="info"><b>Conta por consumo</b><span>Cada um marca o que consumiu</span></span><span class="chev">›</span></div>
+          <button class="btn link m-rise" style="--d:5" id="expCancel" type="button">Cancelar</button>
+        </div>
+
+        <div class="toast" id="toast" role="status"><span class="mini" id="toastAva"></span><span id="toastTxt"></span></div>
+
+        <div class="dialog" id="closeDialog" role="alertdialog" aria-modal="true" aria-labelledby="dlgTitle">
+          <div id="dlgPlanet"></div>
+          <h4 id="dlgTitle">Fechar as contas?</h4>
+          <p>Vamos somar as despesas, dividir e montar a rota com menos Pix.</p>
+          <div class="d-actions"><button class="btn secondary" id="dlgCancel">Agora não</button><button class="btn hero" id="dlgGo">Calcular</button></div>
+        </div>
+
+        <div class="homebar"></div>
+      </div>
+    </div>
+    <div class="caption">
+      <h3>Rolês: criar, chamar a galera e fechar as contas</h3>
+      <p>Toque em <b>+ Novo rolê</b>, crie, depois <b>Adicionar participantes</b> e <b>Gerar link</b>: os pedidos de entrada chegam sozinhos para você aprovar. Ou abra o <b>Aniversário da Bia</b> e toque em <b>Fechar as contas</b>.</p>
+      <div class="ctrls"><button class="chip" id="resetRoles">↻ Reiniciar</button></div>
+    </div>
+  </section>
+
+  <!-- ================= PAINEL ================= -->
+  <section class="demo">
+    <div class="phone">
+      <div class="screen dash" id="dash">
+        <div class="page-glow"></div>
+        <div class="lights" aria-hidden="true"><i class="l1"></i><i class="l2"></i><i class="l5"></i></div>
+        <div class="island"></div>
+        <div class="statusbar"><span>9:41</span><span class="sb"><i class="sig"></i><i class="bat"></i></span></div>
+
+        <div class="d-scroll" id="dScroll">
+          <header class="d-head d-rise" style="--d:0"><div><h2>Painel</h2><p>Seus números: gastos, rolês, com quem você divide e quando o dinheiro chega.</p></div></header>
+          <div class="periods d-rise" style="--d:1" role="tablist" aria-label="Período" id="periods">
+            <span class="p-ind" id="pInd" aria-hidden="true"></span>
+            <button role="tab" data-p="30d">30 dias</button>
+            <button role="tab" data-p="3m">3 meses</button>
+            <button role="tab" data-p="12m">12 meses</button>
+            <button role="tab" data-p="year">Este ano</button>
+            <button role="tab" data-p="all">Tudo</button>
+          </div>
+          <div class="d-body" id="dBody"></div>
+        </div>
+
+        <nav class="tabbar dash-tab">
+          <a><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Início</a>
+          <a><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>Rolês</a>
+          <a><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="16" r="3"/></svg>Resumo</a>
+          <a class="on"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Painel</a>
+          <a><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Histórico</a>
+          <a><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Ajustes</a>
+        </nav>
+        <div class="d-tip" id="dTip" role="tooltip"></div>
+        <div class="homebar"></div>
+      </div>
+    </div>
+    <div class="caption">
+      <h3>Painel: seus números por período</h3>
+      <p>Troque o período no topo e role a tela: cada cartão se anima ao aparecer. Passe o mouse ou toque nas barras, e use <b>Tabela</b> para ver os números.</p>
+      <div class="ctrls"><button class="chip" id="replayDash">↻ Repetir</button></div>
+    </div>
+  </section>
+
+  <!-- ================= COMPROVANTE ================= -->
+  <section class="demo">
+    <div class="phone">
+      <div class="screen nf" id="nf">
+        <div class="page-glow"></div>
+        <div class="island"></div>
+        <div class="statusbar"><span>9:41</span><span class="sb"><i class="sig"></i><i class="bat"></i></span></div>
+
+        <div class="nf-top">Enviar comprovante</div>
+        <div class="confirm">
+          <div class="doc-thumb">
+            <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="7" y="3" width="18" height="26" rx="3" fill="#fff" stroke="#1d1b2b" stroke-width="1.8"/><circle cx="16" cy="11" r="3.6" fill="oklch(0.85 0.15 175)"/><path d="M14.3 11l1.2 1.2 2.2-2.4" stroke="#1d1b2b" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M11 18h10M11 21.5h10M11 25h6" stroke="#1d1b2b" stroke-width="1.6" stroke-linecap="round"/></svg>
+          </div>
+          <div class="to">Para <b>Marina</b></div>
+          <div class="amount">R$ 86<span>,40</span></div>
+          <div class="desc">Rolê · Aniversário da Bia</div>
+        </div>
+
+        <div class="sheet" id="sheet">
+          <div class="row"><span>Arquivo</span><span>comprovante-pix.jpg</span></div>
+          <div class="row"><span>Valor declarado</span><span>R$ 86,40</span></div>
+          <div class="row"><span>Destinatário</span><span>Marina</span></div>
+          <div class="swipe">
+            <div class="swipe-glow" id="swipeGlow"></div>
+            <button class="knob" id="knob" aria-label="Deslize para enviar (ou pressione Enter)">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16V4M4.5 9.5 10 4l5.5 5.5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span class="lbl">Deslize para enviar</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="aurora">
+          <i class="b1"></i><i class="b2"></i><i class="b3"></i><i class="b4"></i>
+          <div class="layer warn-layer"><i></i><i></i></div>
+          <div class="layer err-layer"><i></i><i></i></div>
+        </div>
+        <div class="rocket">
+          <div class="trail"></div>
+          <svg class="arrow" viewBox="0 0 70 40" aria-hidden="true"><path d="M6 34 L35 8 L64 34" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="status" aria-live="polite"><span class="shimmer" id="statusText">Enviando comprovante…</span></div>
+
+        <div class="ring-wrap"><div class="ring"></div></div>
+        <div class="burst"></div>
+
+        <div class="success">
+          <svg class="check" viewBox="0 0 66 66" aria-hidden="true"><path d="M14 33 L27 46 L52 19"/></svg>
+          <div class="amount">R$ 86<span>,40</span></div>
+          <div class="s1">Pagamento confirmado</div>
+          <div class="s2">Marina pode contestar em até 3 dias</div>
+          <button class="btn secondary sm" id="done">Concluir</button>
+        </div>
+
+        <div class="outbox" id="outbox">
+          <div class="out-ic" id="outIc"></div>
+          <h3 id="outTitle"></h3>
+          <p id="outText"></p>
+          <button class="btn hero" id="outBtn"></button>
+        </div>
+
+        <div class="edge-wrap"><div class="edge-glow"></div><div class="edge"></div></div>
+        <div class="homebar"></div>
+      </div>
+    </div>
+    <div class="caption">
+      <h3>Enviar comprovante de Pix</h3>
+      <p>Arraste o botão para cima até o fim. Escolha o desfecho que o leitor (GOR-17) devolveria:</p>
+      <div class="ctrls" role="radiogroup" aria-label="Desfecho">
+        <label class="chip"><input type="radio" name="outcome" value="ok" checked> Confirmado</label>
+        <label class="chip"><input type="radio" name="outcome" value="warn"> Divergência</label>
+        <label class="chip"><input type="radio" name="outcome" value="err"> Recusado</label>
+        <button class="chip" id="resetNf">↻ Reiniciar</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="app.js?v=6"></script>
+<script src="roles.js?v=6"></script>
+<script src="dashboard.js?v=6"></script>
+</body>
+</html>
