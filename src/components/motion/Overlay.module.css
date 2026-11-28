@@ -1,0 +1,175 @@
+/* Sheet, dialog and backdrop: the values of .backdrop, .sheet-modal and .dialog in roles.css. */
+.root {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  overflow: hidden;
+}
+.root::backdrop {
+  background: transparent;
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(6, 4, 14, .5);
+  opacity: 0;
+  -webkit-backdrop-filter: blur(0);
+  backdrop-filter: blur(0);
+  transition: opacity .35s ease, backdrop-filter .35s ease;
+}
+.on .backdrop {
+  opacity: 1;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.sheet {
+  --drag: 0px;
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: calc(8px + env(safe-area-inset-bottom));
+  margin: 0 auto;
+  max-width: 28rem;
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 36px 36px 46px 46px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: 0 -20px 60px -20px rgba(0, 0, 0, .8);
+  padding: 8px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transform: translateY(106%);
+  transition: transform .45s var(--motion-sheet-out);
+}
+.on .sheet {
+  transform: translateY(var(--drag));
+  transition: transform .6s var(--motion-sheet-in);
+}
+.on .sheet.dragging {
+  transition: none;
+}
+
+.handle {
+  cursor: grab;
+  touch-action: none;
+  padding-top: 4px;
+}
+.grab {
+  display: block;
+  width: 44px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--muted-foreground);
+  opacity: .45;
+  margin: 0 auto 8px;
+}
+.title {
+  font-size: 20px;
+  font-weight: 800;
+  text-align: center;
+  letter-spacing: -.02em;
+}
+
+/* Content of a sheet: translateY(20px), opacity .45s, transform .7s spring, 50 ms apart from 140 ms. */
+.sheet > *,
+.handle > .title {
+  opacity: 0;
+  transform: translateY(20px);
+}
+.sheet > .handle {
+  opacity: 1;
+  transform: none;
+}
+.on .sheet > *,
+.on .handle > .title {
+  opacity: 1;
+  transform: none;
+  transition: opacity .45s ease, transform .7s var(--motion-spring);
+  transition-delay: calc(var(--d, 0) * 50ms + 140ms);
+}
+.on .sheet > .handle {
+  transition: none;
+}
+.sheet > :nth-child(2) { --d: 1; }
+.sheet > :nth-child(3) { --d: 2; }
+.sheet > :nth-child(4) { --d: 3; }
+.sheet > :nth-child(5) { --d: 4; }
+.sheet > :nth-child(6) { --d: 5; }
+.sheet > :nth-child(7) { --d: 6; }
+.sheet > :nth-child(8) { --d: 7; }
+.sheet > :nth-child(n + 9) { --d: 8; }
+
+.dialog {
+  position: absolute;
+  left: 26px;
+  right: 26px;
+  top: 50%;
+  margin: 0 auto;
+  max-width: 24rem;
+  padding: 24px 20px 20px;
+  border-radius: 32px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: 0 30px 80px -20px #000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  opacity: 0;
+  transform: translateY(-50%) scale(.9);
+  filter: blur(4px);
+  transition: opacity .25s ease, transform .45s var(--motion-spring), filter .25s;
+}
+.on .dialog {
+  opacity: 1;
+  transform: translateY(-50%) scale(1);
+  filter: none;
+}
+.dialogTitle {
+  font-size: 19px;
+  font-weight: 800;
+  margin-top: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet,
+  .on .sheet,
+  .dialog,
+  .on .dialog {
+    transition: opacity .22s ease;
+  }
+  .sheet {
+    transform: none;
+    opacity: 0;
+  }
+  .on .sheet {
+    opacity: 1;
+  }
+  .dialog,
+  .on .dialog {
+    transform: translateY(-50%);
+    filter: none;
+  }
+  .sheet > *,
+  .handle > .title,
+  .on .sheet > *,
+  .on .handle > .title {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}

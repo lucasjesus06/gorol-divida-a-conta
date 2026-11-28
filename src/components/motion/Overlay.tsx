@@ -1,0 +1,154 @@
+"use client";
+
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { cn } from "@/lib/utils";
+import { haptic } from "./haptics";
+import { durations, haptics } from "./tokens";
+import styles from "./Overlay.module.css";
+
+/** Pulling the handle further than this closes the sheet; less, and it goes back. */
+const CLOSE_DISTANCE = 110;
+
+let openOverlays = 0;
+function markOverlay(delta: 1 | -1) {
+  openOverlays = Math.max(0, openOverlays + delta);
+  if (openOverlays > 0) {
+    document.documentElement.dataset.overlay = "";
+  } else {
+    delete document.documentElement.dataset.overlay;
+  }
+}
+
+type Phase = "closed" | "open" | "closing";
+
+type OverlayProps = {
+  open: boolean;
+  onClose: () => void;
+  title: ReactNode;
+  children: ReactNode;
+  /** Called after the closing animation, when the content is gone. */
+  onClosed?: () => void;
+  className?: string;
+};
+
+/**
+ * The base of sheets and dialogs: a real modal <dialog> (focus stays inside, the rest of the page is inert),
+ * closed by Esc, by the backdrop or by the caller, with the focus going back to where it was.
+ */
+function Overlay({ open, onClose, onClosed, title, children, variant, className, role }: OverlayProps & { variant: "sheet" | "dialog"; role?: "dialog" | "alertdialog" }) {
+  const [phase, setPhase] = useState<Phase>(open ? "open" : "closed");
+  const [shown, setShown] = useState(false);
+  const [drag, setDrag] = useState<number | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const returnFocus = useRef<HTMLElement | null>(null);
+  const dragStart = useRef(0);
+  const titleId = useId();
+
+  if (open && phase !== "open") {
+    setPhase("open");
+  }
+  if (!open && phase === "open") {
+    setPhase("closing");
+    setShown(false);
+  }
+
+  useEffect(() => {
+    const element = dialog.current;
+    if (phase !== "open" || !element) {
+      return;
+    }
+    returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (!element.open) element.showModal();
+    markOverlay(1);
+    haptic(haptics.touch);
+    // One frame closed first, so the panel slides in from below instead of appearing.
+    const frame = requestAnimationFrame(() => setShown(true));
+    return () => {
+      cancelAnimationFrame(frame);
+      markOverlay(-1);
+    };
+  }, [phase]);
+
+  useEffect(() => {
+    if (phase !== "closing") {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      dialog.current?.close();
+      setPhase("closed");
+      returnFocus.current?.focus({ preventScroll: true });
+      onClosed?.();
+    }, durations.sheetOut);
+    return () => window.clearTimeout(timer);
+  }, [phase, onClosed]);
+
+  if (phase === "closed" || typeof document === "undefined") {
+    return null;
+  }
+
+  function onPointerDown(event: React.PointerEvent<HTMLDivElement>) {
+    dragStart.current = event.clientY;
+    setDrag(0);
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+  function onPointerMove(event: React.PointerEvent<HTMLDivElement>) {
+    if (drag === null) return;
+    const raw = event.clientY - dragStart.current;
+    // Down follows the finger; up resists.
+    setDrag(raw > 0 ? raw : -Math.sqrt(-raw) * 2);
+  }
+  function onPointerUp() {
+    if (drag === null) return;
+    const pulled = drag;
+    setDrag(null);
+    if (pulled > CLOSE_DISTANCE) onClose();
+  }
+
+  return createPortal(
+    <dialog
+      ref={dialog}
+      aria-labelledby={titleId}
+      role={role}
+      className={cn(styles.root, shown && styles.on)}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+    >
+      <div aria-hidden className={styles.backdrop} onClick={onClose} />
+      {variant === "sheet" ? (
+        <div
+          className={cn(styles.sheet, drag !== null && styles.dragging, className)}
+          style={drag !== null ? { ["--drag" as string]: `${drag}px` } : undefined}
+        >
+          <div className={styles.handle} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
+            <span aria-hidden className={styles.grab} />
+            <h2 id={titleId} className={styles.title}>
+              {title}
+            </h2>
+          </div>
+          {children}
+        </div>
+      ) : (
+        <div className={cn(styles.dialog, className)}>
+          <h2 id={titleId} className={styles.dialogTitle}>
+            {title}
+          </h2>
+          {children}
+        </div>
+      )}
+    </dialog>,
+    document.body,
+  );
+}
+
+/** A panel that comes up from the bottom; dragging its handle down more than 110 px closes it. */
+export function Sheet(props: OverlayProps) {
+  return <Overlay {...props} variant="sheet" />;
+}
+
+/** A confirmation in the middle of the screen. */
+export function Dialog({ destructive, ...props }: OverlayProps & { destructive?: boolean }) {
+  return <Overlay {...props} variant="dialog" role={destructive ? "alertdialog" : "dialog"} />;
+}

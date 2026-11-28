@@ -6,6 +6,7 @@ import { Avatar } from "@/components/common/Avatar";
 import { Backdrop } from "@/components/layout/Backdrop";
 import { Logo } from "@/components/layout/Logo";
 import { NavLink } from "@/components/layout/NavLink";
+import { ScreenEnter } from "@/components/motion/ScreenEnter";
 import { ServiceWorkerRegistration } from "@/components/layout/ServiceWorkerRegistration";
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/app/login/actions";
@@ -136,7 +137,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-3xl px-5 pb-28 pt-6 md:px-10 md:pb-12 md:pt-10">{children}</main>
+        <main className="mx-auto w-full max-w-3xl px-5 pb-28 pt-6 md:px-10 md:pb-12 md:pt-10">
+          <ScreenEnter>{children}</ScreenEnter>
+        </main>
       </div>
 
       <Suspense fallback={null}>

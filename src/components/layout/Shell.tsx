@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Backdrop } from "@/components/layout/Backdrop";
 import { Logo } from "@/components/layout/Logo";
+import { ScreenEnter } from "@/components/motion/ScreenEnter";
 import { cn } from "@/lib/utils";
 
 export function Shell({
@@ -35,7 +36,11 @@ export function Shell({
           </div>
           {right}
         </header>
-        {center ? <div className="my-auto flex w-full flex-col">{children}</div> : children}
+        {center ? (
+          <ScreenEnter className="my-auto flex w-full flex-col">{children}</ScreenEnter>
+        ) : (
+          <ScreenEnter className="flex flex-1 flex-col">{children}</ScreenEnter>
+        )}
       </div>
     </div>
   );

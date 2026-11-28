@@ -1,0 +1,7 @@
+.text {
+  transition: opacity .18s, transform .18s;
+}
+.swap {
+  opacity: 0;
+  transform: translateY(-6px);
+}
