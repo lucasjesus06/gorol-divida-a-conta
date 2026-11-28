@@ -6,6 +6,7 @@ import { inputClass } from "@/components/ui/field-styles";
 import {
   approveRequestAction,
   createInviteAction,
+  dismissInviteAction,
   rejectRequestAction,
   revokeInviteAction,
   type AdminActionState,
@@ -81,6 +82,24 @@ export function RevokeInviteButton({ inviteId }: { inviteId: string }) {
       <input type="hidden" name="id" value={inviteId} />
       <Button type="submit" variant="secondary" size="sm" disabled={pending}>
         Revogar
+      </Button>
+      {state.error && (
+        <p role="alert" className="text-xs text-destructive">
+          {state.error}
+        </p>
+      )}
+    </form>
+  );
+}
+
+export function DismissInviteButton({ inviteId }: { inviteId: string }) {
+  const [state, action, pending] = useActionState<AdminActionState, FormData>(dismissInviteAction, {});
+
+  return (
+    <form action={action} className="flex flex-col items-end gap-1">
+      <input type="hidden" name="id" value={inviteId} />
+      <Button type="submit" variant="ghost" size="sm" disabled={pending} aria-label="Fechar este convite e tirá-lo da lista">
+        Fechar
       </Button>
       {state.error && (
         <p role="alert" className="text-xs text-destructive">

@@ -5,6 +5,7 @@ const access = vi.hoisted(() => ({
   approveAccessRequest: vi.fn(),
   rejectAccessRequest: vi.fn(),
   createInvite: vi.fn(),
+  dismissInvite: vi.fn(),
 }));
 const auth = vi.hoisted(() => ({ requireSuperAdmin: vi.fn() }));
 
@@ -12,7 +13,7 @@ vi.mock("@/server/access", () => access);
 vi.mock("@/server/auth", () => auth);
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
-const { approveRequestAction, createInviteAction, rejectRequestAction } = await import("./actions");
+const { approveRequestAction, createInviteAction, dismissInviteAction, rejectRequestAction } = await import("./actions");
 
 function form(values: Record<string, string>) {
   const data = new FormData();
@@ -55,5 +56,14 @@ describe("ações do painel", () => {
   it("gera o convite e devolve o caminho do link", async () => {
     expect(await createInviteAction()).toEqual({ invitePath: "/convite/tok" });
     expect(access.createInvite).toHaveBeenCalledWith("p1");
+  });
+});
+
+describe("dismissInviteAction", () => {
+  it("fecha o convite e devolve o aviso da regra quando ele ainda espera uso", async () => {
+    expect(await dismissInviteAction({}, form({ id: "i1" }))).toEqual({});
+    expect(access.dismissInvite).toHaveBeenCalledWith("i1");
+    access.dismissInvite.mockRejectedValue(new DomainError("invite_not_closed", "Só dá para fechar um convite já usado, revogado ou vencido."));
+    expect(await dismissInviteAction({}, form({ id: "i2" }))).toEqual({ error: "Só dá para fechar um convite já usado, revogado ou vencido." });
   });
 });

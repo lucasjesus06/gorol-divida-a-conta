@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { inviteState } from "@/domain/access";
 import { listAccessRequests, listAccounts, listInvites } from "@/server/access";
 import { requireSuperAdmin } from "@/server/auth";
-import { InviteCreator, RequestCard, RevokeInviteButton } from "./admin-panel";
+import { DismissInviteButton, InviteCreator, RequestCard, RevokeInviteButton } from "./admin-panel";
 
 export const metadata: Metadata = {
   title: "Administração · GoRolê",
@@ -51,7 +51,7 @@ async function AdminContent() {
               <span>{dateFormat.format(invite.createdAt)}</span>
               <span className="flex items-center gap-3">
                 <span className="text-muted-foreground">{inviteLabels[inviteState(invite, now)]}</span>
-                {inviteState(invite, now) === "usable" && <RevokeInviteButton inviteId={invite.id} />}
+                {inviteState(invite, now) === "usable" ? <RevokeInviteButton inviteId={invite.id} /> : <DismissInviteButton inviteId={invite.id} />}
               </span>
             </li>
           ))}

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { DomainError } from "@/domain/domain-error";
-import { approveAccessRequest, createInvite, rejectAccessRequest, revokeInvite } from "@/server/access";
+import { approveAccessRequest, createInvite, dismissInvite, rejectAccessRequest, revokeInvite } from "@/server/access";
 import { requireSuperAdmin } from "@/server/auth";
 
 const ADMIN_PATH = "/configuracoes/administracao";
@@ -42,4 +42,8 @@ export async function createInviteAction(): Promise<AdminActionState> {
 
 export async function revokeInviteAction(_prevState: AdminActionState, formData: FormData) {
   return decide((personId) => revokeInvite(personId, String(formData.get("id") ?? "")));
+}
+
+export async function dismissInviteAction(_prevState: AdminActionState, formData: FormData) {
+  return decide(() => dismissInvite(String(formData.get("id") ?? "")));
 }

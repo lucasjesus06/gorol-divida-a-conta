@@ -179,6 +179,8 @@ export const accessInvites = pgTable(
     usedAt: timestamp("used_at", { withTimezone: true }),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
     revokedBy: uuid("revoked_by").references(() => people.id, { onDelete: "set null" }),
+    /** The admin closed it on the list: it is no longer shown, but the record stays. */
+    dismissedAt: timestamp("dismissed_at", { withTimezone: true }),
     requestId: uuid("request_id").references(() => accessRequests.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
