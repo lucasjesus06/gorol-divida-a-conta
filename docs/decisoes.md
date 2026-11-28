@@ -202,6 +202,15 @@ Há três níveis de configuração, todos em telas do aplicativo:
 - **Recusas com mensagem clara, antes de ler:** tipo que não é imagem nem PDF, arquivo que diz ser imagem mas não é (conferido pelos primeiros bytes), arquivo vazio e arquivo acima de 10 MB.
 - O service worker é registrado assim que o app abre (antes só ao ligar os avisos), porque é ele que recebe o compartilhamento. Se ele não estiver ativo, a tela avisa e pede para escolher o arquivo.
 
+### Meus dados e exclusão da conta (GOR-20e)
+
+- Em **Configurações → Privacidade**: **"Baixar meus dados"** gera um arquivo JSON, só para a própria pessoa, com perfil (inclusive telefone e chave Pix), rolês, despesas em que aparece (quanto pagou e quanto assumiu), pagamentos, anistias, declaração de despesas compartilhadas, avisos, aceites dos termos e a **lista** dos arquivos (nome, tipo, tamanho; o conteúdo não vai) e o número de aparelhos com aviso. **Dado de outras pessoas não vai** (o telefone de quem divide rolê com ela, por exemplo).
+- **Excluir minha conta** só é possível **sem nada em aberto**; a tela mostra o que impede, com nomes e valores: **ser dono de rolê ativo** (encerre antes), **acerto em aberto com qualquer pessoa** (a soma entre os rolês, contando o que já foi declarado), **pagamento esperando confirmação**, **conta por consumo aberta** em que abriu ou marcou item, e **ser super administrador**. Quem deve **não consegue sair sem pagar**; nada fica nas costas de terceiros. Para excluir, digita **EXCLUIR**.
+- **O que acontece, em um passo só no banco:** o nome vira **"Pessoa removida"** (numerado, "(2)", "(3)"…, para não repetir no mesmo rolê), o telefone vira um número que ninguém disca, e **apelido, chave Pix, pedidos de acesso, avisos e aparelhos de aviso são apagados**; a pessoa sai de todos os rolês; o **nome lido em comprovantes de pagamentos feitos a ela é apagado**; uma **declaração de despesas compartilhadas** termina (ativa) ou é recusada (pendente). **Depois**, a foto de perfil é apagada do armazenamento e o **acesso (login) é encerrado**. Despesas, pagamentos, anistias e saldos **continuam somando certo**, só que sem o nome.
+- **Se o acesso não puder ser encerrado**, os dados já foram apagados: ao entrar, a pessoa cai em **"Conta excluída"**, onde pode **concluir a exclusão** (repetível). Nada mais do app abre para essa conta.
+- **Não se avisa** as outras pessoas do rolê quando alguém exclui a conta: o nome simplesmente passa a ser "Pessoa removida".
+- **Fica como histórico, por decisão anterior:** comprovantes e evidências já enviados (não se removem), o aceite dos termos (registro imutável) e a lista de quem foi credor ou devedor em cada lançamento, **sem identificar** a pessoa.
+
 ### Leitura de documentos (foto, print e PDF)
 
 - O app lê **foto da notinha, print de tela e PDF** que tenham descrições e valores (fatura, nota, pedido de delivery) e monta um **rascunho** de despesa: descrição, data, total e, quando houver, itens e taxa de serviço. Word, Excel e outros formatos ficam fora do MVP.
