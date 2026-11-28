@@ -94,7 +94,7 @@ describe("rolês e pessoas", () => {
   it("conta os rolês do período, abertos e encerrados, e os mais caros", () => {
     const { outings } = buildDashboard(base, "3m", now);
     expect(outings).toMatchObject({ count: 2, active: 1, closed: 1, averageCents: 4000 });
-    expect(outings.costliest).toEqual([{ name: "Churrasco", cents: 6000 }, { name: "Praia", cents: 2000 }]);
+    expect(outings.costliest).toEqual([{ outingId: "o1", name: "Churrasco", cents: 6000 }, { outingId: "o2", name: "Praia", cents: 2000 }]);
   });
 
   it("ranqueia quem mais divide dinheiro e quem mais divide rolê com a pessoa", () => {
