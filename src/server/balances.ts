@@ -159,6 +159,21 @@ export type OutingBalancesView = {
   otherOutingsWithDebt: { outingId: string; name: string; owedCents: number }[];
 };
 
+export type OutingCardStats = { totalCents: number; netCents: number };
+
+/** For the outing cards: how much was spent in each outing and how the person stands there (positive receives). */
+export async function getOutingCardStats(personId: string): Promise<Map<string, OutingCardStats>> {
+  const ledger = await loadLedger(personId);
+  const stats = new Map<string, OutingCardStats>();
+  for (const outingId of ledger.outingNames.keys()) {
+    const balances = computeOutingBalances(outingId, ledger.expenses, ledger.payments, ledger.amnesties, ledger.funds);
+    const mine = balances.get(personId);
+    const totalCents = ledger.expenses.filter((expense) => expense.outingId === outingId).reduce((sum, expense) => sum + expense.totalCents, 0);
+    stats.set(outingId, { totalCents, netCents: mine ? projectedNet(mine) : 0 });
+  }
+  return stats;
+}
+
 export async function getOutingBalances(personId: string, outingId: string): Promise<OutingBalancesView> {
   await readOutingContext(personId, outingId);
   const ledger = await loadLedger(personId);

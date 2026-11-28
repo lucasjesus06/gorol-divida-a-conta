@@ -3,12 +3,30 @@ import { and, asc, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { asService, getDb } from "@/db/client";
 import { accessRequests, outingParticipants, outings, people } from "@/db/schema";
 import { DomainError } from "@/domain/domain-error";
-import { normalizeOutingName, parseOutingKind, type OutingKind, type OutingRole, type OutingStatus } from "@/domain/outing";
+import { normalizeOutingName, parseOutingIcon, parseOutingKind, type OutingIcon, type OutingKind, type OutingRole, type OutingStatus } from "@/domain/outing";
 import { assertAdmin, assertParticipant, type Membership } from "@/domain/outing-access";
 import { normalizeParticipantInput } from "@/domain/participant";
 import { isApprovedPerson } from "./access";
 
-export type OutingSummary = { id: string; name: string; kind: OutingKind; status: OutingStatus; role: OutingRole };
+export type OutingSummary = { id: string; name: string; kind: OutingKind; status: OutingStatus; role: OutingRole; icon: OutingIcon; createdAt: Date; closedAt: Date | null };
+
+const outingColumns = {
+  id: outings.id,
+  name: outings.name,
+  kind: outings.kind,
+  status: outings.status,
+  role: outingParticipants.role,
+  iconEmoji: outings.iconEmoji,
+  iconColor: outings.iconColor,
+  iconShine: outings.iconShine,
+  createdAt: outings.createdAt,
+  closedAt: outings.closedAt,
+};
+type OutingRow = Omit<OutingSummary, "icon"> & { iconEmoji: OutingIcon["emoji"]; iconColor: OutingIcon["color"]; iconShine: boolean };
+
+function toSummary({ iconEmoji, iconColor, iconShine, ...row }: OutingRow): OutingSummary {
+  return { ...row, icon: { emoji: iconEmoji, color: iconColor, shine: iconShine } };
+}
 
 export type OutingDetail = {
   id: string;
@@ -16,19 +34,24 @@ export type OutingDetail = {
   kind: OutingKind;
   status: OutingStatus;
   role: OutingRole;
+  icon: OutingIcon;
   participants: { id: string; personId: string; displayName: string; role: OutingRole; phone: string | null; joined: boolean; releasable: boolean; accountRequested: boolean }[];
 };
 
-export async function createOuting(owner: { personId: string; displayName: string }, input: { name: string; kind: string }) {
+export async function createOuting(
+  owner: { personId: string; displayName: string },
+  input: { name: string; kind: string; icon?: { emoji?: unknown; color?: unknown; shine?: unknown } },
+) {
   const name = normalizeOutingName(input.name);
   const kind = parseOutingKind(input.kind);
+  const icon = parseOutingIcon(input.icon ?? {});
   if (!(await isApprovedPerson(owner.personId))) {
     throw new DomainError("account_not_approved", "Só quem tem conta aprovada cria rolês.");
   }
   return getDb().transaction(async (tx) => {
     const [outing] = await tx
       .insert(outings)
-      .values({ name, kind, createdBy: owner.personId })
+      .values({ name, kind, createdBy: owner.personId, iconEmoji: icon.emoji, iconColor: icon.color, iconShine: icon.shine })
       .returning({ id: outings.id });
     await tx
       .insert(outingParticipants)
@@ -38,17 +61,18 @@ export async function createOuting(owner: { personId: string; displayName: strin
 }
 
 export async function listOutings(personId: string): Promise<OutingSummary[]> {
-  return getDb()
-    .select({ id: outings.id, name: outings.name, kind: outings.kind, status: outings.status, role: outingParticipants.role })
+  const rows = await getDb()
+    .select(outingColumns)
     .from(outings)
     .innerJoin(outingParticipants, eq(outingParticipants.outingId, outings.id))
     .where(and(eq(outingParticipants.personId, personId), isNotNull(outingParticipants.confirmedAt), isNull(outingParticipants.leftAt)))
     .orderBy(desc(outings.createdAt));
+  return rows.map(toSummary);
 }
 
-export async function findOuting(personId: string, outingId: string) {
+export async function findOuting(personId: string, outingId: string): Promise<OutingSummary> {
   const [row] = await getDb()
-    .select({ id: outings.id, name: outings.name, kind: outings.kind, status: outings.status, role: outingParticipants.role })
+    .select(outingColumns)
     .from(outings)
     .innerJoin(outingParticipants, eq(outingParticipants.outingId, outings.id))
     .where(
@@ -56,7 +80,7 @@ export async function findOuting(personId: string, outingId: string) {
     );
   const membership: Membership = row ? { role: row.role, status: "active" } : null;
   assertParticipant(membership);
-  return row;
+  return toSummary(row as OutingRow);
 }
 
 export async function getOuting(personId: string, outingId: string): Promise<OutingDetail> {

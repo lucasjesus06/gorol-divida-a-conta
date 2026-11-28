@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeOutingName, parseOutingKind } from "./outing";
+import { DEFAULT_OUTING_ICON, normalizeOutingName, parseOutingIcon, parseOutingKind } from "./outing";
 
 describe("normalizeOutingName", () => {
   it("trims and collapses spaces", () => {
@@ -26,5 +26,24 @@ describe("parseOutingKind", () => {
 
   it.each(["party", "", null, undefined, 1])("recusa %j", (kind) => {
     expect(() => parseOutingKind(kind)).toThrowError(expect.objectContaining({ code: "invalid_outing_kind" }));
+  });
+});
+
+describe("parseOutingIcon", () => {
+  it("sem escolha, usa a inicial em violeta e sem brilho", () => {
+    expect(parseOutingIcon({})).toEqual(DEFAULT_OUTING_ICON);
+    expect(parseOutingIcon({ emoji: "", color: "" })).toEqual(DEFAULT_OUTING_ICON);
+  });
+
+  it("aceita um ícone, uma cor e o brilho da lista", () => {
+    expect(parseOutingIcon({ emoji: "🏖️", color: "blue", shine: "on" })).toEqual({ emoji: "🏖️", color: "blue", shine: true });
+  });
+
+  it("recusa ícone fora da lista", () => {
+    expect(() => parseOutingIcon({ emoji: "💣" })).toThrowError(expect.objectContaining({ code: "invalid_outing_icon" }));
+  });
+
+  it("recusa cor fora da lista", () => {
+    expect(() => parseOutingIcon({ color: "red" })).toThrowError(expect.objectContaining({ code: "invalid_outing_color" }));
   });
 });

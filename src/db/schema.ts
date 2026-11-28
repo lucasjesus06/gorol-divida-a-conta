@@ -10,7 +10,7 @@ import { accessBanKinds, accessRemovalActions } from "../domain/access-removal";
 import { sharedFundStatuses } from "../domain/shared-fund-status";
 import { payerRequestStatuses } from "../domain/payer-request";
 import { joinRequestStatuses } from "../domain/join";
-import { outingKinds, outingRoles, outingStatuses } from "../domain/outing";
+import { outingIconColors, outingIconEmojis, outingKinds, outingRoles, outingStatuses } from "../domain/outing";
 import { notificationKinds } from "../domain/notification-kinds";
 import { ownershipTransferStatuses } from "../domain/ownership-transfer";
 import { reminderChannels } from "../domain/reminder-channels";
@@ -139,9 +139,15 @@ export const outings = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     closedAt: timestamp("closed_at", { withTimezone: true }),
     closedBy: uuid("closed_by").references(() => people.id, { onDelete: "restrict" }),
+    /** The outing icon: an emoji from the list (none shows the first letter), one of six colors and an optional shine. */
+    iconEmoji: text("icon_emoji", { enum: outingIconEmojis }),
+    iconColor: text("icon_color", { enum: outingIconColors }).notNull().default("violet"),
+    iconShine: boolean("icon_shine").notNull().default(false),
   },
   (table) => [
     check("outings_kind_valid", oneOf(table.kind, outingKinds)),
+    check("outings_icon_emoji_valid", sql`${table.iconEmoji} is null or ${oneOf(table.iconEmoji, outingIconEmojis)}`),
+    check("outings_icon_color_valid", oneOf(table.iconColor, outingIconColors)),
     check("outings_status_valid", oneOf(table.status, outingStatuses)),
     check("outings_name_filled", sql`length(btrim(${table.name})) > 0`),
     check("outings_closed_at_matches_status", sql`(${table.status} = 'closed') = (${table.closedAt} is not null)`),
