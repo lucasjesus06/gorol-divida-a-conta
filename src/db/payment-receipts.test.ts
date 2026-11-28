@@ -105,6 +105,21 @@ describe("leitura do comprovante", () => {
   });
 });
 
+describe("nome lido no comprovante", () => {
+  it("só pode ser apagado, para quem o nome pertence poder excluir a conta", async () => {
+    const id = await payment();
+    const fileId = await receiptFile(id);
+    const [saved] = await as(maria, (tx) =>
+      tx.insert(paymentReceiptReadings).values({ paymentId: id, outingId, fileId, amountCents: 4500, recipientName: "Lucas Santos", issues: [] }).returning({ id: paymentReceiptReadings.id }),
+    );
+    await expectRejectedWith(db.update(paymentReceiptReadings).set({ recipientName: "Outro Nome" }).where(eq(paymentReceiptReadings.id, saved.id)), "financial_history_is_immutable");
+    await expectRejectedWith(db.update(paymentReceiptReadings).set({ recipientName: null, amountCents: 1 }).where(eq(paymentReceiptReadings.id, saved.id)), "financial_history_is_immutable");
+    await db.update(paymentReceiptReadings).set({ recipientName: null }).where(eq(paymentReceiptReadings.id, saved.id));
+    const [row] = await db.select().from(paymentReceiptReadings).where(eq(paymentReceiptReadings.id, saved.id));
+    expect(row).toMatchObject({ recipientName: null, amountCents: 4500 });
+  });
+});
+
 describe("contestar um pagamento confirmado por comprovante", () => {
   it("quem recebe contesta dentro do prazo, e o motivo fica", async () => {
     const id = await payment({ byReceipt: { contestableUntil: new Date(Date.now() + 3 * DAY) } });
