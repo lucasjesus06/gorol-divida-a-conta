@@ -1,7 +1,7 @@
-.text {
+.shim-text {
   transition: opacity .18s, transform .18s;
 }
-.swap {
+.shim-swap {
   opacity: 0;
   transform: translateY(-6px);
 }

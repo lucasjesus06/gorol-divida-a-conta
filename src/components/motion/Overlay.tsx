@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import { haptic } from "./haptics";
 import { durations, haptics } from "./tokens";
-import styles from "./Overlay.module.css";
+import "./Overlay.css";
 
 /** Pulling the handle further than this closes the sheet; less, and it goes back. */
 const CLOSE_DISTANCE = 110;
@@ -110,29 +110,29 @@ function Overlay({ open, onClose, onClosed, title, children, variant, className,
       ref={dialog}
       aria-labelledby={titleId}
       role={role}
-      className={cn(styles.root, shown && styles.on)}
+      className={cn("ov-root", shown && "ov-on")}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
       }}
     >
-      <div aria-hidden className={styles.backdrop} onClick={onClose} />
+      <div aria-hidden className={"ov-backdrop"} onClick={onClose} />
       {variant === "sheet" ? (
         <div
-          className={cn(styles.sheet, drag !== null && styles.dragging, className)}
+          className={cn("ov-sheet", drag !== null && "ov-dragging", className)}
           style={drag !== null ? { ["--drag" as string]: `${drag}px` } : undefined}
         >
-          <div className={styles.handle} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
-            <span aria-hidden className={styles.grab} />
-            <h2 id={titleId} className={styles.title}>
+          <div className={"ov-handle"} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
+            <span aria-hidden className={"ov-grab"} />
+            <h2 id={titleId} className={"ov-title"}>
               {title}
             </h2>
           </div>
           {children}
         </div>
       ) : (
-        <div className={cn(styles.dialog, className)}>
-          <h2 id={titleId} className={styles.dialogTitle}>
+        <div className={cn("ov-dialog", className)}>
+          <h2 id={titleId} className={"ov-dialog-title"}>
             {title}
           </h2>
           {children}

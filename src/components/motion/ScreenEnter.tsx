@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { clearArrival, peekArrival, type ReadArrival } from "./arrival";
-import styles from "./ScreenEnter.module.css";
+import "./ScreenEnter.css";
 
 const ArrivalContext = createContext<ReadArrival | null>(null);
 
@@ -21,7 +21,7 @@ function Screen({ children, className }: { children: ReactNode; className?: stri
   return (
     <ArrivalContext.Provider value={arrival}>
       {arrival?.kind === "warp" && (
-        <div aria-hidden className={styles.flash} style={{ animationDelay: `-${arrival.elapsed}ms` }} />
+        <div aria-hidden className={"se-flash"} style={{ animationDelay: `-${arrival.elapsed}ms` }} />
       )}
       <div data-arrival={arrival?.kind} className={cn("motion-screen motion-behind", className)}>
         {children}

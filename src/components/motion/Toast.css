@@ -24,10 +24,10 @@
   transition: transform .55s var(--motion-spring), opacity .3s;
   pointer-events: none;
 }
-.idle {
+.toast-idle {
   visibility: hidden;
 }
-.on {
+.toast-on {
   transform: none;
   opacity: 1;
 }

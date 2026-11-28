@@ -5,7 +5,7 @@ import { Avatar } from "@/components/common/Avatar";
 import { cn } from "@/lib/utils";
 import { haptic } from "./haptics";
 import { durations } from "./tokens";
-import styles from "./Toast.module.css";
+import "./Toast.css";
 
 type ToastMessage = { id: number; text: string; person?: string; vibrate?: number | readonly number[] };
 type ShowToast = (message: Omit<ToastMessage, "id">) => void;
@@ -42,7 +42,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={show}>
       {children}
-      <div role="status" aria-live="polite" className={cn(styles.toast, !message && styles.idle, on && styles.on)}>
+      <div role="status" aria-live="polite" className={cn("toast", !message && "toast-idle", on && "toast-on")}>
         {message?.person && <Avatar name={message.person} className="size-7 text-xs ring-0" />}
         <span>{message?.text}</span>
       </div>

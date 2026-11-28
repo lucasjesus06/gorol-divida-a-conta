@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { durations } from "./tokens";
-import styles from "./ShimmerText.module.css";
+import "./ShimmerText.css";
 
 /**
  * A process status: the text shimmers while it runs and, when it changes, the old one fades up and the new
@@ -19,5 +19,5 @@ export function ShimmerText({ text, done, className }: { text: string; done?: bo
     return () => window.clearTimeout(timer);
   }, [text, shown]);
 
-  return <span className={cn(!done && "motion-shimmer", styles.text, swapping && styles.swap, className)}>{shown}</span>;
+  return <span className={cn(!done && "motion-shimmer", "shim-text", swapping && "shim-swap", className)}>{shown}</span>;
 }
