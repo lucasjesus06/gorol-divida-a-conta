@@ -322,7 +322,13 @@ Há três níveis de configuração, todos em telas do aplicativo:
   - **painel do rolê** com visões separadas (resumo, participantes, despesas, acertos, ajustes), em vez de uma página só;
   - **gestão de participantes dentro do rolê:** ver, adicionar e remover pessoas depois de criado. A remoção respeita o histórico: quem já tem lançamentos não some do histórico (ver GOR-16);
   - **painel de administração e de configurações** como seções do menu.
-- **O visual continua como está:** cores, fonte (Plus Jakarta Sans), botões e cantos arredondados são do gosto do Lucas e **não mudam**. A mudança é de estrutura e de organização das telas, não de estilo.
+- **Cores, fonte (Plus Jakarta Sans), botões e cantos continuam** como estão: são do gosto do Lucas.
+- **Entra a camada de movimento e os componentes visuais do protótipo** (`docs/prototipo-motion/`), que passa a ser a **referência de movimento**: curvas, tempos, atrasos e tamanhos são copiados de lá, sem arredondar. Os valores ficam num só lugar (`src/components/motion/tokens.ts` e a seção "motion" do `globals.css`), e um teste confere as curvas contra o protótipo.
+  - **A animação só encena o que o servidor devolveu:** ela nunca calcula valor, saldo, rota nem permissão, e nada do protótipo que era simulação (agenda fictícia, pedidos que chegam sozinhos, desfechos escolhidos à mão) existe no app.
+  - **"Reduzir movimento"** desliga laços, flutuação, órbita, mergulho e cenas; as entradas viram um fade curto e o resultado aparece direto. Os laços param com a aba oculta.
+  - **Os tokens novos só entram com autorização.** Já autorizados: as 6 cores do ícone do rolê (`--outing-*`), o tom de atenção (`--attention`) e as cores de gráfico do Painel (`--graph-you`, `--graph-in`, `--graph-ctx` e `--graph-grid`; o prefixo `--chart-` foi trocado porque o Tailwind descarta variáveis com esse nome que não estão no tema). Os `--chart-1..5` não mudam.
+  - **Ícone do rolê:** emoji de uma lista fechada (ou a inicial), uma de 6 cores e um brilho opcional, escolhidos ao criar o rolê e validados no domínio e no banco.
+  - O CSS dos componentes é **global com prefixo por componente**, importado pelo próprio componente: a regra de `*.css` do turbopack no `next.config.ts` desliga os CSS Modules.
 
 ## 4. Arquitetura
 
