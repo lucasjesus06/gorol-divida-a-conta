@@ -82,6 +82,27 @@ export async function resolveClosing(outingId: string, now: Date = new Date()): 
   }
 }
 
+export type ClosingSweep = { seen: number; resolved: number; failed: number };
+
+/**
+ * Settles every open vote that can be settled: the ones whose deadline passed in silence, and the ones that
+ * no longer mean what people agreed to. Meant for the scheduled job, which has no logged-in person; one vote
+ * that fails does not stop the others.
+ */
+export async function resolveOpenClosings(now: Date = new Date(), resolve: (outingId: string, at: Date) => Promise<void> = resolveClosing): Promise<ClosingSweep> {
+  const open = await asService(() => getDb().select({ id: closingVotes.id, outingId: closingVotes.outingId }).from(closingVotes).where(eq(closingVotes.status, "open")));
+  let failed = 0;
+  for (const vote of open) {
+    try {
+      await asService(() => resolve(vote.outingId, now));
+    } catch {
+      failed += 1;
+    }
+  }
+  const stillOpen = open.length === 0 ? [] : await asService(() => getDb().select({ id: closingVotes.id }).from(closingVotes).where(and(eq(closingVotes.status, "open"), inArray(closingVotes.id, open.map((vote) => vote.id)))));
+  return { seen: open.length, resolved: open.length - stillOpen.length, failed };
+}
+
 /** The owner asks to close an outing that still has open balances. */
 export async function requestClosing(ownerId: string, outingId: string, now: Date = new Date()): Promise<{ closed: boolean }> {
   const context = await outingContext(ownerId, outingId);

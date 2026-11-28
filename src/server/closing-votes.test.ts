@@ -88,6 +88,34 @@ describe("quando há outros com a receber", () => {
     expect(await status()).toBe("active");
   });
 
+  it("a rotina agendada aprova por silêncio só as votações vencidas e é segura de repetir", async () => {
+    await server.requestClosing(lucas, outingId, t0);
+    expect(await server.resolveOpenClosings(daysLater(1))).toEqual({ seen: 1, resolved: 0, failed: 0 });
+    expect(await status()).toBe("active");
+    expect(await server.resolveOpenClosings(daysLater(3))).toEqual({ seen: 1, resolved: 1, failed: 0 });
+    expect(await status()).toBe("closed");
+    expect(await server.resolveOpenClosings(daysLater(4))).toEqual({ seen: 0, resolved: 0, failed: 0 });
+  });
+
+  it("a rotina agendada cancela a votação cujos saldos mudaram, sem ninguém abrir a tela", async () => {
+    await server.requestClosing(lucas, outingId, t0);
+    await pay(caio, 3000, [lucas, maria, caio]);
+    expect(await server.resolveOpenClosings(daysLater(1))).toEqual({ seen: 1, resolved: 1, failed: 0 });
+    expect((await db().select().from(closingVotes))[0].status).toBe("cancelled");
+    expect(await status()).toBe("active");
+  });
+
+  it("uma votação que falha é contada e não derruba a rotina", async () => {
+    await server.requestClosing(lucas, outingId, t0);
+    const calls: string[] = [];
+    const result = await server.resolveOpenClosings(daysLater(1), async (id) => {
+      calls.push(id);
+      throw new Error("falha de teste");
+    });
+    expect(calls).toEqual([outingId]);
+    expect(result).toEqual({ seen: 1, resolved: 0, failed: 1 });
+  });
+
   it("o prazo da votação segue o parâmetro do sistema", async () => {
     await params.saveParameter(lucas, "closing.vote_days", 5);
     await server.requestClosing(lucas, outingId, t0);
