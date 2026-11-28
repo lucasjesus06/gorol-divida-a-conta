@@ -348,26 +348,34 @@
   &[data-arrival="terms"] {
     animation-delay: 180ms;
   }
-  & > * {
-    animation: rise-fade .5s ease backwards, rise-move .8s var(--motion-spring) backwards;
-    animation-delay: calc(var(--d, 0) * 60ms + 140ms);
-  }
-  &[data-arrival="warp"] > * {
-    animation: rise-fade .5s ease backwards, rise-move-18 .8s var(--motion-spring) backwards;
-    animation-delay: calc(var(--d, 0) * 70ms + 180ms);
-  }
-  &[data-arrival="terms"] > * {
-    animation-delay: calc(var(--d, 0) * 60ms + 320ms);
-  }
-  & > :nth-child(2) { --d: 1; }
-  & > :nth-child(3) { --d: 2; }
-  & > :nth-child(4) { --d: 3; }
-  & > :nth-child(5) { --d: 4; }
-  & > :nth-child(6) { --d: 5; }
-  & > :nth-child(7) { --d: 6; }
-  & > :nth-child(8) { --d: 7; }
-  & > :nth-child(n + 9) { --d: 8; }
 }
+
+/*
+ * The blocks of a screen rise one after the other. A screen's direct children do it on their own; a child
+ * marked motion-stagger passes the stagger on to its own children instead.
+ */
+.motion-screen > :not(.motion-stagger),
+.motion-stagger > * {
+  animation: rise-fade .5s ease backwards, rise-move .8s var(--motion-spring) backwards;
+  animation-delay: calc(var(--d, 0) * 60ms + 140ms);
+}
+.motion-screen[data-arrival="warp"] > :not(.motion-stagger),
+.motion-screen[data-arrival="warp"] .motion-stagger > * {
+  animation: rise-fade .5s ease backwards, rise-move-18 .8s var(--motion-spring) backwards;
+  animation-delay: calc(var(--d, 0) * 70ms + 180ms);
+}
+.motion-screen[data-arrival="terms"] > :not(.motion-stagger),
+.motion-screen[data-arrival="terms"] .motion-stagger > * {
+  animation-delay: calc(var(--d, 0) * 60ms + 320ms);
+}
+:is(.motion-screen, .motion-stagger) > :nth-child(2) { --d: 1; }
+:is(.motion-screen, .motion-stagger) > :nth-child(3) { --d: 2; }
+:is(.motion-screen, .motion-stagger) > :nth-child(4) { --d: 3; }
+:is(.motion-screen, .motion-stagger) > :nth-child(5) { --d: 4; }
+:is(.motion-screen, .motion-stagger) > :nth-child(6) { --d: 5; }
+:is(.motion-screen, .motion-stagger) > :nth-child(7) { --d: 6; }
+:is(.motion-screen, .motion-stagger) > :nth-child(8) { --d: 7; }
+:is(.motion-screen, .motion-stagger) > :nth-child(n + 9) { --d: 8; }
 
 /* A block inside a screen or a sheet, with the delay given by --d (and --step / --start). */
 @utility motion-rise {
@@ -418,6 +426,7 @@
   .motion-screen,
   .motion-screen[data-arrival],
   .motion-screen > *,
+  .motion-screen .motion-stagger > *,
   .motion-rise {
     animation: motion-fade-in .22s ease backwards !important;
     animation-delay: 0s !important;
@@ -447,5 +456,28 @@
 @media (prefers-reduced-motion: reduce) {
   :root[data-overlay] .motion-behind {
     transform: none;
+  }
+}
+
+/*
+ * View transitions: the page itself never crossfades (each screen has its own arrival); only named parts move.
+ * Leaving the terms: translateX(-60px), blur(8px) and fade, opacity .6s, transform 1s out.
+ */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+::view-transition-old(.terms-exit) {
+  animation: terms-exit-fade .6s ease both, terms-exit-move 1s var(--motion-out) both;
+}
+@keyframes terms-exit-fade {
+  to { opacity: 0; filter: blur(8px); }
+}
+@keyframes terms-exit-move {
+  to { transform: translateX(-60px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(.terms-exit) {
+    animation: terms-exit-fade .22s ease both;
   }
 }

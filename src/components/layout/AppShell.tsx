@@ -6,6 +6,7 @@ import { Avatar } from "@/components/common/Avatar";
 import { Backdrop } from "@/components/layout/Backdrop";
 import { Logo } from "@/components/layout/Logo";
 import { NavLink } from "@/components/layout/NavLink";
+import { RouteLights } from "@/components/motion/RouteLights";
 import { ScreenEnter } from "@/components/motion/ScreenEnter";
 import { ServiceWorkerRegistration } from "@/components/layout/ServiceWorkerRegistration";
 import { Button } from "@/components/ui/button";
@@ -114,6 +115,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="relative min-h-screen bg-background bg-page-glow">
       <Backdrop />
+      <RouteLights />
       <ServiceWorkerRegistration />
 
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col gap-6 border-r border-border bg-background/80 p-5 backdrop-blur md:flex">
