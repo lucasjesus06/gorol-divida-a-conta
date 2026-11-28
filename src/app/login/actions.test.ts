@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const supabase = vi.hoisted(() => ({
   auth: { signInWithOtp: vi.fn(), verifyOtp: vi.fn(), signOut: vi.fn() },
 }));
+const access = vi.hoisted(() => ({ hasPendingAccessRequest: vi.fn() }));
 const navigation = vi.hoisted(() => ({
   redirect: vi.fn((path: string) => {
     throw new Error(`REDIRECT:${path}`);
@@ -10,6 +11,7 @@ const navigation = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/supabase/server", () => ({ createSupabaseServerClient: async () => supabase }));
+vi.mock("@/server/access", () => access);
 vi.mock("next/navigation", () => navigation);
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
@@ -23,6 +25,7 @@ function form(values: Record<string, string>) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  access.hasPendingAccessRequest.mockResolvedValue(false);
   supabase.auth.signInWithOtp.mockResolvedValue({ error: null });
   supabase.auth.verifyOtp.mockResolvedValue({ error: null });
   supabase.auth.signOut.mockResolvedValue({ error: null });
@@ -34,23 +37,43 @@ describe("sendCode", () => {
     expect(supabase.auth.signInWithOtp).not.toHaveBeenCalled();
   });
 
-  it("pede o código sem criar conta nova", async () => {
-    expect(await sendCode({}, form({ email: " Ana@Exemplo.com " }))).toEqual({ email: "ana@exemplo.com" });
+  it("pede o código sem criar conta nova e diz quando foi enviado", async () => {
+    expect(await sendCode({}, form({ email: " Ana@Exemplo.com " }))).toEqual({ email: "ana@exemplo.com", sentAt: expect.any(Number) });
     expect(supabase.auth.signInWithOtp).toHaveBeenCalledWith({
       email: "ana@exemplo.com",
       options: { shouldCreateUser: false },
     });
   });
 
-  it("responde igual quando o e-mail não tem acesso, para não revelar quem tem conta", async () => {
-    supabase.auth.signInWithOtp.mockResolvedValue({ error: { status: 422, message: "Signups not allowed" } });
-    expect(await sendCode({}, form({ email: "intruso@exemplo.com" }))).toEqual({ email: "intruso@exemplo.com" });
+  it("avisa, antes de qualquer e-mail, que o endereço não tem acesso", async () => {
+    supabase.auth.signInWithOtp.mockResolvedValue({ error: { status: 422, code: "otp_disabled", message: "Signups not allowed for otp" } });
+    expect(await sendCode({}, form({ email: "intruso@exemplo.com" }))).toEqual({ email: "intruso@exemplo.com", missing: "none" });
+  });
+
+  it("quem pediu acesso e espera aprovação é avisado, sem pedir código ao Supabase", async () => {
+    access.hasPendingAccessRequest.mockResolvedValue(true);
+    expect(await sendCode({}, form({ email: "ana@exemplo.com" }))).toEqual({ email: "ana@exemplo.com", missing: "pending" });
+    expect(supabase.auth.signInWithOtp).not.toHaveBeenCalled();
+  });
+
+  it("outro erro do Supabase não diz que a pessoa não tem acesso", async () => {
+    supabase.auth.signInWithOtp.mockResolvedValue({ error: { status: 500, message: "falha" } });
+    expect(await sendCode({}, form({ email: "ana@exemplo.com" }))).toEqual({ email: "ana@exemplo.com", sentAt: expect.any(Number) });
   });
 
   it("avisa quando há tentativas demais", async () => {
     supabase.auth.signInWithOtp.mockResolvedValue({ error: { status: 429, message: "rate limit" } });
     expect(await sendCode({}, form({ email: "ana@exemplo.com" }))).toEqual({
       error: "Muitas tentativas. Aguarde um pouco e tente de novo.",
+    });
+  });
+
+  it("no reenvio, o limite do Supabase mantém a pessoa na tela do código, com o aviso", async () => {
+    supabase.auth.signInWithOtp.mockResolvedValue({ error: { status: 429, message: "rate limit" } });
+    expect(await sendCode({}, form({ email: "ana@exemplo.com", resend: "1" }))).toEqual({
+      email: "ana@exemplo.com",
+      sentAt: expect.any(Number),
+      error: "Aguarde um pouco antes de pedir outro código.",
     });
   });
 });

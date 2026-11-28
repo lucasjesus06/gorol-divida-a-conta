@@ -5,3 +5,6 @@ export const OTP_LENGTH = 6;
 export function normalizeCode(raw: string, length: number = OTP_LENGTH): string {
   return raw.replace(/\D/g, "").slice(0, length);
 }
+
+/** How long the person waits before asking for the code again. */
+export const RESEND_SECONDS = 30;

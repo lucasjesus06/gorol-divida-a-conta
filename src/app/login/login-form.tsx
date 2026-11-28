@@ -11,7 +11,7 @@ export function LoginForm({ next, deleted }: { next: string; deleted?: boolean }
   const [sent, sendAction, sending] = useActionState<SendCodeState, FormData>(sendCode, {});
   const [verified, verifyAction, verifying] = useActionState<VerifyCodeState, FormData>(verifyCode, {});
 
-  if (sent.email) {
+  if (sent.sentAt) {
     return (
       <form action={verifyAction} className="flex flex-col gap-4">
         <input type="hidden" name="email" value={sent.email} />

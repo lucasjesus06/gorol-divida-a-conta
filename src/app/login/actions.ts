@@ -4,8 +4,13 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { safeNextPath } from "@/domain/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { hasPendingAccessRequest } from "@/server/access";
 
-export type SendCodeState = { email?: string; error?: string };
+/**
+ * `sentAt` is set when the code was asked for and the person goes on to type it. `missing` tells, before any
+ * e-mail is sent, that the address has no access: "pending" when the request still waits for approval.
+ */
+export type SendCodeState = { email?: string; sentAt?: number; missing?: "pending" | "none"; error?: string };
 export type VerifyCodeState = { error?: string };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -16,13 +21,23 @@ export async function sendCode(_prevState: SendCodeState, formData: FormData): P
     return { error: "Informe um e-mail válido." };
   }
 
+  // Someone who asked for access and waits for the answer has no account yet: no e-mail would ever come.
+  if (await hasPendingAccessRequest(email)) {
+    return { email, missing: "pending" };
+  }
+
+  const resend = formData.get("resend") === "1";
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
 
   if (error?.status === 429) {
-    return { error: "Muitas tentativas. Aguarde um pouco e tente de novo." };
+    return resend ? { email, sentAt: Date.now(), error: "Aguarde um pouco antes de pedir outro código." } : { error: "Muitas tentativas. Aguarde um pouco e tente de novo." };
   }
-  return { email };
+  // With sign-up turned off the provider refuses an address that has no account, and that is told here instead of sending nothing.
+  if (error && (error.code === "otp_disabled" || /signups not allowed/i.test(error.message))) {
+    return { email, missing: "none" };
+  }
+  return { email, sentAt: Date.now() };
 }
 
 export async function verifyCode(_prevState: VerifyCodeState, formData: FormData): Promise<VerifyCodeState> {
