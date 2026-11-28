@@ -14,7 +14,7 @@ Tudo o que ainda precisa ser feito ou decidido. O que fica para versões futuras
 - **Cobrança (GOR-14), o que ficou de fora:**
   - o **aceite dos termos** já existe (GOR-20c) e a cobrança o respeita; ver "Termos de uso" abaixo;
   - os **parâmetros** da cobrança já são ajustáveis (GOR-20d), na tela do super admin;
-  - **não há envio automático nem cron**: o envio é manual, pela tela do super admin. A API da Meta (GOR-21 e GOR-22) fica como evolução;
+  - **não há envio automático de cobrança**: o envio é manual, pela tela do super admin (o único cron do app resolve as votações de encerramento). A API da Meta (GOR-21 e GOR-22) fica como evolução;
   - **não foi possível validar neste ambiente** que o botão "Abrir WhatsApp" abre o app do WhatsApp Business na conversa certa (`wa.me`) nem o aviso no app em um aparelho; teste com seu número e o de um amigo;
   - a fila só inclui **contas**; dívida de convidado sem conta continua só dentro do rolê;
   - o histórico de cobranças ainda não aparece para o devedor nem para o credor.
@@ -74,6 +74,8 @@ Tudo o que ainda precisa ser feito ou decidido. O que fica para versões futuras
 - **Login de conta por código:** canal do código (WhatsApp ou e-mail) e quando a pessoa passa de participante de rolê a conta.
 - **Grupos:** fluxo de vincular uma relação a um grupo, quem autoriza e como fica a visão consolidada.
 
+- **Rotina agendada das votações:** a agenda está em `vercel.json` (uma vez por dia, 12:00 UTC = 9h de São Paulo, o limite do plano gratuito da Vercel); **precisa da variável `CRON_SECRET`** preenchida no painel da Vercel (sem ela a rota responde 503). **Não foi possível validar aqui o disparo real pela Vercel**: depois do deploy, confira em *Settings → Cron Jobs* se a execução aparece com resposta 200 e o resumo `{ seen, resolved, failed }`. No plano Pro dá para agendar de hora em hora.
+
 ## 2. Herdado da GOR-05
 
 - **GOR-04:** ao criar o `src/proxy.ts`, incluir `/manifest.webmanifest` e `/sw.js` entre os caminhos públicos (o app só instala se o manifesto abrir sem login).
@@ -91,7 +93,7 @@ Tudo o que ainda precisa ser feito ou decidido. O que fica para versões futuras
 - **Encerrar e sair (GOR-16), o que já foi feito (16a):** o dono **encerra o rolê** quando não há nada em aberto (nenhum saldo, pagamento esperando, conta por consumo aberta ou convidado com pedido de cadastro pendente); quem **sai** do rolê ou é **removido pelo dono** só o faz quando não há nada em aberto com **ninguém** (nem com o dono nem com terceiros), nem pagamento esperando, nem itens em conta aberta. O dono não sai. Quem saiu perde o acesso e **não volta sozinho**, mas **o nome continua nas despesas antigas**. Todos são avisados.
 - **Encerrar e sair (GOR-16), o que falta:**
   - **16b (feita):** ver "Encerrar com saldo aberto" abaixo; o que falta dela está na lista seguinte;
-  - **votação de encerramento (16b), o que ficou de fora:** a votação vencida só é resolvida **quando alguém abre o Resumo do rolê** ou responde (não há processo agendado); o encerramento por silêncio, portanto, acontece na primeira abertura depois do prazo. Se um dia houver cron, ele chama `resolveClosing`. O voto do convidado sem conta não existe (ele não vota, e se deve, impede o pedido). A votação não considera quem **sai do rolê** no meio dela;
+  - **votação de encerramento (16b), o que ficou de fora:** a votação vencida é resolvida **todo dia às 9h (São Paulo) pela rotina agendada** (`/api/cron/votacoes`) e também quando alguém abre o Resumo do rolê ou responde; o encerramento por silêncio acontece, portanto, no máximo um dia depois do prazo. O voto do convidado sem conta não existe (ele não vota, e se deve, impede o pedido). A votação não considera quem **sai do rolê** no meio dela;
   - **16c (feita), o que ficou de fora:** a contestação **fora do prazo reabre** o rolê, mas o rolê reaberto **não volta sozinho a ser encerrado**: o dono o encerra de novo pelo fluxo normal. A decisão do dono sobre a contestação de um rolê reaberto é a mesma de sempre. Os **gatilhos e políticas do banco** para despesa e contestação continuam escritos para rolê aberto; no rolê encerrado as escritas passam pelo servidor, depois das conferências. A tela da despesa **não mostra ainda um aviso** de que o rolê está encerrado ou reaberto;
   - **bloqueio de dívida de convidado ao encerrar**: já vale pelo saldo em aberto, mas a escolha do convidado ("criar cadastro ou pagar agora") ao encerrar com dívida ainda não existe;
   - **corrida entre a conferência e a saída:** o servidor confere os saldos e depois registra a saída; uma despesa lançada no meio exato desses dois passos pode escapar. É uma janela de milissegundos, mas a trava definitiva no banco ainda não existe;
