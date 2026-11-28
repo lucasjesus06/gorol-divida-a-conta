@@ -39,7 +39,8 @@ export async function deletionInput(personId: string): Promise<DeletionInput> {
         .innerJoin(outingParticipants, eq(outingParticipants.outingId, outings.id))
         .where(and(eq(outingParticipants.personId, personId), eq(outingParticipants.role, "admin"), isNull(outingParticipants.leftAt), eq(outings.status, "active"))),
     ),
-    getRelations(personId),
+    // The person's own balances, read for the admin: the reader is not the person, so this runs with service access.
+    asService(() => getRelations(personId)),
     asService(() =>
       getDb()
         .select({ id: payments.id })

@@ -3,12 +3,20 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { accessBans, accessRemovals, people, superAdmins } from "@/db/schema";
 import { approveAccount, createTestDatabase } from "@/test/database";
 
-const state = vi.hoisted(() => ({ db: undefined as unknown, bans: [] as { id: string; ban: string }[], deleted: [] as string[], banError: false }));
-vi.mock("@/db/client", () => ({
-  getDb: () => state.db,
-  getServiceDb: () => state.db,
-  asService: <T>(work: () => Promise<T>) => work(),
-}));
+const state = vi.hoisted(() => ({ strict: false, db: undefined as unknown, bans: [] as { id: string; ban: string }[], deleted: [] as string[], banError: false }));
+vi.mock("@/db/client", async () => {
+  const { AsyncLocalStorage } = await import("node:async_hooks");
+  const scope = new AsyncLocalStorage<boolean>();
+  return {
+    // Like the real one: outside a service scope there is no person to read as, so a query there must fail.
+    getDb: () => {
+      if (state.strict && !scope.getStore()) throw new Error("Consulta ao banco sem usuário identificado na requisição");
+      return state.db;
+    },
+    getServiceDb: () => state.db,
+    asService: <T>(work: () => Promise<T>) => scope.run(true, work),
+  };
+});
 vi.mock("./storage", () => ({ removeStored: async () => undefined }));
 vi.mock("@/lib/supabase/admin", () => ({
   createSupabaseAdminClient: () => ({
@@ -23,7 +31,21 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 
 const outingsServer = await import("./outings");
-const server = await import("./access-removal");
+const real = await import("./access-removal");
+// The server functions run strictly: only the test setup may read the database without a service scope.
+const server = Object.fromEntries(
+  Object.entries(real).map(([name, fn]) => [
+    name,
+    async (...args: unknown[]) => {
+      state.strict = true;
+      try {
+        return await (fn as (...a: unknown[]) => Promise<unknown>)(...args);
+      } finally {
+        state.strict = false;
+      }
+    },
+  ]),
+) as typeof real;
 
 type TestDb = Awaited<ReturnType<typeof createTestDatabase>>;
 const db = () => state.db as TestDb;
