@@ -5,15 +5,15 @@ import { people } from "@/db/schema";
 import { DomainError } from "@/domain/domain-error";
 import { normalizeNickname } from "@/domain/person";
 
-export type Profile = { personId: string; displayName: string; /** The person asked to delete the account: nothing else of the app is theirs to use. */ anonymized?: boolean };
+export type Profile = { personId: string; displayName: string; /** The person asked to delete the account: nothing else of the app is theirs to use. */ anonymized?: boolean; /** A super admin removed the access. */ accessRevoked?: boolean };
 
 async function findProfile(userId: string): Promise<Profile | null> {
   const [profile] = await getDb()
-    .select({ personId: people.id, displayName: people.displayName, anonymizedAt: people.anonymizedAt })
+    .select({ personId: people.id, displayName: people.displayName, anonymizedAt: people.anonymizedAt, accessRevokedAt: people.accessRevokedAt })
     .from(people)
     .where(eq(people.userId, userId))
     .limit(1);
-  return profile ? { personId: profile.personId, displayName: profile.displayName, ...(profile.anonymizedAt ? { anonymized: true } : {}) } : null;
+  return profile ? { personId: profile.personId, displayName: profile.displayName, ...(profile.anonymizedAt ? { anonymized: true } : {}), ...(profile.accessRevokedAt ? { accessRevoked: true } : {}) } : null;
 }
 
 async function loadProfileImpl(userId: string): Promise<Profile | null> {

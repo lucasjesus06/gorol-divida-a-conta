@@ -60,7 +60,7 @@ export const isOnboarded = cache(async (): Promise<boolean> => {
     return true;
   }
   const profile = await getProfile(identity.userId);
-  if (!profile || profile.anonymized) {
+  if (!profile || profile.anonymized || profile.accessRevoked) {
     return false;
   }
   const [terms, pix] = await Promise.all([acceptedTerms(profile.personId), hasPix(profile.personId)]);
@@ -76,6 +76,9 @@ export async function requireReadyAccount(): Promise<{ identity: Extract<Identit
   }
   if (profile.anonymized) {
     redirect("/conta-excluida");
+  }
+  if (profile.accessRevoked) {
+    redirect("/acesso-removido");
   }
   const [terms, pix] = await Promise.all([acceptedTerms(profile.personId), hasPix(profile.personId)]);
   if (!terms) {
@@ -95,6 +98,9 @@ async function currentProfile(): Promise<Profile> {
   }
   if (profile.anonymized) {
     redirect("/conta-excluida");
+  }
+  if (profile.accessRevoked) {
+    redirect("/acesso-removido");
   }
   if (identity.kind === "account") {
     const [terms, pix] = await Promise.all([acceptedTerms(profile.personId), hasPix(profile.personId)]);

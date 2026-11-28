@@ -400,6 +400,27 @@
       "when": 1795877807950,
       "tag": "0056_politicas_chaves_pix",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1795878197030,
+      "tag": "0057_fechar_convite",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1795878302736,
+      "tag": "0058_remover_acesso",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1795878303736,
+      "tag": "0059_politicas_remover_acesso",
+      "breakpoints": true
     }
   ]
 }

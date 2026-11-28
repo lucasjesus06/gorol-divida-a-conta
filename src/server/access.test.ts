@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { eq, isNull, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { accessInvites, accessRequests, notifications, outingParticipants, outings, people } from "@/db/schema";
 import { approveAccount, createTestDatabase } from "@/test/database";
@@ -207,6 +207,35 @@ describe("convites", () => {
     const fresh = (await access.listInvites()).find((invite) => !invite.usedAt);
     await access.revokeInvite(admin, fresh!.id);
     await expect(access.revokeInvite(admin, fresh!.id)).rejects.toMatchObject({ code: "invite_not_revocable" });
+  });
+
+  it("fechar tira da lista o convite revogado, usado ou vencido, e o registro continua", async () => {
+    await access.createInvite(admin);
+    const [{ id: revoked }] = await access.listInvites();
+    await access.revokeInvite(admin, revoked);
+    await access.dismissInvite(revoked);
+    expect(await access.listInvites()).toEqual([]);
+    expect(await db().$count(accessInvites)).toBe(1);
+
+    const used = await access.createInvite(admin);
+    await access.redeemInvite(used, dados);
+    const [{ id: usedId }] = await access.listInvites();
+    await access.dismissInvite(usedId);
+
+    await access.createInvite(admin);
+    await db().update(accessInvites).set({ expiresAt: new Date(Date.now() - 1000) }).where(isNull(accessInvites.usedAt));
+    const [{ id: expired }] = await access.listInvites();
+    await access.dismissInvite(expired);
+    expect(await access.listInvites()).toEqual([]);
+  });
+
+  it("não fecha convite que ainda espera uso, nem fecha duas vezes", async () => {
+    await access.createInvite(admin);
+    const [{ id }] = await access.listInvites();
+    await expect(access.dismissInvite(id)).rejects.toMatchObject({ code: "invite_not_closed" });
+    await access.revokeInvite(admin, id);
+    await access.dismissInvite(id);
+    await expect(access.dismissInvite(id)).rejects.toMatchObject({ code: "invite_not_closed" });
   });
 
   it("convite vencido não vale", async () => {

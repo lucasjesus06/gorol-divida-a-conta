@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   claims: undefined as Record<string, unknown> | undefined,
-  profile: null as { personId: string; displayName: string; anonymized?: boolean } | null,
+  profile: null as { personId: string; displayName: string; anonymized?: boolean; accessRevoked?: boolean } | null,
   terms: false,
   pix: false,
   admin: false,
@@ -85,6 +85,15 @@ describe("conta excluída", () => {
     expect(await auth.isOnboarded()).toBe(false);
     await expect(auth.requireReadyAccount()).rejects.toThrow("REDIRECT:/conta-excluida");
     await expect(auth.getRenderProfile()).rejects.toThrow("REDIRECT:/conta-excluida");
+  });
+});
+
+describe("acesso removido pelo administrador", () => {
+  it("não está pronta, não vê o menu e vai para a tela do acesso removido", async () => {
+    state.profile = { personId: "p1", displayName: "Ana", accessRevoked: true };
+    expect(await auth.isOnboarded()).toBe(false);
+    await expect(auth.requireReadyAccount()).rejects.toThrow("REDIRECT:/acesso-removido");
+    await expect(auth.getRenderProfile()).rejects.toThrow("REDIRECT:/acesso-removido");
   });
 });
 

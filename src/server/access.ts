@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, gt, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { asService, getDb } from "@/db/client";
 import { accessInvites, accessRequests, outingParticipants, outings, people, superAdmins } from "@/db/schema";
 import { inviteExpiry, normalizeEmail } from "@/domain/access";
@@ -236,7 +236,26 @@ async function listInvitesImpl() {
     })
     .from(accessInvites)
     .innerJoin(people, eq(people.id, accessInvites.createdBy))
+    .where(isNull(accessInvites.dismissedAt))
     .orderBy(desc(accessInvites.createdAt));
+}
+
+/** Takes a closed invite (used, revoked or expired) off the list. One still waiting to be used must be revoked first. */
+async function dismissInviteImpl(inviteId: string) {
+  const dismissed = await getDb()
+    .update(accessInvites)
+    .set({ dismissedAt: sql`now()` })
+    .where(
+      and(
+        eq(accessInvites.id, inviteId),
+        isNull(accessInvites.dismissedAt),
+        or(isNotNull(accessInvites.usedAt), isNotNull(accessInvites.revokedAt), lte(accessInvites.expiresAt, sql`now()`)),
+      ),
+    )
+    .returning({ id: accessInvites.id });
+  if (dismissed.length === 0) {
+    throw new DomainError("invite_not_closed", "Só dá para fechar um convite já usado, revogado ou vencido.");
+  }
 }
 
 async function revokeInviteImpl(adminId: string, inviteId: string) {
@@ -308,11 +327,16 @@ async function hasPendingAccessRequestImpl(email: string) {
 }
 
 async function listAccountsImpl() {
-  return getDb()
-    .select({ id: people.id, displayName: people.displayName, phone: people.phone, approvedAt: people.accountApprovedAt })
-    .from(people)
-    .where(and(isNotNull(people.userId), isNotNull(people.accountApprovedAt)))
-    .orderBy(desc(people.accountApprovedAt));
+  const [rows, admins] = await Promise.all([
+    getDb()
+      .select({ id: people.id, userId: people.userId, displayName: people.displayName, phone: people.phone, approvedAt: people.accountApprovedAt, accessRevokedAt: people.accessRevokedAt })
+      .from(people)
+      .where(and(isNotNull(people.userId), isNotNull(people.accountApprovedAt)))
+      .orderBy(desc(people.accountApprovedAt)),
+    getDb().select({ userId: superAdmins.userId }).from(superAdmins),
+  ]);
+  const adminIds = new Set(admins.map((admin) => admin.userId));
+  return rows.map((row) => ({ id: row.id, displayName: row.displayName, phone: row.phone, approvedAt: row.approvedAt, accessRevokedAt: row.accessRevokedAt, isSuperAdmin: row.userId !== null && adminIds.has(row.userId) }));
 }
 
 export const isSuperAdmin = (...args: Parameters<typeof isSuperAdminImpl>) => asService(() => isSuperAdminImpl(...args));
@@ -325,6 +349,7 @@ export const listAccessRequests = () => asService(listAccessRequestsImpl);
 export const approveAccessRequest = (...args: Parameters<typeof approveAccessRequestImpl>) => asService(() => approveAccessRequestImpl(...args));
 export const rejectAccessRequest = (...args: Parameters<typeof rejectAccessRequestImpl>) => asService(() => rejectAccessRequestImpl(...args));
 export const createInvite = (...args: Parameters<typeof createInviteImpl>) => asService(() => createInviteImpl(...args));
+export const dismissInvite = (...args: Parameters<typeof dismissInviteImpl>) => asService(() => dismissInviteImpl(...args));
 export const revokeInvite = (...args: Parameters<typeof revokeInviteImpl>) => asService(() => revokeInviteImpl(...args));
 export const listInvites = () => asService(listInvitesImpl);
 export const inviteIsUsable = (...args: Parameters<typeof inviteIsUsableImpl>) => asService(() => inviteIsUsableImpl(...args));
