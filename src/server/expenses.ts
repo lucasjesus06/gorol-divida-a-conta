@@ -11,6 +11,7 @@ import {
   type Expense,
   type ExpenseStatus,
 } from "@/domain/expense";
+import type { ExpenseSplitMethod } from "@/domain/expense-status";
 import {
   assertCanChangeExpense,
   assertCanRegisterExpense,
@@ -25,7 +26,7 @@ export type ExpenseInput = {
   description: string;
   totalCents: number;
   payers: { personId: string; amountCents: number }[];
-  split: { method: "equal"; personIds: string[] } | { method: "exact"; shares: { personId: string; amountCents: number }[] };
+  split: { method: "pending" } | { method: "equal"; personIds: string[] } | { method: "exact"; shares: { personId: string; amountCents: number }[] };
   occurredAt: Date;
   idempotencyKey?: string;
 };
@@ -36,7 +37,7 @@ export type ExpenseView = {
   status: ExpenseStatus;
   description: string;
   totalCents: number;
-  splitMethod: "equal" | "exact" | "itemized";
+  splitMethod: ExpenseSplitMethod;
   occurredAt: Date;
   registeredBy: { id: string; name: string };
   payers: { personId: string; name: string; amountCents: number }[];
@@ -93,9 +94,11 @@ export function toDomainInput(input: ExpenseInput): { payers: Payer[]; split: Sp
   return {
     payers: input.payers.map((payer) => ({ participantId: payer.personId, amountCents: payer.amountCents })),
     split:
-      input.split.method === "equal"
-        ? { method: "equal", participantIds: input.split.personIds }
-        : { method: "exact", shares: input.split.shares.map((share) => ({ participantId: share.personId, amountCents: share.amountCents })) },
+      input.split.method === "pending"
+        ? { method: "pending" }
+        : input.split.method === "equal"
+          ? { method: "equal", participantIds: input.split.personIds }
+          : { method: "exact", shares: input.split.shares.map((share) => ({ participantId: share.personId, amountCents: share.amountCents })) },
   };
 }
 
@@ -172,9 +175,11 @@ export async function insertVersion(tx: Tx, outingId: string, personId: string, 
   await tx
     .insert(expensePayers)
     .values(expense.payers.map((payer) => ({ outingId, expenseId: expense.id, personId: payer.participantId, amountCents: payer.amountCents })));
-  await tx
-    .insert(expenseShares)
-    .values([...expense.shares].map(([shareholder, amountCents]) => ({ outingId, expenseId: expense.id, personId: shareholder, amountCents })));
+  if (expense.shares.size > 0) {
+    await tx
+      .insert(expenseShares)
+      .values([...expense.shares].map(([shareholder, amountCents]) => ({ outingId, expenseId: expense.id, personId: shareholder, amountCents })));
+  }
 }
 
 async function findByKey(outingId: string, key: string) {
@@ -226,15 +231,49 @@ export async function registerExpense(personId: string, outingId: string, input:
   return expense.id;
 }
 
+/**
+ * Notes several expenses at once, all paid by the person and none divided yet. They are saved together or not at all:
+ * a list that fails halfway would leave the person guessing which lines went in.
+ */
+export async function registerExpenseList(personId: string, outingId: string, items: { description: string; totalCents: number }[], occurredAt: Date): Promise<number> {
+  const context = await outingContext(personId, outingId);
+  assertActiveOuting(context.outing.status);
+  assertCanRegisterExpense(context.outing.role, context.declaredIds.has(personId));
+
+  const created = items.map((item) => {
+    const expense = createExpense({
+      id: crypto.randomUUID(),
+      outingId,
+      description: item.description,
+      totalCents: item.totalCents,
+      payers: [{ participantId: personId, amountCents: item.totalCents }],
+      split: { method: "pending" },
+      registeredBy: personId,
+      occurredAt,
+      createdAt: new Date(),
+    });
+    validate(context, expense);
+    return expense;
+  });
+  await getDb().transaction(async (tx) => {
+    for (const expense of created) {
+      await insertVersion(tx, outingId, personId, expense, undefined);
+    }
+  });
+  return created.length;
+}
+
 export async function loadCurrent(outingId: string, expenseId: string, names: Map<string, string>, reader: Reader = getDb()) {
   const [view] = await loadViews(outingId, names, [expenseId], reader);
   if (!view) {
     throw new DomainError("expense_not_found", "Despesa não encontrada.");
   }
   const split: SplitRule =
-    view.splitMethod === "equal"
-      ? { method: "equal", participantIds: view.shares.map((share) => share.personId) }
-      : { method: "exact", shares: view.shares.map((share) => ({ participantId: share.personId, amountCents: share.amountCents })) };
+    view.splitMethod === "pending"
+      ? { method: "pending" }
+      : view.splitMethod === "equal"
+        ? { method: "equal", participantIds: view.shares.map((share) => share.personId) }
+        : { method: "exact", shares: view.shares.map((share) => ({ participantId: share.personId, amountCents: share.amountCents })) };
   const current: Expense = {
     id: view.id,
     outingId,

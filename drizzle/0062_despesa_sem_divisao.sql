@@ -1,0 +1,2 @@
+ALTER TABLE "expenses" DROP CONSTRAINT "expenses_split_method_valid";--> statement-breakpoint
+ALTER TABLE "expenses" ADD CONSTRAINT "expenses_split_method_valid" CHECK ("expenses"."split_method" in ('equal', 'exact', 'itemized', 'pending'));

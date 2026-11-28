@@ -177,3 +177,31 @@ describe("corrigir e anular", () => {
     await expect(server.voidExpense(lucas, outingId, id, "Erro")).rejects.toMatchObject({ code: "expense_not_active" });
   });
 });
+
+describe("despesa sem divisão", () => {
+  it("anota sem dividir, não entra em saldo e depois é dividida em uma nova versão", async () => {
+    const balances = await import("./balances");
+    const id = await server.registerExpense(lucas, outingId, churrasco({ split: { method: "pending" } }));
+    const detail = await server.getExpense(lucas, outingId, id);
+    expect(detail).toMatchObject({ splitMethod: "pending", shares: [] });
+    expect((await balances.getOutingBalances(lucas, outingId)).balances.every((balance) => balance.netCents === 0)).toBe(true);
+
+    const divided = await server.reviseExpense(lucas, outingId, id, churrasco());
+    expect((await server.getExpense(lucas, outingId, divided)).shares).toHaveLength(3);
+    expect((await balances.getOutingBalances(lucas, outingId)).balances.find((balance) => balance.name === "Lucas")?.netCents).toBe(6666);
+  });
+
+  it("registra a despesa de quem está sozinho, que não divide com ninguém", async () => {
+    const alone = await outingsServer.createOuting({ personId: lucas, displayName: "Lucas" }, { name: "Sozinho", kind: "event" });
+    const id = await server.registerExpense(lucas, alone, churrasco({ split: { method: "equal", personIds: [lucas] } }));
+    expect((await server.getExpense(lucas, alone, id)).shares).toEqual([{ personId: lucas, name: "Lucas", amountCents: 10000 }]);
+  });
+
+  it("a lista anota todas sem divisão, ou nenhuma se uma falhar", async () => {
+    expect(await server.registerExpenseList(lucas, outingId, [{ description: "Carne", totalCents: 12000 }, { description: "Gelo", totalCents: 3000 }], day)).toBe(2);
+    const listed = await server.listExpenses(lucas, outingId);
+    expect(listed.map((expense) => [expense.description, expense.splitMethod]).sort()).toEqual([["Carne", "pending"], ["Gelo", "pending"]]);
+    await expect(server.registerExpenseList(lucas, outingId, [{ description: "Certa", totalCents: 100 }, { description: "Errada", totalCents: 0 }], day)).rejects.toBeDefined();
+    expect(await server.listExpenses(lucas, outingId)).toHaveLength(2);
+  });
+});

@@ -6,6 +6,8 @@ import type { Payer, SplitRule } from "./split";
 export function peopleInExpense(payers: Payer[], split: SplitRule): Set<string> {
   const people = new Set(payers.map((payer) => payer.participantId));
   switch (split.method) {
+    case "pending":
+      break;
     case "equal":
       split.participantIds.forEach((id) => people.add(id));
       break;

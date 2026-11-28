@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { asService, getDb } from "@/db/client";
-import { accessRequests, billClaims, billItems, consumptionBills, outingParticipants, outings, payments, people } from "@/db/schema";
+import { accessRequests, billClaims, billItems, consumptionBills, expenses, outingParticipants, outings, payments, people } from "@/db/schema";
 import { DomainError } from "@/domain/domain-error";
 import { outingClosed, participantLeft, participantRemoved } from "@/domain/notification";
 import { assertCanClose, assertCanLeave, closeBlockers, leaveBlockers, type Blocker, type LeaveInput } from "@/domain/outing-closing";
@@ -16,7 +16,7 @@ export async function closeInput(outingId: string, names: Map<string, string>) {
   const ledger = await loadLedgerForOutings([outingId]);
   const balances = computeOutingBalances(outingId, ledger.expenses, ledger.payments, ledger.amnesties, ledger.funds);
 
-  const [participants, pendingPayments, bills, requests] = await Promise.all([
+  const [participants, pendingPayments, bills, requests, undivided] = await Promise.all([
     asService(() =>
       getDb()
         .select({ personId: outingParticipants.personId, userId: people.userId, accountApprovedAt: people.accountApprovedAt })
@@ -27,6 +27,7 @@ export async function closeInput(outingId: string, names: Map<string, string>) {
     getDb().select({ id: payments.id }).from(payments).where(and(eq(payments.outingId, outingId), eq(payments.status, "declared"))),
     getDb().select({ id: consumptionBills.id }).from(consumptionBills).where(and(eq(consumptionBills.outingId, outingId), inArray(consumptionBills.status, ["open", "closing"]))),
     asService(() => getDb().select({ guestUserId: accessRequests.guestUserId }).from(accessRequests).where(eq(accessRequests.status, "pending"))),
+    getDb().select({ id: expenses.id }).from(expenses).where(and(eq(expenses.outingId, outingId), eq(expenses.status, "active"), eq(expenses.splitMethod, "pending"))),
   ]);
   const pendingGuests = new Set(requests.map((request) => request.guestUserId));
   const awaiting = participants.filter((participant) => participant.accountApprovedAt === null && participant.userId !== null && pendingGuests.has(participant.userId));
@@ -37,6 +38,7 @@ export async function closeInput(outingId: string, names: Map<string, string>) {
     pendingPayments: pendingPayments.length,
     guestsAwaitingAccount: awaiting.map((participant) => names.get(participant.personId) ?? "Pessoa"),
     openBills: bills.length,
+    undividedExpenses: undivided.length,
   };
 }
 
