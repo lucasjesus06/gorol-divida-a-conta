@@ -6,6 +6,7 @@ import { billModes, billStatuses, leftoverModes } from "../domain/bill-status";
 import { approvalDecisions, disputeStatuses, disputeSubjects } from "../domain/dispute-status";
 import { expenseSplitMethods, expenseStatuses } from "../domain/expense-status";
 import { confirmationSources, paymentStatuses } from "../domain/payment-status";
+import { accessRemovalActions } from "../domain/access-removal";
 import { sharedFundStatuses } from "../domain/shared-fund-status";
 import { payerRequestStatuses } from "../domain/payer-request";
 import { joinRequestStatuses } from "../domain/join";
@@ -36,6 +37,9 @@ export const people = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     /** When the person asked to delete their account: the personal data is gone and only the history stays, without a name. */
     anonymizedAt: timestamp("anonymized_at", { withTimezone: true }),
+    /** A super admin took the access away: the person cannot use the app, and the data stays as it was. */
+    accessRevokedAt: timestamp("access_revoked_at", { withTimezone: true }),
+    accessRevokedBy: uuid("access_revoked_by"),
   },
   (table) => [
     check("people_pix_key_type_valid", sql`${table.pixKeyType} is null or ${oneOf(table.pixKeyType, pixKeyTypes)}`),
@@ -70,6 +74,26 @@ export const pixKeys = pgTable(
     check("pix_keys_value_filled", sql`length(btrim(${table.value})) > 0`),
     uniqueIndex("pix_keys_person_key_idx").on(table.personId, table.type, table.value),
     uniqueIndex("pix_keys_one_default_idx").on(table.personId).where(sql`${table.isDefault}`),
+  ],
+).enableRLS();
+
+/** What a super admin did to someone's access, and when: it is never changed or erased. */
+export const accessRemovals = pgTable(
+  "access_removals",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    personId: uuid("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "restrict" }),
+    doneBy: uuid("done_by")
+      .notNull()
+      .references(() => people.id, { onDelete: "restrict" }),
+    action: text("action", { enum: accessRemovalActions }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check("access_removals_action_valid", oneOf(table.action, accessRemovalActions)),
+    index("access_removals_person_idx").on(table.personId, table.createdAt),
   ],
 ).enableRLS();
 

@@ -210,6 +210,15 @@ Há três níveis de configuração, todos em telas do aplicativo:
 - **Várias chaves:** cada pessoa guarda **até 5**, e **uma fica "Em uso"**: é a que quem precisa pagar recebe. Em Configurações → Chaves Pix dá para **adicionar**, **escolher qual usar** e **remover**. A primeira chave vira a em uso; **a última chave não sai** (é preciso ter onde receber); remover a em uso passa a vez para a mais antiga; a mesma chave não entra duas vezes.
 - **As chaves ficam numa tabela só para o servidor** (nenhuma permissão de leitura para o usuário). As chaves que já existiam foram **copiadas** como a em uso; **as colunas antigas em `people` continuam na tabela, sem uso**, e só serão apagadas numa migração separada, depois de conferido. A exclusão de conta apaga todas as chaves, e o arquivo de dados lista todas.
 
+### Remover o acesso de uma pessoa, pelo painel
+
+- Em **Configurações → Administração → Contas aprovadas**, o **super admin** remove o acesso de uma conta de duas formas, depois de ver **o que continua em aberto com outras pessoas** (acertos, pagamentos esperando, contas por consumo abertas) e de digitar **REMOVER**:
+  - **Só remover o acesso:** a pessoa não entra mais (login bloqueado no Supabase e conta marcada "Acesso removido", e quem estava com a sessão aberta é levado a "Acesso removido"); **os dados e o histórico ficam como estão**, e o acesso pode ser **restaurado** pelo mesmo painel.
+  - **Remover o acesso e apagar os dados pessoais:** faz o mesmo que a exclusão pela própria pessoa (nome vira "Pessoa removida", telefone, apelido, chaves Pix, pedidos de acesso, avisos, aparelhos, foto e login são apagados) e **não tem volta**. **O histórico financeiro compartilhado não é apagado**, porque apagar essas linhas deixaria errados os saldos das outras pessoas; por isso "apagar" aqui é apagar os **dados pessoais**.
+- **Quem pode ser removido:** nunca o próprio admin nem outro super admin; **apagar os dados de quem é dona de rolê aberto é recusado** (o rolê precisa ser encerrado antes; ainda não há troca de dono); remover o acesso mantendo os dados é permitido mesmo assim, com o aviso.
+- Cada ação (remover, apagar, restaurar) fica num **registro imutável** com quem fez, em quem e quando.
+- **Convites já fechados** (usados, revogados ou vencidos) ganharam o botão **Fechar**, que os tira da lista; o registro continua no banco, e um convite que ainda espera uso precisa ser revogado antes.
+
 ### Meus dados e exclusão da conta (GOR-20e)
 
 - Em **Configurações → Privacidade**: **"Baixar meus dados"** gera um arquivo JSON, só para a própria pessoa, com perfil (inclusive telefone e chave Pix), rolês, despesas em que aparece (quanto pagou e quanto assumiu), pagamentos, anistias, declaração de despesas compartilhadas, avisos, aceites dos termos e a **lista** dos arquivos (nome, tipo, tamanho; o conteúdo não vai) e o número de aparelhos com aviso. **Dado de outras pessoas não vai** (o telefone de quem divide rolê com ela, por exemplo).

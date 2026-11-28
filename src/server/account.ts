@@ -29,7 +29,7 @@ import { isSuperAdmin } from "./access";
 import { getRelations, relationNet } from "./balances";
 import { removeStored } from "./storage";
 
-async function deletionInput(personId: string): Promise<DeletionInput> {
+export async function deletionInput(personId: string): Promise<DeletionInput> {
   const [person] = await asService(() => getDb().select({ userId: people.userId }).from(people).where(eq(people.id, personId)));
   const [owned, relations, pending, bills, superAdmin] = await Promise.all([
     asService(() =>
@@ -81,12 +81,13 @@ export async function deleteAccount(personId: string, confirmation: string): Pro
   }
   if (!person.anonymizedAt) {
     assertCanDeleteAccount(await deletionInput(personId), confirmation);
-    await anonymize(personId);
+    await anonymizePerson(personId);
   }
   await finishDeletion(personId);
 }
 
-async function anonymize(personId: string): Promise<void> {
+/** Erases what identifies the person and keeps the shared history under "Pessoa removida". */
+export async function anonymizePerson(personId: string): Promise<void> {
   await asService(() =>
     getDb().transaction(async (tx) => {
       const now = new Date();

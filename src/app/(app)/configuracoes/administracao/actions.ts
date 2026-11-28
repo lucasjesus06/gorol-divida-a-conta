@@ -2,7 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { DomainError } from "@/domain/domain-error";
+import { previewRemoval, removeAccess, restoreAccess, type RemovalPreview } from "@/server/access-removal";
 import { approveAccessRequest, createInvite, dismissInvite, rejectAccessRequest, revokeInvite } from "@/server/access";
+import { isUuid } from "@/lib/uuid";
 import { requireSuperAdmin } from "@/server/auth";
 
 const ADMIN_PATH = "/configuracoes/administracao";
@@ -46,4 +48,36 @@ export async function revokeInviteAction(_prevState: AdminActionState, formData:
 
 export async function dismissInviteAction(_prevState: AdminActionState, formData: FormData) {
   return decide(() => dismissInvite(String(formData.get("id") ?? "")));
+}
+
+function personIdFrom(formData: FormData) {
+  const id = String(formData.get("personId") ?? "");
+  if (!isUuid(id)) {
+    throw new DomainError("person_not_found", "Pessoa não encontrada.");
+  }
+  return id;
+}
+
+export type RemovalPreviewState = { error?: string; preview?: RemovalPreview };
+
+/** What stays open if this person is removed, to show before the admin chooses. */
+export async function previewRemovalAction(_prevState: RemovalPreviewState, formData: FormData): Promise<RemovalPreviewState> {
+  const { personId } = await requireSuperAdmin();
+  try {
+    return { preview: await previewRemoval(personId, personIdFrom(formData)) };
+  } catch (error) {
+    if (error instanceof DomainError) {
+      return { error: error.message };
+    }
+    throw error;
+  }
+}
+
+export async function removeAccessAction(_prevState: AdminActionState, formData: FormData) {
+  const mode = formData.get("mode") === "erase" ? "erase" : "keep";
+  return decide((adminId) => removeAccess(adminId, personIdFrom(formData), { mode, confirmation: String(formData.get("confirmation") ?? "") }));
+}
+
+export async function restoreAccessAction(_prevState: AdminActionState, formData: FormData) {
+  return decide((adminId) => restoreAccess(adminId, personIdFrom(formData)));
 }

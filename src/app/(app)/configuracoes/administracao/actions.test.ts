@@ -7,13 +7,15 @@ const access = vi.hoisted(() => ({
   createInvite: vi.fn(),
   dismissInvite: vi.fn(),
 }));
+const removal = vi.hoisted(() => ({ previewRemoval: vi.fn(), removeAccess: vi.fn(), restoreAccess: vi.fn() }));
 const auth = vi.hoisted(() => ({ requireSuperAdmin: vi.fn() }));
 
 vi.mock("@/server/access", () => access);
 vi.mock("@/server/auth", () => auth);
+vi.mock("@/server/access-removal", () => removal);
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
-const { approveRequestAction, createInviteAction, dismissInviteAction, rejectRequestAction } = await import("./actions");
+const { approveRequestAction, createInviteAction, dismissInviteAction, previewRemovalAction, rejectRequestAction, removeAccessAction, restoreAccessAction } = await import("./actions");
 
 function form(values: Record<string, string>) {
   const data = new FormData();
@@ -65,5 +67,31 @@ describe("dismissInviteAction", () => {
     expect(access.dismissInvite).toHaveBeenCalledWith("i1");
     access.dismissInvite.mockRejectedValue(new DomainError("invite_not_closed", "Só dá para fechar um convite já usado, revogado ou vencido."));
     expect(await dismissInviteAction({}, form({ id: "i2" }))).toEqual({ error: "Só dá para fechar um convite já usado, revogado ou vencido." });
+  });
+});
+
+describe("remover o acesso", () => {
+  const personId = "11111111-1111-4111-8111-111111111111";
+
+  it("mostra a prévia antes de decidir", async () => {
+    removal.previewRemoval.mockResolvedValue({ name: "Maria", ownedActiveOutings: [], openItems: ["acerto em aberto com Caio"] });
+    expect(await previewRemovalAction({}, form({ personId }))).toEqual({ preview: { name: "Maria", ownedActiveOutings: [], openItems: ["acerto em aberto com Caio"] } });
+    expect(removal.previewRemoval).toHaveBeenCalledWith("p1", personId);
+  });
+
+  it("remove mantendo os dados por padrão e apagando quando escolhido, em nome do admin", async () => {
+    await removeAccessAction({}, form({ personId, confirmation: "REMOVER" }));
+    expect(removal.removeAccess).toHaveBeenLastCalledWith("p1", personId, { mode: "keep", confirmation: "REMOVER" });
+    await removeAccessAction({}, form({ personId, mode: "erase", confirmation: "REMOVER" }));
+    expect(removal.removeAccess).toHaveBeenLastCalledWith("p1", personId, { mode: "erase", confirmation: "REMOVER" });
+  });
+
+  it("devolve o aviso da regra e recusa identificador inválido", async () => {
+    removal.removeAccess.mockRejectedValue(new DomainError("owns_outing", "É dona de um rolê aberto."));
+    expect(await removeAccessAction({}, form({ personId, mode: "erase", confirmation: "REMOVER" }))).toEqual({ error: "É dona de um rolê aberto." });
+    expect((await restoreAccessAction({}, form({ personId: "x" }))).error).toBeDefined();
+    expect(removal.restoreAccess).not.toHaveBeenCalled();
+    expect(await restoreAccessAction({}, form({ personId }))).toEqual({});
+    expect(removal.restoreAccess).toHaveBeenCalledWith("p1", personId);
   });
 });
