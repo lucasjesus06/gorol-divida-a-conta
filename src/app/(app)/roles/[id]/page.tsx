@@ -7,7 +7,6 @@ import { ListSkeleton } from "@/components/common/ListSkeleton";
 import { Pill } from "@/components/common/Pill";
 import { ItemIcon } from "@/components/items/ItemIcon";
 import { StatCard } from "@/components/common/StatCard";
-import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { formatCents } from "@/domain/money";
 import { DomainError } from "@/domain/domain-error";
@@ -33,6 +32,9 @@ import { getPhotoUrls, listFiles, type FileView } from "@/server/files";
 import { FileList } from "@/components/files/FileList";
 import { formatFileSize } from "@/domain/file-rules";
 import { getOuting, type OutingDetail } from "@/server/outings";
+import { SegmentedNav } from "@/components/motion/SegmentedNav";
+import { ExpenseFab } from "@/components/outing/ExpenseFab";
+import { OutingHeader } from "@/components/outing/OutingHeader";
 import { JoinLinkPanel, JoinRequestItem, ReleaseButton } from "./join-panel";
 import { ContestPayment, DeclarePaymentForm, PixReveal, ResolvePayment } from "./pagamentos/payment-forms";
 import { ReceiptSender } from "./pagamentos/receipt-sender";
@@ -70,21 +72,13 @@ function Tabs({ outingId, view, isAdmin }: { outingId: string; view: View; isAdm
   ];
 
   return (
-    <nav aria-label="Visões do rolê" className="mb-6 flex flex-wrap gap-2">
-      {tabs.map((tab) => (
-        <Link
-          key={tab.view}
-          href={`/roles/${outingId}?visao=${tab.view}`}
-          aria-current={tab.view === view ? "page" : undefined}
-          className={cn(
-            "whitespace-nowrap rounded-full border px-4 py-2 text-sm font-semibold transition-colors",
-            tab.view === view ? "border-primary-glow bg-primary/15 text-foreground" : "border-border text-muted-foreground hover:bg-accent",
-          )}
-        >
-          {tab.label}
-        </Link>
-      ))}
-    </nav>
+    <SegmentedNav
+      label="Visões do rolê"
+      current={view}
+      enter
+      className="mb-6"
+      items={tabs.map((tab) => ({ key: tab.view, label: tab.label, href: `/roles/${outingId}?visao=${tab.view}` }))}
+    />
   );
 }
 
@@ -674,11 +668,7 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
 
   return (
     <>
-      <PageHeader
-        title={outing.name}
-        backHref="/roles"
-        actions={<Pill>{outing.status === "closed" ? "Encerrado" : kindLabels[outing.kind]}</Pill>}
-      />
+      <OutingHeader id={outing.id} name={outing.name} icon={outing.icon} backHref={outing.status === "closed" ? "/historico" : "/roles"} subtitle={outing.status === "closed" ? `${kindLabels[outing.kind]} · Encerrado` : kindLabels[outing.kind]} />
       {ownership.pending && outing.status === "active" && (
         <OwnershipOffer outingId={outing.id} transferId={ownership.pending.id} fromName={ownership.pending.fromName} toName={ownership.pending.toName} forMe={ownership.pending.toId === profile.personId} />
       )}
@@ -700,6 +690,12 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
       {view === "participantes" && <Participants outing={outing} payerIds={payerIds} photos={photos} candidates={new Set(ownership.candidates)} />}
       {view === "convite" && <Invite outing={outing} personId={profile.personId} />}
       {view === "ajustes" && outingSettings && <SettingsForm outingId={outing.id} view={outingSettings as OutingSettingsView} />}
+      {outing.status === "active" && (
+        <>
+          <div aria-hidden className="h-[120px]" />
+          <ExpenseFab outingId={outing.id} canRegister={payerIds.has(profile.personId)} attention={(view === "resumo" || view === "despesas") && expenses.length === 0} />
+        </>
+      )}
     </>
   );
 }

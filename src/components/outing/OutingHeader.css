@@ -1,0 +1,61 @@
+/* .role-head, .role-glow, .back and .rh-info in roles.css. */
+.outing-head {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+.outing-head-glow {
+  position: absolute;
+  left: -80px;
+  top: -90px;
+  width: 330px;
+  height: 300px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: -1;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--pc) 55%, transparent), transparent);
+  filter: blur(30px);
+  opacity: .9;
+  transform-origin: 40% 45%;
+  animation: outing-glow-fade .8s ease .1s backwards, outing-glow-open 1.1s var(--motion-out) .1s backwards;
+}
+@keyframes outing-glow-fade {
+  from { opacity: 0; }
+}
+@keyframes outing-glow-open {
+  from { transform: scale(.4); }
+}
+.outing-head-back {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--card-elevated);
+  border: 1px solid var(--border);
+  display: grid;
+  place-items: center;
+}
+.outing-head-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.outing-head-info h1 {
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -.02em;
+}
+.outing-head-info span {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+@media (prefers-reduced-motion: reduce) {
+  .outing-head-glow {
+    animation: motion-fade-in .22s ease backwards;
+  }
+}
