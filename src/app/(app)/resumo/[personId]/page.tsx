@@ -5,6 +5,10 @@ import { Suspense } from "react";
 import { ListSkeleton } from "@/components/common/ListSkeleton";
 import { Pill } from "@/components/common/Pill";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { OutingIcon } from "@/components/common/OutingIcon";
+import { CountUp } from "@/components/motion/CountUp";
+import { DEFAULT_OUTING_ICON } from "@/domain/outing";
+import { listOutings } from "@/server/outings";
 import { Button } from "@/components/ui/button";
 import { DomainError } from "@/domain/domain-error";
 import { formatCents } from "@/domain/money";
@@ -38,6 +42,7 @@ async function Detail({ params }: Pick<PageProps<"/resumo/[personId]">, "params"
     throw error;
   }
 
+  const icons = new Map((await listOutings(profile.personId)).map((outing) => [outing.id, outing.icon]));
   const total = detail.netCents;
   const iOwe = detail.byOuting.filter((item) => item.netCents < 0);
 
@@ -53,7 +58,12 @@ async function Detail({ params }: Pick<PageProps<"/resumo/[personId]">, "params"
           ) : (
             <>
               <h2 className="text-lg font-bold">{total < 0 ? `Você deve a ${detail.name}` : total > 0 ? `${detail.name} deve a você` : "Vocês estão em dia"}</h2>
-              {total !== 0 && <p className="text-3xl font-extrabold">{formatCents(Math.abs(total))}</p>}
+              {total !== 0 && (
+                <p className={cn("text-[50px] font-extrabold leading-none tracking-[-.035em] tabular-nums", total < 0 ? "text-destructive" : "text-primary-glow")}>
+                  {total < 0 ? "−" : "+"}
+                  <CountUp cents={Math.abs(total)} />
+                </p>
+              )}
               <p className="text-sm text-muted-foreground">A soma de todos os rolês que vocês dividem: o que um deve num rolê abate o que o outro deve em outro.</p>
             </>
           )}
@@ -71,10 +81,11 @@ async function Detail({ params }: Pick<PageProps<"/resumo/[personId]">, "params"
 
         <section className="flex flex-col gap-3">
           <h2 className="text-xl font-bold">De onde vem</h2>
-          <ul className="flex flex-col gap-2">
+          <ul className="motion-stagger flex flex-col gap-2">
             {detail.byOuting.map((item) => (
               <li key={item.outingId} className="card-surface flex items-center justify-between gap-3 p-4">
-                <span className="flex min-w-0 flex-col">
+                <OutingIcon icon={icons.get(item.outingId) ?? DEFAULT_OUTING_ICON} name={item.outingName} size={40} />
+                <span className="flex min-w-0 flex-1 flex-col">
                   <Link href={`/roles/${item.outingId}?visao=acertos`} className="truncate font-semibold hover:underline">
                     {item.outingName}
                   </Link>

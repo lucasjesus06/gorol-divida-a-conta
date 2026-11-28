@@ -590,3 +590,49 @@
     opacity: 1;
   }
 }
+
+/* A bar around zero: what you owe to the left (you paying), what is owed to you to the right (you receiving). */
+.diverge {
+  position: relative;
+  height: 8px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.diverge::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -3px;
+  bottom: -3px;
+  width: 1px;
+  background: var(--graph-grid);
+}
+.diverge i {
+  align-self: center;
+  height: 8px;
+  width: calc(var(--v) * 100%);
+  transform: scaleX(0);
+}
+.diverge .diverge-left {
+  justify-self: end;
+  border-radius: 4px 0 0 4px;
+  background: var(--graph-you);
+  transform-origin: right;
+}
+.diverge .diverge-right {
+  grid-column: 2;
+  justify-self: start;
+  border-radius: 0 4px 4px 0;
+  background: var(--graph-in);
+  transform-origin: left;
+}
+.vis .diverge i {
+  transform: scaleX(1);
+  transition: transform .8s var(--motion-spring);
+  transition-delay: calc(var(--i) * 70ms + 200ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .diverge i {
+    transform: none !important;
+  }
+}
