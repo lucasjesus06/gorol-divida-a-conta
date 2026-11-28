@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useActionState, useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { useActionState, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
 import { markArrival } from "@/components/motion/arrival";
 import { haptic } from "@/components/motion/haptics";
@@ -22,6 +22,7 @@ const FOCUS_AFTER_MS = 350;
 const SUCCESS_IMPULSE = -520;
 
 const rise = (index: number) => ({ ["--d" as string]: index }) as CSSProperties;
+const subscribeNothing = () => () => {};
 
 /** The code was asked for again only when the countdown reaches zero, so a code that never came does not trap the person. */
 function ResendCode({ email, sendAction, sending }: { email: string; sendAction: (formData: FormData) => void; sending: boolean }) {
@@ -170,7 +171,9 @@ function CodeStep({
 }
 
 export function LoginForm({ next, deleted, ended }: { next: string; deleted?: boolean; ended?: boolean }) {
-  const entered = useLoginIntro();
+  // The form streams in after the scene; it only follows the opening once it is hydrated itself.
+  const hydrated = useSyncExternalStore(subscribeNothing, () => true, () => false);
+  const entered = useLoginIntro() && hydrated;
   const fallback = useRef<OrbitControl>(null);
   const orbit = useOrbitControl() ?? fallback;
   const [sent, sendAction, sending] = useActionState<SendCodeState, FormData>(sendCode, {});
