@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { safeNextPath } from "@/domain/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { hasPendingAccessRequest } from "@/server/access";
+import { isBanned } from "@/server/bans";
 
 /**
  * `sentAt` is set when the code was asked for and the person goes on to type it. `missing` tells, before any
@@ -19,6 +20,10 @@ export async function sendCode(_prevState: SendCodeState, formData: FormData): P
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   if (!EMAIL.test(email)) {
     return { error: "Informe um e-mail válido." };
+  }
+
+  if (await isBanned({ email })) {
+    return { error: "Este e-mail não pode ter acesso ao GoRolê." };
   }
 
   // Someone who asked for access and waits for the answer has no account yet: no e-mail would ever come.

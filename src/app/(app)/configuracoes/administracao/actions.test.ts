@@ -7,7 +7,7 @@ const access = vi.hoisted(() => ({
   createInvite: vi.fn(),
   dismissInvite: vi.fn(),
 }));
-const removal = vi.hoisted(() => ({ previewRemoval: vi.fn(), removeAccess: vi.fn(), restoreAccess: vi.fn() }));
+const removal = vi.hoisted(() => ({ previewRemoval: vi.fn(), dropAccess: vi.fn(), banAccess: vi.fn(), liftBan: vi.fn(), eraseData: vi.fn() }));
 const auth = vi.hoisted(() => ({ requireSuperAdmin: vi.fn() }));
 
 vi.mock("@/server/access", () => access);
@@ -15,7 +15,7 @@ vi.mock("@/server/auth", () => auth);
 vi.mock("@/server/access-removal", () => removal);
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
-const { approveRequestAction, createInviteAction, dismissInviteAction, previewRemovalAction, rejectRequestAction, removeAccessAction, restoreAccessAction } = await import("./actions");
+const { approveRequestAction, banAccessAction, createInviteAction, dismissInviteAction, dropAccessAction, eraseDataAction, liftBanAction, previewRemovalAction, rejectRequestAction } = await import("./actions");
 
 function form(values: Record<string, string>) {
   const data = new FormData();
@@ -70,7 +70,7 @@ describe("dismissInviteAction", () => {
   });
 });
 
-describe("remover o acesso", () => {
+describe("derrubar, banir e limpar", () => {
   const personId = "11111111-1111-4111-8111-111111111111";
 
   it("mostra a prévia antes de decidir", async () => {
@@ -79,19 +79,21 @@ describe("remover o acesso", () => {
     expect(removal.previewRemoval).toHaveBeenCalledWith("p1", personId);
   });
 
-  it("remove mantendo os dados por padrão e apagando quando escolhido, em nome do admin", async () => {
-    await removeAccessAction({}, form({ personId, confirmation: "REMOVER" }));
-    expect(removal.removeAccess).toHaveBeenLastCalledWith("p1", personId, { mode: "keep", confirmation: "REMOVER" });
-    await removeAccessAction({}, form({ personId, mode: "erase", confirmation: "REMOVER" }));
-    expect(removal.removeAccess).toHaveBeenLastCalledWith("p1", personId, { mode: "erase", confirmation: "REMOVER" });
+  it("cada ação chama a sua função, em nome do admin", async () => {
+    await dropAccessAction({}, form({ personId }));
+    expect(removal.dropAccess).toHaveBeenCalledWith("p1", personId);
+    await banAccessAction({}, form({ personId, confirmation: "BANIR" }));
+    expect(removal.banAccess).toHaveBeenCalledWith("p1", personId, "BANIR");
+    await eraseDataAction({}, form({ personId, confirmation: "LIMPAR" }));
+    expect(removal.eraseData).toHaveBeenCalledWith("p1", personId, "LIMPAR");
+    await liftBanAction({}, form({ personId }));
+    expect(removal.liftBan).toHaveBeenCalledWith("p1", personId);
   });
 
   it("devolve o aviso da regra e recusa identificador inválido", async () => {
-    removal.removeAccess.mockRejectedValue(new DomainError("owns_outing", "É dona de um rolê aberto."));
-    expect(await removeAccessAction({}, form({ personId, mode: "erase", confirmation: "REMOVER" }))).toEqual({ error: "É dona de um rolê aberto." });
-    expect((await restoreAccessAction({}, form({ personId: "x" }))).error).toBeDefined();
-    expect(removal.restoreAccess).not.toHaveBeenCalled();
-    expect(await restoreAccessAction({}, form({ personId }))).toEqual({});
-    expect(removal.restoreAccess).toHaveBeenCalledWith("p1", personId);
+    removal.eraseData.mockRejectedValue(new DomainError("owns_outing", "É dona de um rolê aberto."));
+    expect(await eraseDataAction({}, form({ personId, confirmation: "LIMPAR" }))).toEqual({ error: "É dona de um rolê aberto." });
+    expect((await dropAccessAction({}, form({ personId: "x" }))).error).toBeDefined();
+    expect(removal.dropAccess).toHaveBeenCalledTimes(0);
   });
 });

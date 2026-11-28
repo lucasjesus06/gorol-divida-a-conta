@@ -8,6 +8,7 @@ import { guestRequestedAccount } from "@/domain/notification";
 import { normalizeDisplayName } from "@/domain/person";
 import { normalizePhone } from "@/domain/phone";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { assertNotBanned } from "./bans";
 import { notifyOutingOwners } from "./push";
 import { hashToken, newToken } from "./token";
 
@@ -119,6 +120,7 @@ async function isApprovedPersonImpl(personId: string) {
 
 async function submitAccessRequestImpl(input: { name: string; email: string; phone: string }) {
   const data = normalizeAccountData(input);
+  await assertNotBanned(data);
   await getDb()
     .insert(accessRequests)
     .values(data)
@@ -127,6 +129,7 @@ async function submitAccessRequestImpl(input: { name: string; email: string; pho
 
 async function submitGuestAccessRequestImpl(guestUserId: string, input: { email: string }) {
   const email = normalizeEmail(input.email);
+  await assertNotBanned({ email });
   const [guest] = await getDb()
     .select({ name: people.displayName, phone: people.phone, accountApprovedAt: people.accountApprovedAt })
     .from(people)
@@ -189,6 +192,7 @@ async function approveAccessRequestImpl(requestId: string, decidedBy: string) {
   if (!request) {
     throw new DomainError("request_not_pending", "Este pedido já foi decidido.");
   }
+  await assertNotBanned({ email: request.email, phone: request.phone });
   await provision(
     { name: request.name, email: request.email, phone: request.phone },
     async (tx, personId) => {
@@ -290,6 +294,7 @@ async function inviteIsUsableImpl(token: string) {
 
 async function redeemInviteImpl(token: string, input: { name: string; email: string; phone: string }) {
   const data = normalizeAccountData(input);
+  await assertNotBanned(data);
   const invite = await findUsableInvite(token);
   if (!invite) {
     throw new DomainError("invite_unavailable", "Este convite não vale mais. Peça outro a quem te convidou.");

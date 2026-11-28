@@ -1,6 +1,6 @@
 import { eq, isNull, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { accessInvites, accessRequests, notifications, outingParticipants, outings, people } from "@/db/schema";
+import { accessBans, accessInvites, accessRequests, notifications, outingParticipants, outings, people } from "@/db/schema";
 import { approveAccount, createTestDatabase } from "@/test/database";
 
 const state = vi.hoisted(() => ({
@@ -77,6 +77,26 @@ describe("pedido de acesso", () => {
     await expect(access.submitAccessRequest({ ...pedido, email: "maria" })).rejects.toMatchObject({ code: "invalid_email" });
     await expect(access.submitAccessRequest({ ...pedido, phone: "123" })).rejects.toMatchObject({ code: "invalid_phone" });
     expect(await db().$count(accessRequests)).toBe(0);
+  });
+});
+
+describe("contato banido", () => {
+  it("não pede acesso nem usa convite, com o mesmo e-mail ou telefone", async () => {
+    await db().insert(accessBans).values([
+      { kind: "email", value: "maria@exemplo.com", personId: admin, createdBy: admin },
+      { kind: "phone", value: "+5511999990009", personId: admin, createdBy: admin },
+    ]);
+    await expect(access.submitAccessRequest(pedido)).rejects.toMatchObject({ code: "contact_banned" });
+    await expect(access.submitAccessRequest({ ...pedido, email: "outra@exemplo.com", phone: "11999990009" })).rejects.toMatchObject({ code: "contact_banned" });
+    expect(await db().$count(accessRequests)).toBe(0);
+    const token = await access.createInvite(admin);
+    await expect(access.redeemInvite(token, pedido)).rejects.toMatchObject({ code: "contact_banned" });
+  });
+
+  it("depois de levantado o banimento, o contato volta a poder pedir", async () => {
+    await db().insert(accessBans).values({ kind: "email", value: "maria@exemplo.com", personId: admin, createdBy: admin, liftedAt: new Date(), liftedBy: admin });
+    await access.submitAccessRequest(pedido);
+    expect(await db().$count(accessRequests)).toBe(1);
   });
 });
 

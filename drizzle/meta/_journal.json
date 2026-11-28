@@ -421,6 +421,20 @@
       "when": 1795878303736,
       "tag": "0059_politicas_remover_acesso",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1795879163966,
+      "tag": "0060_banir_derrubar_limpar",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1795879164966,
+      "tag": "0061_politicas_banimentos",
+      "breakpoints": true
     }
   ]
 }

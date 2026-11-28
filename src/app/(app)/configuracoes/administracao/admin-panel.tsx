@@ -5,12 +5,14 @@ import { Button } from "@/components/ui/button";
 import { inputClass } from "@/components/ui/field-styles";
 import {
   approveRequestAction,
+  banAccessAction,
   createInviteAction,
   dismissInviteAction,
+  dropAccessAction,
+  eraseDataAction,
+  liftBanAction,
   previewRemovalAction,
   rejectRequestAction,
-  removeAccessAction,
-  restoreAccessAction,
   revokeInviteAction,
   type AdminActionState,
   type RemovalPreviewState,
@@ -114,51 +116,89 @@ export function DismissInviteButton({ inviteId }: { inviteId: string }) {
   );
 }
 
-export function RestoreAccessButton({ personId }: { personId: string }) {
-  const [state, action, pending] = useActionState<AdminActionState, FormData>(restoreAccessAction, {});
+function ErrorLine({ message }: { message?: string }) {
+  return (
+    message && (
+      <p role="alert" className="text-xs text-destructive">
+        {message}
+      </p>
+    )
+  );
+}
+
+/** Derrubar acesso: one click; the person only has to log in again. */
+export function DropAccessButton({ personId }: { personId: string }) {
+  const [state, action, pending] = useActionState<AdminActionState, FormData>(dropAccessAction, {});
+
+  return (
+    <form action={action} className="flex flex-col items-end gap-1">
+      <input type="hidden" name="personId" value={personId} />
+      <Button type="submit" variant="secondary" size="sm" disabled={pending} aria-label="Derrubar o acesso: a pessoa terá de entrar de novo">
+        Derrubar acesso
+      </Button>
+      <ErrorLine message={state.error} />
+    </form>
+  );
+}
+
+export function LiftBanButton({ personId }: { personId: string }) {
+  const [state, action, pending] = useActionState<AdminActionState, FormData>(liftBanAction, {});
 
   return (
     <form action={action} className="flex flex-col items-end gap-1">
       <input type="hidden" name="personId" value={personId} />
       <Button type="submit" variant="secondary" size="sm" disabled={pending}>
-        Restaurar acesso
+        Remover banimento
       </Button>
-      {state.error && (
-        <p role="alert" className="text-xs text-destructive">
-          {state.error}
-        </p>
-      )}
+      <ErrorLine message={state.error} />
     </form>
   );
 }
 
-/** Looks at what stays open first, then lets the admin choose between keeping the data and erasing it. */
-export function RemoveAccess({ personId, name, revoked }: { personId: string; name: string; revoked: boolean }) {
+const copy = {
+  ban: {
+    open: "Banir…",
+    title: "Banir",
+    word: "BANIR",
+    what: "A pessoa perde o acesso agora e não consegue mais se cadastrar nem entrar com este e-mail ou telefone. Os dados e o histórico ficam como estão. O banimento pode ser removido depois.",
+    action: banAccessAction,
+  },
+  erase: {
+    open: "Limpar dados…",
+    title: "Limpar dados de",
+    word: "LIMPAR",
+    what: "A pessoa é derrubada e o login é apagado: para voltar, precisa pedir acesso de novo e criar um cadastro novo. Nome, telefone, chaves Pix e foto são apagados; o histórico das despesas que ela dividiu com outras pessoas continua, como “Pessoa removida”, porque os saldos dos outros dependem dele. Não tem volta.",
+    action: eraseDataAction,
+  },
+} as const;
+
+/** Banir and Limpar dados: shows what stays open first, then asks for the typed word. */
+export function RemovalAction({ kind, personId, name }: { kind: "ban" | "erase"; personId: string; name: string }) {
   const [look, lookAction, looking] = useActionState<RemovalPreviewState, FormData>(previewRemovalAction, {});
-  const [state, action, pending] = useActionState<AdminActionState, FormData>(removeAccessAction, {});
+  const [state, action, pending] = useActionState<AdminActionState, FormData>(copy[kind].action, {});
   const preview = look.preview;
+  const text = copy[kind];
 
   if (!preview) {
     return (
       <form action={lookAction} className="flex flex-col items-end gap-1">
         <input type="hidden" name="personId" value={personId} />
         <Button type="submit" variant="ghost" size="sm" disabled={looking}>
-          {revoked ? "Apagar dados…" : "Remover acesso…"}
+          {text.open}
         </Button>
-        {look.error && (
-          <p role="alert" className="text-xs text-destructive">
-            {look.error}
-          </p>
-        )}
+        <ErrorLine message={look.error} />
       </form>
     );
   }
 
-  const owns = preview.ownedActiveOutings.length > 0;
+  const blocked = kind === "erase" && preview.ownedActiveOutings.length > 0;
   return (
     <form action={action} className="flex w-full flex-col gap-3 rounded-2xl border border-border p-4">
       <input type="hidden" name="personId" value={personId} />
-      <p className="font-semibold">Remover {name}</p>
+      <p className="font-semibold">
+        {text.title} {name}
+      </p>
+      <p className="text-sm text-muted-foreground">{text.what}</p>
       {preview.openItems.length > 0 && (
         <div className="text-sm">
           <p className="font-semibold">O que continua em aberto com outras pessoas:</p>
@@ -169,34 +209,13 @@ export function RemoveAccess({ personId, name, revoked }: { personId: string; na
           </ul>
         </div>
       )}
-      {owns && <p className="text-sm text-destructive">É dona de {preview.ownedActiveOutings.join(", ")}: para apagar os dados, o rolê precisa ser encerrado antes.</p>}
-      <fieldset className="flex flex-col gap-2 text-sm">
-        {!revoked && (
-          <label className="flex items-start gap-2">
-            <input type="radio" name="mode" value="keep" defaultChecked className="mt-1" />
-            <span>
-              <span className="font-semibold">Só remover o acesso.</span> A pessoa não entra mais; os dados e o histórico ficam como estão, e o acesso pode ser restaurado.
-            </span>
-          </label>
-        )}
-        <label className="flex items-start gap-2">
-          <input type="radio" name="mode" value="erase" defaultChecked={revoked} disabled={owns} className="mt-1" />
-          <span>
-            <span className="font-semibold">Remover o acesso e apagar os dados pessoais.</span> Nome, telefone, chaves Pix, foto e login são apagados; o histórico das despesas fica como &quot;Pessoa removida&quot;.{" "}
-            <span className="font-semibold">Não tem volta.</span>
-          </span>
-        </label>
-      </fieldset>
+      {blocked && <p className="text-sm text-destructive">É dona de {preview.ownedActiveOutings.join(", ")}: o rolê precisa ser encerrado antes de limpar os dados.</p>}
       <label className="flex flex-col gap-2 text-sm font-medium">
-        Para confirmar, digite REMOVER
+        Para confirmar, digite {text.word}
         <input name="confirmation" required autoComplete="off" className={inputClass} />
       </label>
-      {state.error && (
-        <p role="alert" className="text-sm text-destructive">
-          {state.error}
-        </p>
-      )}
-      <Button type="submit" variant="destructive" disabled={pending}>
+      <ErrorLine message={state.error} />
+      <Button type="submit" variant="destructive" disabled={pending || blocked}>
         Confirmar
       </Button>
     </form>

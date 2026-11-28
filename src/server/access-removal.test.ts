@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { accessRemovals, people, superAdmins } from "@/db/schema";
+import { accessBans, accessRemovals, people, superAdmins } from "@/db/schema";
 import { approveAccount, createTestDatabase } from "@/test/database";
 
 const state = vi.hoisted(() => ({ db: undefined as unknown, bans: [] as { id: string; ban: string }[], deleted: [] as string[], banError: false }));
@@ -15,6 +15,7 @@ vi.mock("@/lib/supabase/admin", () => ({
     auth: {
       admin: {
         updateUserById: async (id: string, attrs: { ban_duration: string }) => (state.banError ? { error: { message: "falha" } } : (state.bans.push({ id, ban: attrs.ban_duration }), { error: null })),
+        getUserById: async () => ({ data: { user: { email: "maria@example.com" } } }),
         deleteUser: async (id: string) => (state.deleted.push(id), { error: null }),
       },
     },
@@ -50,62 +51,93 @@ beforeEach(async () => {
 
 const actions = async () => (await db().select().from(accessRemovals)).map((row) => row.action);
 
-describe("remover o acesso mantendo os dados", () => {
-  it("marca a conta, bloqueia o login, mantém o nome e registra quem fez", async () => {
-    await server.removeAccess(admin, maria, { mode: "keep", confirmation: "REMOVER" });
+const stale = async (personId: string) => (await db().select().from(people).where(eq(people.id, personId)))[0]?.sessionsValidAfter;
+
+describe("derrubar acesso", () => {
+  it("só marca que as sessões antigas não valem mais e registra; a pessoa continua com acesso", async () => {
+    await server.dropAccess(admin, maria);
+    expect(await stale(maria)).toBeInstanceOf(Date);
+    expect((await db().select().from(people).where(eq(people.id, maria)))[0]).toMatchObject({ accessRevokedAt: null });
+    expect(state.bans).toEqual([]);
+    expect(await actions()).toEqual(["drop"]);
+  });
+
+  it("não vale para quem está banido", async () => {
+    await server.banAccess(admin, maria, "BANIR");
+    await expect(server.dropAccess(admin, maria)).rejects.toMatchObject({ code: "already_banned" });
+  });
+});
+
+describe("banir", () => {
+  it("bloqueia o acesso e o login, bane e-mail e telefone e mantém os dados", async () => {
+    await server.banAccess(admin, maria, "BANIR");
     const [row] = await db().select().from(people).where(eq(people.id, maria));
     expect(row).toMatchObject({ displayName: "Maria", accessRevokedBy: admin, anonymizedAt: null });
     expect(row?.accessRevokedAt).toBeInstanceOf(Date);
     expect(state.bans).toEqual([{ id: mariaUser, ban: "876000h" }]);
-    expect(await actions()).toEqual(["keep"]);
+    const bans = await db().select().from(accessBans);
+    expect(bans.map((ban) => [ban.kind, ban.value]).sort()).toEqual([["email", "maria@example.com"], ["phone", "+5511999990001"]]);
+    expect(await actions()).toEqual(["ban"]);
   });
 
-  it("restaurar devolve o acesso, tira o bloqueio e registra", async () => {
-    await server.removeAccess(admin, maria, { mode: "keep", confirmation: "REMOVER" });
-    await server.restoreAccess(admin, maria);
-    expect((await db().select().from(people).where(eq(people.id, maria)))[0]).toMatchObject({ accessRevokedAt: null, accessRevokedBy: null });
-    expect(state.bans.at(-1)).toEqual({ id: mariaUser, ban: "none" });
-    expect(await actions()).toEqual(["keep", "restore"]);
-    await expect(server.restoreAccess(admin, maria)).rejects.toMatchObject({ code: "not_revoked" });
+  it("exige a palavra BANIR", async () => {
+    await expect(server.banAccess(admin, maria, "sim")).rejects.toMatchObject({ code: "removal_not_confirmed" });
+    expect(await actions()).toEqual([]);
   });
 
   it("se o bloqueio do login falhar, o app já barra a pessoa e repetir só tenta o login de novo", async () => {
     state.banError = true;
-    await expect(server.removeAccess(admin, maria, { mode: "keep", confirmation: "REMOVER" })).rejects.toMatchObject({ code: "login_not_changed" });
+    await expect(server.banAccess(admin, maria, "BANIR")).rejects.toMatchObject({ code: "login_not_changed" });
     expect((await db().select().from(people).where(eq(people.id, maria)))[0]?.accessRevokedAt).toBeInstanceOf(Date);
     state.banError = false;
-    await server.removeAccess(admin, maria, { mode: "keep", confirmation: "REMOVER" });
+    await server.banAccess(admin, maria, "BANIR");
     expect(state.bans).toEqual([{ id: mariaUser, ban: "876000h" }]);
-    expect(await actions()).toEqual(["keep"]);
+    expect(await actions()).toEqual(["ban"]);
+  });
+
+  it("remover o banimento libera os contatos, devolve o acesso e registra", async () => {
+    await server.banAccess(admin, maria, "BANIR");
+    await server.liftBan(admin, maria);
+    expect((await db().select().from(people).where(eq(people.id, maria)))[0]).toMatchObject({ accessRevokedAt: null, accessRevokedBy: null });
+    expect(state.bans.at(-1)).toEqual({ id: mariaUser, ban: "none" });
+    expect((await db().select().from(accessBans)).every((ban) => ban.liftedAt !== null)).toBe(true);
+    expect(await actions()).toEqual(["ban", "unban"]);
+    await expect(server.liftBan(admin, maria)).rejects.toMatchObject({ code: "not_banned" });
   });
 });
 
-describe("remover o acesso e apagar os dados", () => {
-  it("anonimiza, apaga o login e registra", async () => {
-    await server.removeAccess(admin, maria, { mode: "erase", confirmation: "REMOVER" });
+describe("limpar dados", () => {
+  it("anonimiza, apaga o login, registra e não bane", async () => {
+    await server.eraseData(admin, maria, "LIMPAR");
     const [row] = await db().select().from(people).where(eq(people.id, maria));
     expect(row).toMatchObject({ displayName: "Pessoa removida" });
     expect(row?.anonymizedAt).toBeInstanceOf(Date);
     expect(state.deleted).toEqual([mariaUser]);
+    expect(await db().select().from(accessBans)).toEqual([]);
     expect(await actions()).toEqual(["erase"]);
-    await expect(server.restoreAccess(admin, maria)).rejects.toMatchObject({ code: "already_erased" });
   });
 
   it("não apaga quem é dono de rolê aberto", async () => {
     const [owner] = await db().insert(people).values({ displayName: "Caio", phone: "+5511999990002" }).returning();
     await approveAccount(db(), owner.id);
     await outingsServer.createOuting({ personId: owner.id, displayName: "Caio" }, { name: "Praia", kind: "event" });
-    await expect(server.removeAccess(admin, owner.id, { mode: "erase", confirmation: "REMOVER" })).rejects.toMatchObject({ code: "owns_outing" });
+    await expect(server.eraseData(admin, owner.id, "LIMPAR")).rejects.toMatchObject({ code: "owns_outing" });
     expect(await actions()).toEqual([]);
+  });
+
+  it("o banimento continua depois de limpar os dados", async () => {
+    await server.banAccess(admin, maria, "BANIR");
+    await server.eraseData(admin, maria, "LIMPAR");
+    expect((await db().select().from(accessBans)).some((ban) => ban.liftedAt === null)).toBe(true);
   });
 });
 
 describe("quem pode", () => {
   it("só super administrador, nunca a si mesmo nem outro super administrador", async () => {
-    await expect(server.removeAccess(maria, admin, { mode: "keep", confirmation: "REMOVER" })).rejects.toMatchObject({ code: "not_super_admin" });
-    await expect(server.removeAccess(admin, admin, { mode: "keep", confirmation: "REMOVER" })).rejects.toMatchObject({ code: "cannot_remove_self" });
+    await expect(server.dropAccess(maria, admin)).rejects.toMatchObject({ code: "not_super_admin" });
+    await expect(server.dropAccess(admin, admin)).rejects.toMatchObject({ code: "cannot_remove_self" });
     await db().insert(superAdmins).values({ userId: mariaUser });
-    await expect(server.removeAccess(admin, maria, { mode: "keep", confirmation: "REMOVER" })).rejects.toMatchObject({ code: "cannot_remove_super_admin" });
+    await expect(server.banAccess(admin, maria, "BANIR")).rejects.toMatchObject({ code: "cannot_remove_super_admin" });
     expect(await actions()).toEqual([]);
   });
 
