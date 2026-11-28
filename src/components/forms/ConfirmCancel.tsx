@@ -2,44 +2,42 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Dialog } from "@/components/motion/Overlay";
 import { Button } from "@/components/ui/button";
 
 /**
- * Cancel for a form with typing in it. It asks first, and only on "yes" clears what was filled in (`onDiscard`)
+ * Cancel for a form with typing in it. It asks first in a dialog, and only on "yes" clears what was filled in (`onDiscard`)
  * and leaves, so the next time the form opens it starts empty.
  */
 export function ConfirmCancel({ href, onDiscard }: { href: string; onDiscard: () => void }) {
   const router = useRouter();
   const [asking, setAsking] = useState(false);
 
-  if (!asking) {
-    return (
-      <Button type="button" variant="secondary" onClick={() => setAsking(true)}>
+  return (
+    <>
+      <Button type="button" variant="secondary" aria-haspopup="dialog" onClick={() => setAsking(true)}>
         Cancelar
       </Button>
-    );
-  }
-
-  return (
-    <div role="alertdialog" aria-label="Confirmar o cancelamento" className="flex w-full flex-col gap-2 rounded-2xl border border-border p-3">
-      <p className="text-sm font-semibold">Você tem certeza? O que foi preenchido será apagado.</p>
-      <div className="flex gap-2">
-        <Button
-          type="button"
-          variant="destructive"
-          size="sm"
-          onClick={() => {
-            onDiscard();
-            setAsking(false);
-            router.push(href);
-          }}
-        >
-          Sim, apagar
-        </Button>
-        <Button type="button" variant="ghost" size="sm" onClick={() => setAsking(false)}>
-          Continuar preenchendo
-        </Button>
-      </div>
-    </div>
+      <Dialog open={asking} onClose={() => setAsking(false)} title="Cancelar?" destructive>
+        <p className="text-sm leading-[1.45] text-muted-foreground">Você tem certeza? O que foi preenchido será apagado.</p>
+        <div className="mt-2.5 grid w-full grid-cols-2 gap-2.5">
+          <Button type="button" variant="secondary" className="h-12 text-[15px]" onClick={() => setAsking(false)}>
+            Continuar preenchendo
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            className="h-12 text-[15px]"
+            onClick={() => {
+              onDiscard();
+              setAsking(false);
+              router.push(href);
+            }}
+          >
+            Sim, apagar
+          </Button>
+        </div>
+      </Dialog>
+    </>
   );
 }

@@ -19,6 +19,7 @@ import { getExpense, type ExpenseView } from "@/server/expenses";
 import { listFiles } from "@/server/files";
 import { DisputeDecision, OpenDisputeForm } from "./dispute-forms";
 import { VoidForm } from "./void-form";
+import { ActionDialog } from "@/components/motion/ActionDialog";
 
 export const metadata: Metadata = {
   title: "Despesa · GoRolê",
@@ -147,19 +148,16 @@ async function ExpenseContent({ params }: Pick<PageProps<"/roles/[id]/despesas/[
             <Button asChild variant="secondary">
               <Link href={`/roles/${id}/despesas/${expenseId}/editar`}>{expense.splitMethod === "pending" ? "Dividir despesa" : "Corrigir despesa"}</Link>
             </Button>
-            <div className="card-surface p-5">
+            <ActionDialog label="Anular despesa" title="Anular a despesa?" description="A despesa sai das contas de todo mundo e fica no histórico como anulada." variant="destructive">
               <VoidForm outingId={id} expenseId={expenseId} />
-            </div>
+            </ActionDialog>
           </section>
         )}
         <Disputes outingId={id} expenseId={expenseId} disputes={disputes} canChange={expense.canChange} />
         {involved && expense.status === "active" && expense.splitMethod !== "pending" && !disputes.some((dispute) => dispute.status === "open" && dispute.openedBy.id === profile.personId) && (
-          <section className="flex flex-col gap-3">
-            <h2 className="text-xl font-bold">Contestar</h2>
-            <div className="card-surface p-5">
-              <OpenDisputeForm outingId={id} expenseId={expenseId} canOptOut={expense.splitMethod === "equal" && !paidIt} />
-            </div>
-          </section>
+          <ActionDialog label="Contestar a despesa" title="Contestar a despesa" variant="secondary" destructive={false}>
+            <OpenDisputeForm outingId={id} expenseId={expenseId} canOptOut={expense.splitMethod === "equal" && !paidIt} />
+          </ActionDialog>
         )}
         {expense.history.length > 0 && (
           <section className="flex flex-col gap-3">

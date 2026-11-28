@@ -417,6 +417,16 @@
   }
 }
 
+/* Every tappable card of the app presses the same way. */
+a.card-surface,
+button.card-surface {
+  transition: transform .3s var(--motion-spring), background-color .2s;
+}
+a.card-surface:active,
+button.card-surface:active {
+  transform: scale(.97);
+}
+
 @utility motion-shake {
   animation: shake .45s ease;
 }
@@ -465,7 +475,9 @@
     color: inherit;
     background: none;
   }
-  .motion-press:active {
+  .motion-press:active,
+  a.card-surface:active,
+  button.card-surface:active {
     transform: none;
   }
 }
