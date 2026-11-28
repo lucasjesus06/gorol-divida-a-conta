@@ -179,17 +179,20 @@ export async function listJoinRequests(personId: string, outingId: string) {
   );
 }
 
-export async function decideJoinRequest(personId: string, outingId: string, requestId: string, approve: boolean) {
+/** Approves or refuses a request to join; returns the name the person has in the outing. */
+export async function decideJoinRequest(personId: string, outingId: string, requestId: string, approve: boolean): Promise<{ name: string }> {
   await adminOuting(personId, outingId);
-  await asService(() =>
+  return asService(() =>
     getDb().transaction(async (tx) => {
       const [request] = await tx
         .select({
           id: outingJoinRequests.id,
           participantId: outingJoinRequests.participantId,
           guestUserId: outingJoinRequests.guestUserId,
+          name: outingParticipants.displayName,
         })
         .from(outingJoinRequests)
+        .innerJoin(outingParticipants, eq(outingParticipants.id, outingJoinRequests.participantId))
         .where(
           and(
             eq(outingJoinRequests.id, requestId),
@@ -229,6 +232,7 @@ export async function decideJoinRequest(personId: string, outingId: string, requ
         .update(outingJoinRequests)
         .set({ status: approve ? "approved" : "rejected", decidedBy: personId, decidedAt: sql`now()` })
         .where(eq(outingJoinRequests.id, request.id));
+      return { name: request.name };
     }),
   );
 }

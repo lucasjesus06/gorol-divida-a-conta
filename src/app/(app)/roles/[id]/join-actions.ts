@@ -1,15 +1,17 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import QRCode from "qrcode";
 import { DomainError } from "@/domain/domain-error";
 import { isUuid } from "@/lib/uuid";
 import { requestOrigin } from "@/lib/origin";
 import { getRenderProfile } from "@/server/auth";
 import { createJoinLink, decideJoinRequest, releaseParticipant, revokeJoinLink } from "@/server/join";
 
-export type JoinLinkState = { error?: string; url?: string; qr?: string };
+/** The link is shown once; the page draws its QR code from the address. */
+export type JoinLinkState = { error?: string; url?: string };
 export type JoinManageState = { error?: string };
+/** The decision on a request, told back to the owner. */
+export type JoinDecisionState = { error?: string; notice?: string; approved?: boolean };
 
 async function guarded<T extends { error?: string }>(work: (personId: string) => Promise<T>, empty: T): Promise<T> {
   const profile = await getRenderProfile();
@@ -37,7 +39,7 @@ export async function createJoinLinkAction(_prevState: JoinLinkState, formData: 
     const token = await createJoinLink(personId, outingId);
     const url = `${await requestOrigin()}/entrar/${token}`;
     revalidatePath(`/roles/${outingId}`);
-    return { url, qr: await QRCode.toDataURL(url, { margin: 1, width: 260 }) };
+    return { url };
   }, {} as JoinLinkState);
 }
 
@@ -50,13 +52,14 @@ export async function revokeJoinLinkAction(_prevState: JoinManageState, formData
   }, {} as JoinManageState);
 }
 
-export async function decideJoinRequestAction(_prevState: JoinManageState, formData: FormData): Promise<JoinManageState> {
+export async function decideJoinRequestAction(_prevState: JoinDecisionState, formData: FormData): Promise<JoinDecisionState> {
   return guarded(async (personId) => {
     const outingId = outingIdFrom(formData);
-    await decideJoinRequest(personId, outingId, String(formData.get("requestId") ?? ""), formData.get("decision") === "approve");
+    const approve = formData.get("decision") === "approve";
+    const { name } = await decideJoinRequest(personId, outingId, String(formData.get("requestId") ?? ""), approve);
     revalidatePath(`/roles/${outingId}`);
-    return {};
-  }, {} as JoinManageState);
+    return { approved: approve, notice: approve ? `${name} entrou no rolê` : `Pedido recusado. O nome de ${name} ficou livre de novo.` };
+  }, {} as JoinDecisionState);
 }
 
 export async function releaseParticipantAction(_prevState: JoinManageState, formData: FormData): Promise<JoinManageState> {

@@ -29,15 +29,14 @@ beforeEach(() => {
   auth.getRenderProfile.mockResolvedValue({ personId: "p1", displayName: "Lucas" });
   join.createJoinLink.mockResolvedValue("segredo");
   join.revokeJoinLink.mockResolvedValue(undefined);
-  join.decideJoinRequest.mockResolvedValue(undefined);
+  join.decideJoinRequest.mockResolvedValue({ name: "Bia" });
   join.releaseParticipant.mockResolvedValue(undefined);
 });
 
 describe("ações do link e dos pedidos", () => {
-  it("gera o link absoluto e o QR code dele", async () => {
+  it("gera o link absoluto; a tela desenha o QR code a partir dele", async () => {
     const result = await actions.createJoinLinkAction({}, form({ outingId }));
-    expect(result.url).toBe("https://gorole.app/entrar/segredo");
-    expect(result.qr).toMatch(/^data:image\/png;base64,/);
+    expect(result).toEqual({ url: "https://gorole.app/entrar/segredo" });
     expect(join.createJoinLink).toHaveBeenCalledWith("p1", outingId);
   });
 
@@ -46,9 +45,12 @@ describe("ações do link e dos pedidos", () => {
     expect(join.revokeJoinLink).not.toHaveBeenCalled();
   });
 
-  it("aprova e recusa em nome de quem está logado", async () => {
-    await actions.decideJoinRequestAction({}, form({ outingId, requestId: "r1", decision: "approve" }));
-    await actions.decideJoinRequestAction({}, form({ outingId, requestId: "r2", decision: "reject" }));
+  it("aprova e recusa em nome de quem está logado e conta o que aconteceu", async () => {
+    expect(await actions.decideJoinRequestAction({}, form({ outingId, requestId: "r1", decision: "approve" }))).toEqual({ approved: true, notice: "Bia entrou no rolê" });
+    expect(await actions.decideJoinRequestAction({}, form({ outingId, requestId: "r2", decision: "reject" }))).toEqual({
+      approved: false,
+      notice: "Pedido recusado. O nome de Bia ficou livre de novo.",
+    });
     expect(join.decideJoinRequest).toHaveBeenNthCalledWith(1, "p1", outingId, "r1", true);
     expect(join.decideJoinRequest).toHaveBeenNthCalledWith(2, "p1", outingId, "r2", false);
   });

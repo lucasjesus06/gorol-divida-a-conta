@@ -159,7 +159,7 @@ describe("decisão do dono", () => {
   it("aprovar vincula a sessão à pessoa e libera o rolê para ela", async () => {
     const session = await guest();
     const requestId = await pedido(session);
-    await join.decideJoinRequest(lucas.personId, outingId, requestId, true);
+    expect(await join.decideJoinRequest(lucas.personId, outingId, requestId, true)).toEqual({ name: "Bia" });
 
     const [bia] = await db().select().from(people).where(eq(people.phone, "+5511988880002"));
     expect(bia.userId).toBe(session);
@@ -171,7 +171,7 @@ describe("decisão do dono", () => {
   it("recusar mantém a pessoa de fora", async () => {
     const session = await guest();
     const requestId = await pedido(session);
-    await join.decideJoinRequest(lucas.personId, outingId, requestId, false);
+    expect(await join.decideJoinRequest(lucas.personId, outingId, requestId, false)).toEqual({ name: "Bia" });
 
     const [bia] = await db().select().from(people).where(eq(people.phone, "+5511988880002"));
     expect(bia.userId).toBeNull();
