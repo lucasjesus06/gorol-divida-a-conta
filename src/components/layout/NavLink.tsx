@@ -1,12 +1,12 @@
 "use client";
 
-import { Bell, History, Home, PartyPopper, Settings, Wallet } from "lucide-react";
+import { Bell, ChartColumn, History, Home, PartyPopper, Settings, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { isActivePath } from "./nav";
 
-const icons = { home: Home, outings: PartyPopper, history: History, summary: Wallet, settings: Settings, bell: Bell } as const;
+const icons = { home: Home, outings: PartyPopper, history: History, summary: Wallet, dashboard: ChartColumn, settings: Settings, bell: Bell } as const;
 
 export function NavLink({
   href,

@@ -80,6 +80,7 @@ async function SideNav() {
       <NavLink href="/" label="Início" icon="home" variant="side" />
       <NavLink href="/roles" label="Rolês" icon="outings" variant="side" />
       <NavLink href="/resumo" label="Resumo" icon="summary" variant="side" />
+      <NavLink href="/painel" label="Painel" icon="dashboard" variant="side" />
       <NavLink href="/historico" label="Histórico" icon="history" variant="side" />
       <Suspense fallback={null}>
         <NoticesNav />
@@ -101,6 +102,7 @@ async function BottomNav() {
       <NavLink href="/" label="Início" icon="home" variant="tab" />
       <NavLink href="/roles" label="Rolês" icon="outings" variant="tab" />
       <NavLink href="/resumo" label="Resumo" icon="summary" variant="tab" />
+      <NavLink href="/painel" label="Painel" icon="dashboard" variant="tab" />
       <NavLink href="/historico" label="Histórico" icon="history" variant="tab" />
       <NavLink href="/configuracoes" label="Configurações" icon="settings" variant="tab" />
     </nav>

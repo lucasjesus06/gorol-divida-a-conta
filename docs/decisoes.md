@@ -210,6 +210,15 @@ Há três níveis de configuração, todos em telas do aplicativo:
 - **Várias chaves:** cada pessoa guarda **até 5**, e **uma fica "Em uso"**: é a que quem precisa pagar recebe. Em Configurações → Chaves Pix dá para **adicionar**, **escolher qual usar** e **remover**. A primeira chave vira a em uso; **a última chave não sai** (é preciso ter onde receber); remover a em uso passa a vez para a mais antiga; a mesma chave não entra duas vezes.
 - **As chaves ficam numa tabela só para o servidor** (nenhuma permissão de leitura para o usuário). As chaves que já existiam foram **copiadas** como a em uso; **as colunas antigas em `people` continuam na tabela, sem uso**, e só serão apagadas numa migração separada, depois de conferido. A exclusão de conta apaga todas as chaves, e o arquivo de dados lista todas.
 
+### Painel de números (menu "Painel")
+
+- Tela só de leitura, **calculada no servidor** (`src/domain/dashboard.ts` e `src/server/dashboard.ts`), sem tabela nova. Cada pessoa vê **só os próprios números**, dos rolês em que está; dos pagamentos, só os que ela fez ou recebeu.
+- **Período:** 30 dias, 3 meses (padrão), 12 meses, este ano ou tudo, com comparação com o período anterior igual. Datas e dia da semana no fuso de São Paulo.
+- **Cartões:** gastos (a **parte** da pessoa, por semana ou mês, com os meses vazios à mostra), despesas (quantidade, média, o que pagou × a parte, as maiores), rolês (abertos, encerrados, mais caros), **quem mais divide gastos** (total das despesas em comum), **quem mais se encontra** (rolês em comum), gasto por dia da semana, pagamentos (recebeu, pagou, em quantos dias te pagam e você paga) e **melhores dias para rolê**.
+- **Melhores dias para rolê:** olha os pagamentos **recebidos** e separa o mês em três janelas (dias 1–10, 11–20, 21–31). Aponta a janela em que o dinheiro **chega mais rápido** (dias entre a última despesa que a pessoa pagou no rolê e o pagamento; pede ao menos 2 pagamentos na janela) e a em que **mais dinheiro entra**. Com menos de 4 pagamentos recebidos no período, não aponta padrão.
+- Só contam despesas **ativas** (anuladas e versões antigas ficam de fora) e pagamentos declarados ou confirmados (contestados ficam de fora). Perdoados não entram em "pagamentos". Quem saiu da conta aparece como "Pessoa removida".
+- **Fora desta entrega:** painel do super admin (contas, pedidos, rolês ativos, uso por mês), exportar para planilha ou PDF, metas e orçamento por rolê.
+
 ### Derrubar acesso, banir e limpar dados, pelo painel
 
 - Em **Configurações → Administração → Contas aprovadas**, **só o super admin** tem três ações **separadas**, nunca para si mesmo nem para outro super admin:
