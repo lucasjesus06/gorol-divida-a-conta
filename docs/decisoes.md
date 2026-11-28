@@ -194,6 +194,14 @@ Há três níveis de configuração, todos em telas do aplicativo:
 - **Maquininha:** a pessoa escolhe **"Só o valor"** ou **"Descrever os gastos"**. O **total da nota é o teto**: descrever mais que o total é recusado, com os dois valores. Descrevendo menos, a diferença entra sozinha como uma linha **"Sem descrição"**, dividida no fechamento como qualquer sobra; o descrito é **calculado**, não digitado.
 - **A foto da nota fica anexada à conta** (novo tipo de arquivo, `bill_document`), visível a todos os participantes. Quem abriu a conta ou o dono do rolê anexa, inclusive depois, na própria tela da conta enquanto ela está aberta. Se o envio da foto falhar ao abrir a conta, a conta já existe e a foto pode ser anexada ali.
 
+### Enviar documento: compartilhar, botão e arrastar (GOR-18)
+
+- **Android:** o app instalado aparece na **lista de compartilhar** (Web Share Target, só imagem e PDF). O **service worker** recebe o arquivo, guarda no próprio aparelho e abre **/compartilhar**; o arquivo **é apagado ao ser usado ou depois de 10 minutos**.
+- **iPhone e computador:** o botão **"Enviar documento"** na tela inicial abre a mesma tela; no computador também dá para **arrastar o arquivo**. O Safari no iPhone não oferece compartilhar para app web instalado, e por isso existe o botão.
+- **A tela pergunta sempre o que é o documento**, sem adivinhar: **comprovante de pagamento** (lista só os seus pagamentos declarados que esperam comprovante; se houver um só, já vem escolhido) ou **nota para abrir conta** (escolhe o rolê aberto e cai em Nova conta com a nota já lida). Daí valem as regras da leitura do comprovante e da nota.
+- **Recusas com mensagem clara, antes de ler:** tipo que não é imagem nem PDF, arquivo que diz ser imagem mas não é (conferido pelos primeiros bytes), arquivo vazio e arquivo acima de 10 MB.
+- O service worker é registrado assim que o app abre (antes só ao ligar os avisos), porque é ele que recebe o compartilhamento. Se ele não estiver ativo, a tela avisa e pede para escolher o arquivo.
+
 ### Leitura de documentos (foto, print e PDF)
 
 - O app lê **foto da notinha, print de tela e PDF** que tenham descrições e valores (fatura, nota, pedido de delivery) e monta um **rascunho** de despesa: descrição, data, total e, quando houver, itens e taxa de serviço. Word, Excel e outros formatos ficam fora do MVP.
