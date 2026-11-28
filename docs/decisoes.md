@@ -218,6 +218,13 @@ Há três níveis de configuração, todos em telas do aplicativo:
 - **Quando o dono é removido pela limpeza de dados** (painel do super admin), o rolê aberto passa **automaticamente** para a pessoa com conta que **mais registrou despesas** no rolê (empate: a mais antiga); essa pessoa **é avisada**. Sem ninguém com conta, o rolê é encerrado.
 - **Fora desta entrega:** o super admin escolher o novo dono no painel e a delegação de rolê encerrado.
 
+### Sugestão de itens, ícones e padrão de escrita
+
+- Ao digitar a **descrição** de uma despesa, os **itens de uma conta** ou as linhas da **lista de despesas**, o app **sugere nomes** (com ícone): primeiro os que **a própria pessoa já digitou** ("já usou", só o que ela escreveu), depois um **catálogo** próprio do app (`src/domain/item-catalog-data.ts`: comida, bebida, mercado, casa e obra, transporte, lazer, serviços e saúde). A busca ignora acento, maiúscula e hífen e aceita só o começo da palavra.
+- **Ao sair do campo**, o nome é escrito no **padrão**: o do catálogo se o item é conhecido ("batatinha" vira "Batata Frita", "cano pvc" vira "Cano PVC"); senão, palavras com inicial maiúscula, "de/com/e" em minúscula, siglas em maiúscula e palavras com hífen com cada parte maiúscula ("Guarda-Chuva"). O app **sugere e padroniza**, mas não troca por outro item o que a pessoa escreveu fora do catálogo.
+- **Ícone:** um mesmo ícone pode servir a vários itens parecidos (a picanha usa o ícone da carne). Aparece nas listas de despesas e de contas e no título da despesa, **calculado pelo nome**, então vale também para despesas antigas. Sem reconhecer o item, **não mostra ícone** (melhor nenhum do que o errado). Para ampliar, basta acrescentar itens ao catálogo.
+- A **lista de despesas** agora tem **uma linha por despesa** (descrição e valor), com "Adicionar linha".
+
 ### Início, nota e comprovante
 
 - **Enviar nota** fica na tela de **Rolês** (e some do Início). A nota abre uma conta em um rolê aberto **ou cria um rolê novo**: a opção "Criar um rolê com esta nota" pede só o **nome do rolê**, já preenchido com "Rolê de dd/mm" (pontual). O rolê é criado e a nota segue para a leitura na tela de nova conta. Quem não tem conta aprovada só escolhe entre os rolês de que participa.

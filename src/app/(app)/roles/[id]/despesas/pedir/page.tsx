@@ -8,6 +8,7 @@ import { formatCents } from "@/domain/money";
 import { isUuid } from "@/lib/uuid";
 import { getRenderProfile } from "@/server/auth";
 import { listExpenses, listPayers } from "@/server/expenses";
+import { listItemHistory } from "@/server/item-history";
 import { ExpenseForm } from "../expense-form";
 
 export const metadata: Metadata = {
@@ -32,6 +33,7 @@ async function RequestPayer({ params }: Pick<PageProps<"/roles/[id]/despesas/ped
     throw error;
   }
 
+  const itemHistory = await listItemHistory(profile.personId);
   const alreadyPayer = people.find((person) => person.personId === profile.personId)?.isPayer === true;
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
   const withMe = people.map((person) => ({ ...person, isPayer: person.isPayer || person.personId === profile.personId }));
@@ -57,6 +59,7 @@ async function RequestPayer({ params }: Pick<PageProps<"/roles/[id]/despesas/ped
               .filter((expense) => expense.status === "active")
               .map((expense) => ({ id: expense.id, label: `${expense.description} (${formatCents(expense.totalCents)})` }))}
             people={withMe}
+            itemHistory={itemHistory}
             defaults={{ description: "", total: "", date: today, method: "equal", payers: {}, shares: {} }}
           />
         )}

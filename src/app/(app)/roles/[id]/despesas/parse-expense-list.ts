@@ -1,4 +1,5 @@
 import { DomainError } from "@/domain/domain-error";
+import { formatItemName } from "@/domain/item-catalog";
 import { parseMoneyToCents } from "@/domain/money";
 
 export type ListedExpense = { description: string; totalCents: number };
@@ -7,25 +8,25 @@ export type ListedExpense = { description: string; totalCents: number };
 export const MAX_LISTED_EXPENSES = 50;
 
 /**
- * One expense per line, "description value": the value is the last word ("Carne 120,50", "Gelo e carvão R$ 35").
- * Blank lines are skipped. A line that cannot be read stops everything, so nothing is saved by half.
+ * The rows of the list, one expense each: description and value. Rows left empty are skipped; a half-filled or unreadable
+ * row stops everything, so nothing is saved by half. The description is written the standard way.
  */
-export function parseExpenseList(text: string): ListedExpense[] {
-  const lines = text
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line !== "");
-  if (lines.length === 0) {
-    throw new DomainError("empty_list", "Escreva ao menos uma despesa, uma por linha: descrição e valor.");
+export function parseExpenseRows(descriptions: string[], values: string[]): ListedExpense[] {
+  const rows = descriptions.map((description, index) => ({ line: index + 1, description: description.trim(), value: (values[index] ?? "").trim() })).filter((row) => row.description !== "" || row.value !== "");
+  if (rows.length === 0) {
+    throw new DomainError("empty_list", "Preencha ao menos uma despesa: descrição e valor.");
   }
-  if (lines.length > MAX_LISTED_EXPENSES) {
+  if (rows.length > MAX_LISTED_EXPENSES) {
     throw new DomainError("list_too_long", `A lista aceita até ${MAX_LISTED_EXPENSES} despesas por vez.`);
   }
-  return lines.map((line, index) => {
-    const match = /^(.+?)\s+(?:R\$\s*)?(\d[\d.,]*)$/.exec(line);
-    if (!match) {
-      throw new DomainError("invalid_list_line", `Linha ${index + 1}: use descrição e valor, como "Carne 120,50".`);
+  return rows.map((row) => {
+    if (row.description === "" || row.value === "") {
+      throw new DomainError("invalid_list_line", `Linha ${row.line}: informe a descrição e o valor.`);
     }
-    return { description: match[1].trim(), totalCents: parseMoneyToCents(match[2]) };
+    try {
+      return { description: formatItemName(row.description), totalCents: parseMoneyToCents(row.value) };
+    } catch {
+      throw new DomainError("invalid_list_line", `Linha ${row.line}: o valor não é válido. Use algo como 25,90.`);
+    }
   });
 }

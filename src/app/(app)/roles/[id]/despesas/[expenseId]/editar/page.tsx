@@ -7,6 +7,7 @@ import { DomainError } from "@/domain/domain-error";
 import { isUuid } from "@/lib/uuid";
 import { getRenderProfile } from "@/server/auth";
 import { getExpense, listPayers } from "@/server/expenses";
+import { listItemHistory } from "@/server/item-history";
 import { ExpenseForm } from "../../expense-form";
 
 export const metadata: Metadata = {
@@ -24,8 +25,9 @@ async function EditExpense({ params }: Pick<PageProps<"/roles/[id]/despesas/[exp
 
   let expense;
   let people;
+  let itemHistory: string[];
   try {
-    [expense, people] = await Promise.all([getExpense(profile.personId, id, expenseId), listPayers(profile.personId, id)]);
+    [expense, people, itemHistory] = await Promise.all([getExpense(profile.personId, id, expenseId), listPayers(profile.personId, id), listItemHistory(profile.personId)]);
   } catch (error) {
     if (error instanceof DomainError && (error.code === "outing_not_found" || error.code === "expense_not_found")) {
       notFound();
@@ -44,6 +46,7 @@ async function EditExpense({ params }: Pick<PageProps<"/roles/[id]/despesas/[exp
             me={profile.personId}
             idempotencyKey={crypto.randomUUID()}
             people={people}
+            itemHistory={itemHistory}
             defaults={{
               expenseId,
               description: expense.description,

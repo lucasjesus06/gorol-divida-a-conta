@@ -7,6 +7,7 @@ import { DomainError } from "@/domain/domain-error";
 import { isUuid } from "@/lib/uuid";
 import { getRenderProfile } from "@/server/auth";
 import { listPayers } from "@/server/expenses";
+import { listItemHistory } from "@/server/item-history";
 import { getEffectiveSettings } from "@/server/outing-settings";
 import { BillForm } from "./bill-form";
 
@@ -29,7 +30,7 @@ async function NewBill({ params, searchParams }: Pick<PageProps<"/roles/[id]/con
     }
     throw error;
   }
-  const settings = await getEffectiveSettings(id);
+  const [settings, itemHistory] = await Promise.all([getEffectiveSettings(id), listItemHistory(profile.personId)]);
 
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
 
@@ -41,7 +42,7 @@ async function NewBill({ params, searchParams }: Pick<PageProps<"/roles/[id]/con
         backHref={`/roles/${id}?visao=despesas`}
       />
       <div className="card-surface p-6">
-        <BillForm outingId={id} today={today} idempotencyKey={crypto.randomUUID()} serviceFeePercent={settings.serviceFeePercent} autoRead={documento === "1"} />
+        <BillForm outingId={id} today={today} idempotencyKey={crypto.randomUUID()} serviceFeePercent={settings.serviceFeePercent} itemHistory={itemHistory} autoRead={documento === "1"} />
       </div>
     </>
   );

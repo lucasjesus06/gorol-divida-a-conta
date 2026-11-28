@@ -7,6 +7,7 @@ import { DomainError } from "@/domain/domain-error";
 import { isUuid } from "@/lib/uuid";
 import { getRenderProfile } from "@/server/auth";
 import { listPayers } from "@/server/expenses";
+import { listItemHistory } from "@/server/item-history";
 import { ExpenseListForm } from "./expense-list-form";
 
 export const metadata: Metadata = {
@@ -21,8 +22,9 @@ async function ExpenseList({ params }: Pick<PageProps<"/roles/[id]/despesas/list
   const profile = await getRenderProfile();
 
   let people;
+  let itemHistory: string[];
   try {
-    people = await listPayers(profile.personId, id);
+    [people, itemHistory] = await Promise.all([listPayers(profile.personId, id), listItemHistory(profile.personId)]);
   } catch (error) {
     if (error instanceof DomainError && error.code === "outing_not_found") {
       notFound();
@@ -35,7 +37,7 @@ async function ExpenseList({ params }: Pick<PageProps<"/roles/[id]/despesas/list
     <>
       <PageHeader title="Lista de despesas" description="Anote várias de uma vez e divida depois." backHref={`/roles/${id}?visao=despesas`} />
       <div className="card-surface p-6">
-        {canRegister ? <ExpenseListForm outingId={id} cancelHref={`/roles/${id}?visao=despesas`} /> : <p className="text-sm">Só o dono do rolê e os pagantes declarados registram despesas.</p>}
+        {canRegister ? <ExpenseListForm outingId={id} cancelHref={`/roles/${id}?visao=despesas`} itemHistory={itemHistory} /> : <p className="text-sm">Só o dono do rolê e os pagantes declarados registram despesas.</p>}
       </div>
     </>
   );

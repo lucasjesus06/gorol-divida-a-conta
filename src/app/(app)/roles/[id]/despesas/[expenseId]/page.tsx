@@ -9,6 +9,7 @@ import { FileUploader } from "@/components/files/FileUploader";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { DomainError } from "@/domain/domain-error";
+import { iconFor } from "@/domain/item-catalog";
 import { formatFileSize } from "@/domain/file-rules";
 import { formatCents } from "@/domain/money";
 import { isUuid } from "@/lib/uuid";
@@ -129,7 +130,7 @@ async function ExpenseContent({ params }: Pick<PageProps<"/roles/[id]/despesas/[
 
   return (
     <>
-      <PageHeader title={expense.description} backHref={`/roles/${id}?visao=despesas`} />
+      <PageHeader title={`${iconFor(expense.description) ?? ""} ${expense.description}`.trim()} backHref={`/roles/${id}?visao=despesas`} />
       <div className="flex flex-col gap-8">
         <VersionCard expense={expense} />
         <section className="flex flex-col gap-3">

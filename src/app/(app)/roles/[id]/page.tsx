@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { Avatar } from "@/components/common/Avatar";
 import { ListSkeleton } from "@/components/common/ListSkeleton";
 import { Pill } from "@/components/common/Pill";
+import { ItemIcon } from "@/components/items/ItemIcon";
 import { StatCard } from "@/components/common/StatCard";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -290,7 +291,10 @@ function ExpensesView({
               <li key={bill.id}>
                 <Link href={`/roles/${outing.id}/contas/${bill.id}`} className="card-surface flex items-center justify-between gap-3 p-4">
                   <span className="flex min-w-0 flex-col">
-                    <span className="truncate font-semibold">{bill.description}</span>
+                    <span className="truncate font-semibold">
+                      <ItemIcon description={bill.description} />
+                      {bill.description}
+                    </span>
                     <span className="text-xs text-muted-foreground">{bill.status === "closing" ? "Aguardando aceite" : bill.mode === "direct" ? "Aguardando o fechamento" : "Lance e marque o que você consumiu"}</span>
                   </span>
                   <span className="font-bold">{formatCents(bill.totalCents)}</span>
@@ -311,7 +315,10 @@ function ExpensesView({
             <li key={expense.id}>
               <Link href={`/roles/${outing.id}/despesas/${expense.id}`} className="card-surface flex items-center justify-between gap-3 p-4">
                 <span className="flex min-w-0 flex-col">
-                  <span className={cn("truncate font-semibold", expense.status === "voided" && "line-through")}>{expense.description}</span>
+                  <span className={cn("truncate font-semibold", expense.status === "voided" && "line-through")}>
+                    <ItemIcon description={expense.description} />
+                    {expense.description}
+                  </span>
                   <span className="text-xs text-muted-foreground">
                     {expense.payers.map((payer) => payer.name).join(", ")} pagou{expense.payers.length > 1 ? "ram" : ""}
                     {expense.status === "voided" ? " · anulada" : ""}
