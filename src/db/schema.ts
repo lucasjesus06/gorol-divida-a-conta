@@ -12,6 +12,7 @@ import { payerRequestStatuses } from "../domain/payer-request";
 import { joinRequestStatuses } from "../domain/join";
 import { outingKinds, outingRoles, outingStatuses } from "../domain/outing";
 import { notificationKinds } from "../domain/notification-kinds";
+import { ownershipTransferStatuses } from "../domain/ownership-transfer";
 import { reminderChannels } from "../domain/reminder-channels";
 import { closingVoteDecisions, closingVoteStatuses } from "../domain/closing-vote-status";
 import { fileKinds, fileStatuses } from "../domain/file-kinds";
@@ -1054,5 +1055,32 @@ export const outingSettings = pgTable(
     check("outing_settings_default_split_valid", sql`${table.defaultSplit} is null or ${table.defaultSplit} in ('equal', 'exact')`),
     check("outing_settings_suggested_route_valid", sql`${table.suggestedRoute} is null or ${table.suggestedRoute} in ('smart', 'manual')`),
     check("outing_settings_service_fee_valid", sql`${table.serviceFeePercent} is null or ${table.serviceFeePercent} in (0, 10, 13)`),
+  ],
+).enableRLS();
+
+/** An outing owner offering the outing to another member, who accepts or refuses. Read and written by the server only. */
+export const ownershipTransfers = pgTable(
+  "ownership_transfers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    outingId: uuid("outing_id")
+      .notNull()
+      .references(() => outings.id, { onDelete: "restrict" }),
+    fromId: uuid("from_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "restrict" }),
+    toId: uuid("to_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "restrict" }),
+    status: text("status", { enum: ownershipTransferStatuses }).notNull().default("pending"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+  },
+  (table) => [
+    check("ownership_transfers_status_valid", oneOf(table.status, ownershipTransferStatuses)),
+    check("ownership_transfers_different_people", sql`${table.fromId} <> ${table.toId}`),
+    check("ownership_transfers_decided_matches_status", sql`(${table.status} = 'pending') = (${table.decidedAt} is null)`),
+    uniqueIndex("ownership_transfers_one_pending_per_outing_idx").on(table.outingId).where(sql`${table.status} = 'pending'`),
+    index("ownership_transfers_to_idx").on(table.toId, table.status),
   ],
 ).enableRLS();

@@ -449,6 +449,20 @@
       "when": 1795881635125,
       "tag": "0063_politicas_despesa_sem_divisao",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1795883392916,
+      "tag": "0064_delegar_role",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1795883393916,
+      "tag": "0065_politicas_delegar_role",
+      "breakpoints": true
     }
   ]
 }

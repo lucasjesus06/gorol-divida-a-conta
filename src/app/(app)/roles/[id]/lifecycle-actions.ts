@@ -7,6 +7,7 @@ import { isUuid } from "@/lib/uuid";
 import { getRenderProfile } from "@/server/auth";
 import { answerClosing, requestClosing } from "@/server/closing-votes";
 import { closeOuting, leaveOuting, removeParticipant } from "@/server/outing-lifecycle";
+import { answerOwnership, cancelOwnershipOffer, offerOwnership } from "@/server/ownership";
 
 export type LifecycleState = { error?: string };
 
@@ -57,4 +58,23 @@ export async function requestClosingAction(outingId: string): Promise<LifecycleS
 
 export async function answerClosingAction(outingId: string, accept: boolean): Promise<LifecycleState> {
   return guarded(outingId, (personId) => answerClosing(personId, outingId, accept));
+}
+
+function personOrOfferId(value: string) {
+  if (!isUuid(value)) {
+    throw new DomainError("offer_not_found", "Esta oferta não existe mais.");
+  }
+  return value;
+}
+
+export async function offerOwnershipAction(outingId: string, toId: string): Promise<LifecycleState> {
+  return guarded(outingId, (personId) => offerOwnership(personId, outingId, personOrOfferId(toId)));
+}
+
+export async function cancelOwnershipAction(outingId: string, transferId: string): Promise<LifecycleState> {
+  return guarded(outingId, (personId) => cancelOwnershipOffer(personId, outingId, personOrOfferId(transferId)));
+}
+
+export async function answerOwnershipAction(outingId: string, transferId: string, accept: boolean): Promise<LifecycleState> {
+  return guarded(outingId, (personId) => answerOwnership(personId, outingId, personOrOfferId(transferId), accept));
 }

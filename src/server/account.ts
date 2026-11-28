@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { asService, getDb } from "@/db/client";
 import {
   accessRequests,
@@ -14,6 +14,7 @@ import {
   notifications,
   outingParticipants,
   outings,
+  ownershipTransfers,
   paymentReceiptReadings,
   payments,
   people,
@@ -24,14 +25,16 @@ import {
 } from "@/db/schema";
 import { REMOVED_NAME, assertCanDeleteAccount, deletionBlockers, placeholderPhone, removedNameFor, type DeletionBlocker, type DeletionInput } from "@/domain/account-deletion";
 import { DomainError } from "@/domain/domain-error";
+import { ownershipReceived } from "@/domain/notification";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isSuperAdmin } from "./access";
 import { getRelations, relationNet } from "./balances";
+import { notify } from "./push";
 import { removeStored } from "./storage";
 
 type Reader = Pick<ReturnType<typeof getDb>, "select">;
 
-/** Who takes over an outing when its owner goes: the oldest member who is still in it and has an account. */
+/** Who takes over an outing when its owner goes: the member with an account who registered the most expenses in it, the oldest one on a tie. */
 export async function outingSuccessor(db: Reader, outingId: string, ownerId: string): Promise<{ personId: string; name: string } | null> {
   const [row] = await db
     .select({ personId: outingParticipants.personId, name: outingParticipants.displayName })
@@ -47,7 +50,10 @@ export async function outingSuccessor(db: Reader, outingId: string, ownerId: str
         isNull(people.anonymizedAt),
       ),
     )
-    .orderBy(asc(outingParticipants.joinedAt))
+    .orderBy(
+      desc(sql`(select count(*) from expenses where expenses.outing_id = ${outingParticipants.outingId} and expenses.registered_by = ${outingParticipants.personId} and expenses.status = 'active')`),
+      asc(outingParticipants.joinedAt),
+    )
     .limit(1);
   return row ?? null;
 }
@@ -112,6 +118,7 @@ export async function deleteAccount(personId: string, confirmation: string): Pro
 
 /** Erases what identifies the person and keeps the shared history under "Pessoa removida". */
 export async function anonymizePerson(personId: string): Promise<void> {
+  const handedOver: { outingId: string; outingName: string; successorId: string }[] = [];
   await asService(() =>
     getDb().transaction(async (tx) => {
       const now = new Date();
@@ -142,6 +149,8 @@ export async function anonymizePerson(personId: string): Promise<void> {
         await tx.update(outingParticipants).set({ role: "member" }).where(eq(outingParticipants.id, membership.id));
         if (successor) {
           await tx.update(outingParticipants).set({ role: "admin" }).where(and(eq(outingParticipants.outingId, membership.outingId), eq(outingParticipants.personId, successor.personId)));
+          const [outing] = await tx.select({ name: outings.name }).from(outings).where(eq(outings.id, membership.outingId));
+          handedOver.push({ outingId: membership.outingId, outingName: outing?.name ?? "o rolê", successorId: successor.personId });
         }
       }
 
@@ -181,8 +190,16 @@ export async function anonymizePerson(personId: string): Promise<void> {
         .update(sharedFunds)
         .set({ status: "declined" })
         .where(and(eq(sharedFunds.status, "pending"), or(eq(sharedFunds.personA, personId), eq(sharedFunds.personB, personId))));
+
+      // An offer of an outing to or from the person can no longer be answered.
+      await tx
+        .update(ownershipTransfers)
+        .set({ status: "cancelled", decidedAt: now })
+        .where(and(eq(ownershipTransfers.status, "pending"), or(eq(ownershipTransfers.fromId, personId), eq(ownershipTransfers.toId, personId))));
     }),
   );
+  // After the work is saved: a notice that fails must not undo it.
+  await Promise.all(handedOver.map((outing) => notify(outing.successorId, ownershipReceived({ outingId: outing.outingId, outingName: outing.outingName }))));
 }
 
 /** The part outside the database: the photo and the login. It can be repeated until it works. */
