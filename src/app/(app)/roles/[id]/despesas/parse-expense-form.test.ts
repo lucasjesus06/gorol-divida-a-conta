@@ -45,4 +45,8 @@ describe("parseExpenseForm", () => {
     expect(() => parseExpenseForm(form({ ...base, total: "abc" }))).toThrowError(expect.objectContaining({ code: "invalid_amount" }));
     expect(() => parseExpenseForm(form({ ...base, date: "10/03/2026" }))).toThrowError(expect.objectContaining({ code: "invalid_date" }));
   });
+
+  it("\"definir depois\" anota a despesa sem divisão", () => {
+    expect(parseExpenseForm(form({ ...base, method: "pending" })).split).toEqual({ method: "pending" });
+  });
 });

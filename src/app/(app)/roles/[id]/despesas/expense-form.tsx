@@ -13,7 +13,7 @@ export type ExpenseFormDefaults = {
   description: string;
   total: string;
   date: string;
-  method: "equal" | "exact";
+  method: "equal" | "exact" | "pending";
   payers: Record<string, string>;
   shares: Record<string, string>;
 };
@@ -118,6 +118,7 @@ export function ExpenseForm({
             [
               ["equal", "Por igual"],
               ["exact", "Valores informados"],
+              ...(intent === "request" ? [] : ([["pending", "Definir depois"]] as const)),
             ] as const
           ).map(([value, label]) => (
             <label
@@ -129,12 +130,14 @@ export function ExpenseForm({
             </label>
           ))}
         </div>
-        {method === "equal" ? (
+        {method === "pending" ? (
+          <p className="text-sm text-muted-foreground">A despesa fica anotada, sem entrar em saldo nem em cobrança. Depois, abra a despesa e escolha quem participou. O rolê só encerra quando todas estiverem divididas.</p>
+        ) : method === "equal" ? (
           <ul className="flex flex-col gap-2">
             {people.map((person) => (
               <li key={person.personId}>
                 <label className="flex items-center gap-3 text-sm">
-                  <input type="checkbox" name={`equal_${person.personId}`} defaultChecked={defaults.expenseId ? person.personId in defaults.shares : true} />
+                  <input type="checkbox" name={`equal_${person.personId}`} defaultChecked={Object.keys(defaults.shares).length > 0 ? person.personId in defaults.shares : true} />
                   {person.name}
                 </label>
               </li>
