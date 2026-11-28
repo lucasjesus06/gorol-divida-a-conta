@@ -1,28 +1,28 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { ListSkeleton } from "@/components/common/ListSkeleton";
-import { Pill } from "@/components/common/Pill";
+import { OutingCard } from "@/components/common/OutingCard";
 import { StatCard } from "@/components/common/StatCard";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { getGuestAccessRequest, isApprovedPerson, isSuperAdmin, listAccessRequests } from "@/server/access";
 import { getIdentity, getRenderProfile } from "@/server/auth";
-import { getRelations, relationTotals } from "@/server/balances";
+import { getOutingCardStats, getRelations, relationTotals } from "@/server/balances";
 import { countPendingJoinRequests } from "@/server/join";
 import { listOutings } from "@/server/outings";
 import { listMyAwaitingPayments } from "@/server/payments";
 import { getProfileCompletion } from "@/server/profiles";
 import { formatCents } from "@/domain/money";
 import { CompleteProfileCard } from "./complete-profile-card";
+import { outingBadge, outingMeta } from "./roles/outing-labels";
 import { InstallApp } from "./install-app";
 
-const kindLabels = { event: "Pontual", recurring: "Recorrente" } as const;
 const RECENT_OUTINGS = 5;
 
 async function Dashboard() {
   const profile = await getRenderProfile();
   const identity = await getIdentity();
-  const [outings, canCreate, pendingJoins, admin, relations, awaiting, completion] = await Promise.all([
+  const [outings, canCreate, pendingJoins, admin, relations, awaiting, completion, stats] = await Promise.all([
     listOutings(profile.personId),
     isApprovedPerson(profile.personId),
     countPendingJoinRequests(profile.personId),
@@ -30,6 +30,7 @@ async function Dashboard() {
     getRelations(profile.personId),
     listMyAwaitingPayments(profile.personId),
     getProfileCompletion(profile.personId),
+    getOutingCardStats(profile.personId),
   ]);
   const totals = relationTotals(relations);
   const guestRequest = identity?.kind === "guest" ? await getGuestAccessRequest(identity.userId) : null;
@@ -117,13 +118,10 @@ async function Dashboard() {
             {canCreate ? "Você não tem rolês em andamento. Crie um." : "Você não participa de nenhum rolê em andamento."}
           </p>
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className="flex flex-col gap-2.5">
             {active.slice(0, RECENT_OUTINGS).map((outing) => (
               <li key={outing.id}>
-                <Link href={`/roles/${outing.id}`} className="card-surface flex items-center justify-between gap-3 p-4">
-                  <span className="truncate font-semibold">{outing.name}</span>
-                  <Pill>{kindLabels[outing.kind]}</Pill>
-                </Link>
+                <OutingCard id={outing.id} name={outing.name} icon={outing.icon} meta={outingMeta(outing, stats.get(outing.id))} badge={outingBadge(stats.get(outing.id))} />
               </li>
             ))}
           </ul>

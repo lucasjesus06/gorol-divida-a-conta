@@ -27,7 +27,7 @@ async function InviteGate({ params }: Pick<PageProps<"/convite/[token]">, "param
 
 export default function InvitePage(props: PageProps<"/convite/[token]">) {
   return (
-    <Shell>
+    <Shell lights>
       <section className="mt-4 flex flex-col gap-6">
         <div className="flex flex-col gap-2">
           <h1 className="text-3xl font-extrabold tracking-tight">Você foi convidado</h1>
