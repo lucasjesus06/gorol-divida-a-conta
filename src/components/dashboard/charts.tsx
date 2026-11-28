@@ -45,6 +45,16 @@ export function useInView<T extends HTMLElement>(threshold = 0.18) {
   return { ref, inView };
 }
 
+/** Marks its content as visible once it enters the screen, so the charts inside it grow. */
+export function GrowInView({ children, className }: { children: ReactNode; className?: string }) {
+  const { ref, inView } = useInView<HTMLDivElement>();
+  return (
+    <div ref={ref} className={cn(className, inView && "vis")}>
+      {children}
+    </div>
+  );
+}
+
 export type Twin = { heads: string[]; rows: string[][] };
 
 /** The accessible twin of a chart: the same numbers in a table. */

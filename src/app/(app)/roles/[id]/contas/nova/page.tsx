@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ListSkeleton } from "@/components/common/ListSkeleton";
-import { PageHeader } from "@/components/layout/PageHeader";
+import { SheetPage } from "@/components/motion/SheetPage";
 import { DomainError } from "@/domain/domain-error";
 import { isUuid } from "@/lib/uuid";
 import { getRenderProfile } from "@/server/auth";
@@ -35,16 +35,10 @@ async function NewBill({ params, searchParams }: Pick<PageProps<"/roles/[id]/con
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
 
   return (
-    <>
-      <PageHeader
-        title="Nova conta"
-        description="Lance só o valor ou abra uma conta com itens. Quem pagou e a divisão ficam para o fechamento."
-        backHref={`/roles/${id}?visao=despesas`}
-      />
-      <div className="card-surface p-6">
-        <BillForm outingId={id} today={today} idempotencyKey={crypto.randomUUID()} serviceFeePercent={settings.serviceFeePercent} itemHistory={itemHistory} autoRead={documento === "1"} />
-      </div>
-    </>
+    <SheetPage title="Nova conta" closeHref={`/roles/${id}?visao=despesas`}>
+      <p className="text-center text-sm leading-[1.45] text-muted-foreground">Lance só o valor ou abra uma conta com itens. Quem pagou e a divisão ficam para o fechamento.</p>
+      <BillForm outingId={id} today={today} idempotencyKey={crypto.randomUUID()} serviceFeePercent={settings.serviceFeePercent} itemHistory={itemHistory} autoRead={documento === "1"} />
+    </SheetPage>
   );
 }
 
