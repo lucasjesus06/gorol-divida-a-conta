@@ -1,0 +1,59 @@
+/* A sheet as a page: .sheet-modal of roles.css, full height. */
+.sheet-page,
+.motion-screen > section.sheet-page {
+  position: relative;
+  min-height: calc(100dvh - 140px);
+  margin: 0 -12px;
+  border-radius: 36px 36px 46px 46px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: 0 -20px 60px -20px rgba(0, 0, 0, .8);
+  padding: 8px 18px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  animation: sheet-page-in .6s var(--motion-sheet-in) backwards;
+}
+.sheet-page-short {
+  min-height: 0;
+}
+@keyframes sheet-page-in {
+  from { transform: translateY(40vh); opacity: 0; }
+}
+.sheet-page-grab {
+  display: block;
+  width: 44px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--muted-foreground);
+  opacity: .45;
+  margin: 4px auto 0;
+}
+.sheet-page-head {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+}
+.sheet-page-head h1 {
+  grid-column: 2;
+  font-size: 20px;
+  font-weight: 800;
+  text-align: center;
+  letter-spacing: -.02em;
+}
+.sheet-page-close {
+  grid-column: 3;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--card-elevated);
+  border: 1px solid var(--border);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet-page,
+  .motion-screen > section.sheet-page {
+    animation: motion-fade-in .22s ease backwards;
+  }
+}

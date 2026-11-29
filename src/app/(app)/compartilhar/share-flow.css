@@ -1,0 +1,48 @@
+/* The drop area: a dashed ghost until a document is chosen, then a drawn check. */
+.share-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  padding: 26px 18px;
+  border-radius: 26px;
+  border: 1.5px dashed color-mix(in oklab, var(--primary-glow) 40%, transparent);
+  background: color-mix(in oklab, var(--primary) 8%, transparent);
+  transition: border-color .2s, background .2s, box-shadow .3s;
+}
+.share-drop > button {
+  align-self: stretch;
+}
+.share-drop-over {
+  border-color: var(--primary-glow);
+  background: color-mix(in oklab, var(--primary) 16%, transparent);
+  box-shadow: var(--shadow-glow-sm);
+}
+.share-drop-done {
+  border-style: solid;
+  border-color: color-mix(in oklab, var(--mint) 45%, transparent);
+  background: color-mix(in oklab, var(--mint) 6%, transparent);
+}
+.share-check {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+.share-check path {
+  fill: none;
+  stroke: var(--mint);
+  stroke-width: 8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 60;
+  animation: share-check-draw .45s var(--motion-draw) .1s backwards;
+}
+@keyframes share-check-draw {
+  from { stroke-dashoffset: 60; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .share-check path {
+    animation: none;
+  }
+}

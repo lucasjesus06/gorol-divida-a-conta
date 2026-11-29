@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ListSkeleton } from "@/components/common/ListSkeleton";
-import { PageHeader } from "@/components/layout/PageHeader";
+import { SheetPage } from "@/components/motion/SheetPage";
 import { DomainError } from "@/domain/domain-error";
 import { isUuid } from "@/lib/uuid";
 import { getRenderProfile } from "@/server/auth";
@@ -36,32 +36,30 @@ async function EditExpense({ params }: Pick<PageProps<"/roles/[id]/despesas/[exp
   }
 
   return (
-    <>
-      <PageHeader title="Corrigir despesa" description="A versão anterior continua no histórico." backHref={`/roles/${id}/despesas/${expenseId}`} />
-      <div className="card-surface p-6">
-        {expense.canChange ? (
-          <ExpenseForm
-            cancelHref={`/roles/${id}/despesas/${expenseId}`}
-            outingId={id}
-            me={profile.personId}
-            idempotencyKey={crypto.randomUUID()}
-            people={people}
-            itemHistory={itemHistory}
-            defaults={{
-              expenseId,
-              description: expense.description,
-              total: centsToText(expense.totalCents),
-              date: expense.occurredAt.toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }),
-              method: expense.splitMethod === "exact" ? "exact" : "equal",
-              payers: Object.fromEntries(expense.payers.map((payer) => [payer.personId, centsToText(payer.amountCents)])),
-              shares: Object.fromEntries(expense.shares.map((share) => [share.personId, centsToText(share.amountCents)])),
-            }}
-          />
-        ) : (
-          <p className="text-sm">Só quem registrou a despesa ou o dono do rolê pode corrigi-la.</p>
-        )}
-      </div>
-    </>
+    <SheetPage title="Corrigir despesa" closeHref={`/roles/${id}/despesas/${expenseId}`}>
+      <p className="text-center text-sm leading-[1.45] text-muted-foreground">A versão anterior continua no histórico.</p>
+      {expense.canChange ? (
+        <ExpenseForm
+          cancelHref={`/roles/${id}/despesas/${expenseId}`}
+          outingId={id}
+          me={profile.personId}
+          idempotencyKey={crypto.randomUUID()}
+          people={people}
+          itemHistory={itemHistory}
+          defaults={{
+            expenseId,
+            description: expense.description,
+            total: centsToText(expense.totalCents),
+            date: expense.occurredAt.toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }),
+            method: expense.splitMethod === "exact" ? "exact" : "equal",
+            payers: Object.fromEntries(expense.payers.map((payer) => [payer.personId, centsToText(payer.amountCents)])),
+            shares: Object.fromEntries(expense.shares.map((share) => [share.personId, centsToText(share.amountCents)])),
+          }}
+        />
+      ) : (
+        <p className="text-sm">Só quem registrou a despesa ou o dono do rolê pode corrigi-la.</p>
+      )}
+    </SheetPage>
   );
 }
 

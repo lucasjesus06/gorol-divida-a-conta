@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { Button } from "@/components/ui/button";
+import { Toggle } from "@/components/motion/Toggle";
 import { disableDeviceAction, enableDeviceAction } from "./actions";
 
 type Status = "checking" | "unsupported" | "denied" | "off" | "on";
@@ -109,15 +109,10 @@ export function DeviceSwitch({ publicKey }: { publicKey: string }) {
           {error}
         </p>
       )}
-      {status === "off" && (
-        <Button type="button" onClick={enable} disabled={pending}>
-          Ligar avisos neste aparelho
-        </Button>
-      )}
-      {status === "on" && (
-        <Button type="button" variant="secondary" onClick={disable} disabled={pending}>
-          Desligar neste aparelho
-        </Button>
+      {(status === "off" || status === "on") && (
+        <Toggle checked={status === "on"} disabled={pending} onChange={(event) => (event.target.checked ? enable() : disable())}>
+          Avisos neste aparelho
+        </Toggle>
       )}
     </div>
   );

@@ -19,6 +19,9 @@ import { getExpense, type ExpenseView } from "@/server/expenses";
 import { listFiles } from "@/server/files";
 import { DisputeDecision, OpenDisputeForm } from "./dispute-forms";
 import { VoidForm } from "./void-form";
+import { ActionDialog } from "@/components/motion/ActionDialog";
+import { Avatar } from "@/components/common/Avatar";
+import { ShareBars } from "./share-bars";
 
 export const metadata: Metadata = {
   title: "Despesa · GoRolê",
@@ -84,6 +87,44 @@ function Breakdown({ title, rows }: { title: string; rows: { personId: string; n
   );
 }
 
+/** The current version: the amount big, who paid as faces and each one's part as ranked bars. */
+function CurrentVersion({ expense }: { expense: ExpenseView }) {
+  return (
+    <div className="card-surface flex flex-col gap-4 p-5">
+      <div className="flex items-start justify-between gap-3">
+        <span className="text-[50px] font-extrabold leading-none tracking-[-.035em] tabular-nums">
+          {formatCents(expense.totalCents).split(",")[0]}
+          <small className="text-2xl text-foreground/45">,{formatCents(expense.totalCents).split(",")[1]}</small>
+        </span>
+        <Pill>{statusLabels[expense.status]}</Pill>
+      </div>
+      <p className="text-sm text-muted-foreground">
+        {dateFormat.format(expense.occurredAt)} · registrada por {expense.registeredBy.name} · versão {expense.version}
+      </p>
+      {expense.voidReason && <p className="text-sm">Motivo da anulação: {expense.voidReason}</p>}
+      <section className="flex flex-col gap-2">
+        <h3 className="text-[11.5px] font-bold uppercase tracking-[.06em] text-muted-foreground">Quem pagou</h3>
+        <ul className="flex flex-wrap gap-2">
+          {expense.payers.map((payer) => (
+            <li key={payer.personId} className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card-elevated py-1 pl-1 pr-3 text-[13px] font-semibold">
+              <Avatar name={payer.name} className="size-6 text-[11px] ring-0" />
+              {payer.name} · {formatCents(payer.amountCents)}
+            </li>
+          ))}
+        </ul>
+      </section>
+      {expense.splitMethod === "pending" ? (
+        <p className="text-sm text-muted-foreground">Ainda sem divisão: a despesa não entra em saldo nem em cobrança. Use &quot;Dividir despesa&quot; para escolher quem participou.</p>
+      ) : (
+        <section className="flex flex-col gap-2.5">
+          <h3 className="text-[11.5px] font-bold uppercase tracking-[.06em] text-muted-foreground">Quanto cada um assume</h3>
+          <ShareBars shares={expense.shares} />
+        </section>
+      )}
+    </div>
+  );
+}
+
 function VersionCard({ expense }: { expense: ExpenseView }) {
   return (
     <div className="card-surface flex flex-col gap-4 p-5">
@@ -132,7 +173,7 @@ async function ExpenseContent({ params }: Pick<PageProps<"/roles/[id]/despesas/[
     <>
       <PageHeader title={`${iconFor(expense.description) ?? ""} ${expense.description}`.trim()} backHref={`/roles/${id}?visao=despesas`} />
       <div className="flex flex-col gap-8">
-        <VersionCard expense={expense} />
+        <CurrentVersion expense={expense} />
         <section className="flex flex-col gap-3">
           <h2 className="text-xl font-bold">Evidência</h2>
           {evidence.length === 0 && <p className="text-sm text-muted-foreground">Sem evidência anexada. É opcional: foto da nota ou print da conta ajudam todo mundo a conferir o valor.</p>}
@@ -147,19 +188,16 @@ async function ExpenseContent({ params }: Pick<PageProps<"/roles/[id]/despesas/[
             <Button asChild variant="secondary">
               <Link href={`/roles/${id}/despesas/${expenseId}/editar`}>{expense.splitMethod === "pending" ? "Dividir despesa" : "Corrigir despesa"}</Link>
             </Button>
-            <div className="card-surface p-5">
+            <ActionDialog label="Anular despesa" title="Anular a despesa?" description="A despesa sai das contas de todo mundo e fica no histórico como anulada." variant="destructive">
               <VoidForm outingId={id} expenseId={expenseId} />
-            </div>
+            </ActionDialog>
           </section>
         )}
         <Disputes outingId={id} expenseId={expenseId} disputes={disputes} canChange={expense.canChange} />
         {involved && expense.status === "active" && expense.splitMethod !== "pending" && !disputes.some((dispute) => dispute.status === "open" && dispute.openedBy.id === profile.personId) && (
-          <section className="flex flex-col gap-3">
-            <h2 className="text-xl font-bold">Contestar</h2>
-            <div className="card-surface p-5">
-              <OpenDisputeForm outingId={id} expenseId={expenseId} canOptOut={expense.splitMethod === "equal" && !paidIt} />
-            </div>
-          </section>
+          <ActionDialog label="Contestar a despesa" title="Contestar a despesa" variant="secondary" destructive={false}>
+            <OpenDisputeForm outingId={id} expenseId={expenseId} canOptOut={expense.splitMethod === "equal" && !paidIt} />
+          </ActionDialog>
         )}
         {expense.history.length > 0 && (
           <section className="flex flex-col gap-3">

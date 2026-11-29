@@ -1,10 +1,13 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { haptic } from "@/components/motion/haptics";
+import { Dialog } from "@/components/motion/Overlay";
+import { haptics } from "@/components/motion/tokens";
 import { Button } from "@/components/ui/button";
 import { answerClosingAction, answerOwnershipAction, cancelOwnershipAction, closeOutingAction, leaveOutingAction, offerOwnershipAction, removeParticipantAction, requestClosingAction, type LifecycleState } from "./lifecycle-actions";
 
-/** A button that asks "are you sure?" before running the action, and shows the rule's message when it refuses. */
+/** A button that asks "are you sure?" in a dialog before running the action, and shows the rule's message when it refuses. */
 function ConfirmAction({
   label,
   confirmLabel,
@@ -30,32 +33,30 @@ function ConfirmAction({
     setError(null);
     startTransition(async () => {
       const result = await run();
+      setAsking(false);
       if (result.error) {
         setError(result.error);
-        setAsking(false);
+        haptic(haptics.error);
       }
     });
   }
 
   return (
     <div className="flex flex-col gap-2">
-      {asking ? (
-        <div className="flex flex-col gap-2">
-          <p className="text-sm">{question}</p>
-          <div className="flex gap-2">
-            <Button type="button" size={size} disabled={pending} onClick={confirm}>
-              {confirmLabel}
-            </Button>
-            <Button type="button" size={size} variant="ghost" disabled={pending} onClick={() => setAsking(false)}>
-              Cancelar
-            </Button>
-          </div>
+      <Button type="button" size={size} variant={variant} disabled={disabled} aria-haspopup="dialog" onClick={() => setAsking(true)}>
+        {label}
+      </Button>
+      <Dialog open={asking} onClose={() => !pending && setAsking(false)} title={label} destructive>
+        <p className="text-sm leading-[1.45] text-muted-foreground">{question}</p>
+        <div className="mt-2.5 grid w-full grid-cols-2 gap-2.5">
+          <Button type="button" variant="secondary" className="h-12 text-[15px]" disabled={pending} onClick={() => setAsking(false)}>
+            Cancelar
+          </Button>
+          <Button type="button" variant="hero" className="h-12 text-[15px]" loading={pending} onClick={confirm}>
+            {confirmLabel}
+          </Button>
         </div>
-      ) : (
-        <Button type="button" size={size} variant={variant} disabled={disabled} onClick={() => setAsking(true)}>
-          {label}
-        </Button>
-      )}
+      </Dialog>
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}

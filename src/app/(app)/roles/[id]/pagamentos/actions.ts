@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import QRCode from "qrcode";
 import { DomainError } from "@/domain/domain-error";
 import { parseMoneyToCents } from "@/domain/money";
 import { isUuid } from "@/lib/uuid";
@@ -62,7 +61,8 @@ export async function resolvePaymentAction(_prevState: PaymentFormState, formDat
   });
 }
 
-export type PixRevealState = { error?: string; display?: string; payload?: string; qr?: string };
+/** The page draws the QR code from the "copia e cola" text. */
+export type PixRevealState = { error?: string; display?: string; payload?: string };
 
 export async function revealPixAction(_prevState: PixRevealState, formData: FormData): Promise<PixRevealState> {
   const profile = await getRenderProfile();
@@ -73,7 +73,7 @@ export async function revealPixAction(_prevState: PixRevealState, formData: Form
       String(formData.get("toId") ?? ""),
       Number(formData.get("amountCents")),
     );
-    return { display: pix.display, payload: pix.payload, qr: await QRCode.toDataURL(pix.payload, { margin: 1, width: 240 }) };
+    return { display: pix.display, payload: pix.payload };
   } catch (error) {
     if (error instanceof DomainError) {
       return { error: error.message };

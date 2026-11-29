@@ -1,6 +1,10 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useId, useState } from "react";
+import { haptic } from "@/components/motion/haptics";
+import { Dialog } from "@/components/motion/Overlay";
+import { clearPendingToast, markPendingToast } from "@/components/motion/pending-toast";
+import { haptics } from "@/components/motion/tokens";
 import { Button } from "@/components/ui/button";
 import { inputClass } from "@/components/ui/field-styles";
 import { formatCents } from "@/domain/money";
@@ -12,9 +16,25 @@ const money = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
 
 export function AmnestyForm({ debtorId, debtorName, rows, idempotencyKey }: { debtorId: string; debtorName: string; rows: Row[]; idempotencyKey: string }) {
   const [state, action, pending] = useActionState<AmnestyFormState, FormData>(grantAmnestyAction, {});
+  const [asking, setAsking] = useState(false);
+  const [handled, setHandled] = useState(state);
+  const formId = useId();
+
+  // A refusal closes the dialog and shows the message on the form.
+  if (state !== handled) {
+    setHandled(state);
+    if (state.error) setAsking(false);
+  }
+
+  useEffect(() => {
+    if (state.error) {
+      clearPendingToast();
+      haptic(haptics.error);
+    }
+  }, [state]);
 
   return (
-    <form action={action} className="flex flex-col gap-5">
+    <form id={formId} action={action} onSubmit={() => markPendingToast(`Dívida perdoada. ${debtorName} vai ser avisado(a).`)} className="flex flex-col gap-5">
       <input type="hidden" name="debtorId" value={debtorId} />
       <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
       <ul className="flex flex-col gap-3">
@@ -41,9 +61,22 @@ export function AmnestyForm({ debtorId, debtorName, rows, idempotencyKey }: { de
           {state.error}
         </p>
       )}
-      <Button type="submit" disabled={pending}>
+      <Button type="button" variant="hero" size="lg" aria-haspopup="dialog" onClick={() => setAsking(true)}>
         Perdoar o que marquei
       </Button>
+      <Dialog open={asking} onClose={() => !pending && setAsking(false)} title="Perdoar a dívida?" destructive>
+        <p className="text-sm leading-[1.45] text-muted-foreground">
+          Perdoar não tem volta: o valor sai do que {debtorName} deve a você, fica registrado no histórico e {debtorName} é avisado(a).
+        </p>
+        <div className="mt-2.5 grid w-full grid-cols-2 gap-2.5">
+          <Button type="button" variant="secondary" className="h-12 text-[15px]" disabled={pending} onClick={() => setAsking(false)}>
+            Cancelar
+          </Button>
+          <Button type="submit" form={formId} variant="hero" className="h-12 text-[15px]" loading={pending}>
+            Perdoar
+          </Button>
+        </div>
+      </Dialog>
     </form>
   );
 }

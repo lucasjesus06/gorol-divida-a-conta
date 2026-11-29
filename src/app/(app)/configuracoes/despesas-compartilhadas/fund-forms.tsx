@@ -71,7 +71,7 @@ export function EndFundForm({ fundId }: { fundId: string }) {
     <form action={action} className="flex flex-col gap-2">
       <input type="hidden" name="fundId" value={fundId} />
       <ErrorLine message={state.error} />
-      <Button type="submit" variant="secondary" className="self-start" disabled={pending}>
+      <Button type="submit" variant="destructive" loading={pending}>
         Desfazer a declaração
       </Button>
     </form>

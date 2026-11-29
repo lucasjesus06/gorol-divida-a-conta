@@ -1,0 +1,67 @@
+/* Claiming an item of a bill: a stepper for the quantity and people as chips. */
+.bill-stepper {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  border-radius: 16px;
+  border: 1px solid var(--input);
+  background: var(--background);
+  overflow: hidden;
+}
+.bill-stepper button {
+  width: 40px;
+  height: 100%;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--primary-glow);
+  transition: background .2s, transform .3s var(--motion-spring);
+}
+.bill-stepper button:active {
+  transform: scale(.9);
+  background: color-mix(in oklab, var(--primary) 16%, transparent);
+}
+.bill-stepper input {
+  width: 64px;
+  height: 100%;
+  text-align: center;
+  background: transparent;
+  border: 0;
+  outline: none;
+  font-weight: 700;
+}
+.bill-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 4px 12px 4px 5px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card-elevated);
+  font-weight: 600;
+  cursor: pointer;
+}
+.bill-chip input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.bill-chip:has(input:checked) {
+  border-color: var(--primary-glow);
+  background: color-mix(in oklab, var(--primary) 22%, var(--card-elevated));
+  animation: bill-chip-pop .4s var(--motion-spring);
+}
+.bill-chip:has(input:focus-visible) {
+  outline: 2px solid var(--primary-glow);
+  outline-offset: 2px;
+}
+@keyframes bill-chip-pop {
+  from { transform: scale(.88); }
+  to { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bill-chip:has(input:checked) {
+    animation: none;
+  }
+}

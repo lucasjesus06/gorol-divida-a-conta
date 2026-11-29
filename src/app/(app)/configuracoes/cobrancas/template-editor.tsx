@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { useResultToast } from "@/components/motion/use-result-toast";
 import { Button } from "@/components/ui/button";
 import { MAX_TEMPLATES, MAX_TEMPLATE_LENGTH, renderTemplate, templateVariables } from "@/domain/reminder-message";
 import { saveTemplatesAction, type ChargeActionState } from "./actions";
@@ -15,6 +16,7 @@ const sample = {
 
 export function TemplateEditor({ initial }: { initial: string[] }) {
   const [state, action, pending] = useActionState<ChargeActionState, FormData>(saveTemplatesAction, {});
+  useResultToast(state, (result) => (result.done ? "Textos salvos." : null));
   const [texts, setTexts] = useState(initial);
 
   return (
@@ -53,12 +55,7 @@ export function TemplateEditor({ initial }: { initial: string[] }) {
           {state.error}
         </p>
       )}
-      {state.done && !state.error && (
-        <p role="status" className="text-sm text-muted-foreground">
-          Textos salvos.
-        </p>
-      )}
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" loading={pending}>
         Salvar textos
       </Button>
     </form>

@@ -15,6 +15,8 @@ export function PhotoEditor({ name, photo }: { name: string; photo: { id: string
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  // The photo pops when it changes, not when the screen opens.
+  const [firstPhoto] = useState(photo?.id ?? null);
 
   function send(file: File) {
     setError(null);
@@ -60,7 +62,7 @@ export function PhotoEditor({ name, photo }: { name: string; photo: { id: string
 
   return (
     <div className="flex flex-col items-start gap-4">
-      <Avatar name={name} size="xl" src={photo?.url} />
+      <Avatar key={photo?.id ?? "none"} name={name} size="xl" src={photo?.url} className={(photo?.id ?? null) !== firstPhoto ? "motion-pop" : undefined} />
       <input
         ref={input}
         type="file"
@@ -74,7 +76,7 @@ export function PhotoEditor({ name, photo }: { name: string; photo: { id: string
         }}
       />
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="secondary" disabled={pending} onClick={() => input.current?.click()}>
+        <Button type="button" variant="secondary" loading={pending} onClick={() => input.current?.click()}>
           {pending ? "Enviando…" : photo ? "Trocar foto" : "Escolher foto"}
         </Button>
         {photo && (

@@ -1,0 +1,38 @@
+/* The key type as a segmented choice: the chosen one carries the gradient of the period control. */
+.pix-types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 22px;
+  background: color-mix(in oklab, var(--card) 80%, transparent);
+  border: 1px solid var(--border);
+}
+.pix-type {
+  position: relative;
+  flex: 1 0 auto;
+  min-height: 40px;
+  display: grid;
+  place-items: center;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  transition: color .25s, background .4s var(--motion-spring), box-shadow .3s;
+}
+.pix-type input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.pix-type:has(input:checked) {
+  color: #fff;
+  background: var(--gradient-primary);
+  box-shadow: var(--shadow-glow-sm);
+}
+.pix-type:has(input:focus-visible) {
+  outline: 2px solid var(--primary-glow);
+  outline-offset: 2px;
+}

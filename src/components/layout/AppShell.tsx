@@ -7,6 +7,7 @@ import { Backdrop } from "@/components/layout/Backdrop";
 import { Logo } from "@/components/layout/Logo";
 import { NavLink } from "@/components/layout/NavLink";
 import { NavIndicator } from "@/components/motion/NavIndicator";
+import { PendingToast } from "@/components/motion/PendingToast";
 import { RefreshOnReturn } from "@/components/motion/RefreshOnReturn";
 import { RouteLights } from "@/components/motion/RouteLights";
 import { ServiceWorkerRegistration } from "@/components/layout/ServiceWorkerRegistration";
@@ -120,6 +121,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Backdrop />
       <Suspense fallback={null}>
         <RouteLights />
+        <PendingToast />
       </Suspense>
       <ServiceWorkerRegistration />
       <RefreshOnReturn />

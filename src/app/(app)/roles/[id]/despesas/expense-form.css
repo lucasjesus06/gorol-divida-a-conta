@@ -1,0 +1,76 @@
+/* The expense form: the amount big and people as chips (the language of the "Novo rolê" sheet). */
+.expense-amount {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.expense-amount-field {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  border-bottom: 1px solid var(--input);
+  padding-bottom: 6px;
+  transition: border-color .2s;
+}
+.expense-amount-field:focus-within {
+  border-color: var(--primary-glow);
+}
+.expense-amount-field > span {
+  font-size: 24px;
+  font-weight: 800;
+  color: color-mix(in oklab, var(--foreground) 45%, transparent);
+}
+.expense-amount-field input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  outline: none;
+  font-size: 50px;
+  font-weight: 800;
+  letter-spacing: -.035em;
+  font-variant-numeric: tabular-nums;
+}
+.expense-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.expense-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px 14px 4px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card-elevated);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color .2s, background .2s;
+}
+.expense-chip input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.expense-chip:has(input:checked) {
+  border-color: var(--primary-glow);
+  background: color-mix(in oklab, var(--primary) 22%, var(--card-elevated));
+  animation: expense-chip-pop .4s var(--motion-spring);
+}
+.expense-chip:has(input:focus-visible) {
+  outline: 2px solid var(--primary-glow);
+  outline-offset: 2px;
+}
+@keyframes expense-chip-pop {
+  from { transform: scale(.92); }
+  to { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .expense-chip:has(input:checked) {
+    animation: none;
+  }
+}

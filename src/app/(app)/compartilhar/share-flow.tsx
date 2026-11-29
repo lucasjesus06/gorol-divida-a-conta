@@ -11,6 +11,7 @@ import { formatCents } from "@/domain/money";
 import { validateDocument } from "@/domain/shared-document";
 import { savePendingDocument, takePendingDocument } from "@/lib/pending-document";
 import { createOutingForNoteAction } from "./actions";
+import "./share-flow.css";
 
 type Awaiting = { id: string; outingId: string; outingName: string; toName: string; amountCents: number };
 type Outing = { id: string; name: string };
@@ -124,16 +125,21 @@ export function ShareFlow({
           const dropped = event.dataTransfer.files[0];
           if (dropped) void accept(dropped);
         }}
-        className={`card-surface flex flex-col items-start gap-3 border-2 border-dashed p-6 ${dragging ? "border-primary-glow" : "border-border"}`}
+        className={`share-drop ${dragging ? "share-drop-over" : ""} ${file ? "share-drop-done" : ""}`}
       >
         {file ? (
-          <p className="text-sm">
-            <span className="font-semibold">{file.name}</span> · {formatFileSize(file.size)}
+          <p className="flex items-center gap-2.5 text-sm">
+            <svg viewBox="0 0 66 66" aria-hidden className="share-check">
+              <path d="M14 33 L27 46 L52 19" />
+            </svg>
+            <span>
+              <span className="font-semibold">{file.name}</span> · {formatFileSize(file.size)}
+            </span>
           </p>
         ) : (
           <p className="text-sm text-muted-foreground">Foto, print ou PDF de um comprovante ou de uma nota. No computador, arraste o arquivo para cá.</p>
         )}
-        <Button type="button" variant={file ? "secondary" : "default"} onClick={() => picker.current?.click()}>
+        <Button type="button" variant={file ? "secondary" : "hero"} size="lg" onClick={() => picker.current?.click()}>
           {file ? "Trocar o documento" : "Enviar documento"}
         </Button>
         {error && (
@@ -146,13 +152,25 @@ export function ShareFlow({
       {file && !onlyNote && (
         <section className="flex flex-col gap-3">
           <h2 className="text-xl font-bold">O que é este documento?</h2>
-          <div className="grid grid-cols-2 gap-2">
-            <Button type="button" variant={destination === "receipt" ? "default" : "secondary"} onClick={() => setDestination("receipt")}>
-              Comprovante de pagamento
-            </Button>
-            <Button type="button" variant={destination === "bill" ? "default" : "secondary"} onClick={() => setDestination("bill")}>
-              Nota para abrir conta
-            </Button>
+          <div role="radiogroup" aria-label="O que é este documento?" className="grid grid-cols-2 gap-2">
+            {(
+              [
+                ["receipt", "Comprovante de pagamento", "Pix que você já declarou"],
+                ["bill", "Nota para abrir conta", "Cupom, NFC-e ou maquininha"],
+              ] as const
+            ).map(([value, label, hint]) => (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={destination === value}
+                className="motion-press flex flex-col gap-0.5 rounded-[18px] border border-input p-3 text-left aria-checked:border-primary-glow aria-checked:bg-primary/15"
+                onClick={() => setDestination(value)}
+              >
+                <span className="text-sm font-bold">{label}</span>
+                <small className="text-[11.5px] text-muted-foreground">{hint}</small>
+              </button>
+            ))}
           </div>
         </section>
       )}

@@ -1,7 +1,9 @@
 "use client";
 
 import { startTransition, useActionState, useEffect, useState } from "react";
+import { Avatar } from "@/components/common/Avatar";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { inputClass } from "@/components/ui/field-styles";
 import {
   approveRequestAction,
@@ -29,13 +31,17 @@ export function RequestCard({ request }: { request: PendingRequest }) {
   const [approved, approve, approving] = useActionState<AdminActionState, FormData>(approveRequestAction, {});
   const [rejected, reject, rejecting] = useActionState<AdminActionState, FormData>(rejectRequestAction, {});
   const error = approved.error ?? rejected.error;
+  const leaving = (approving || rejecting) && !error;
 
   return (
-    <li className="card-surface flex flex-col gap-3 p-4">
-      <div>
-        <p className="font-semibold">{request.name}</p>
-        <p className="text-sm text-muted-foreground">{request.email}</p>
-        <p className="text-sm text-muted-foreground">{request.phone}</p>
+    <li className={cn("card-surface flex flex-col gap-3 p-4", leaving && "motion-leave")}>
+      <div className="flex items-center gap-3">
+        <Avatar name={request.name} size="sm" className="ring-0" />
+        <div className="min-w-0">
+          <p className="font-semibold">{request.name}</p>
+          <p className="truncate text-sm text-muted-foreground">{request.email}</p>
+          <p className="text-sm text-muted-foreground">{request.phone}</p>
+        </div>
       </div>
       {error && (
         <p role="alert" className="text-sm text-destructive">
@@ -45,7 +51,7 @@ export function RequestCard({ request }: { request: PendingRequest }) {
       <div className="flex flex-col gap-2">
         <form action={approve}>
           <input type="hidden" name="id" value={request.id} />
-          <Button type="submit" className="w-full" disabled={approving || rejecting}>
+          <Button type="submit" variant="hero" className="w-full" disabled={approving || rejecting}>
             Aprovar
           </Button>
         </form>

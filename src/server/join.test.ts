@@ -72,11 +72,12 @@ describe("link do rolê", () => {
     expect(await join.getActiveJoinLink(lucas.personId, outingId)).toBeNull();
   });
 
-  it("a tela de entrada mostra só o nome do rolê e os nomes ainda livres, sem telefone", async () => {
+  it("a tela de entrada mostra só o nome e o ícone do rolê e os nomes ainda livres, sem telefone", async () => {
     const token = await join.createJoinLink(lucas.personId, outingId);
     const page = await join.getJoinPage(token);
     expect(page).toEqual({
       outingName: "Churrasco",
+      icon: { emoji: null, color: "violet", shine: false },
       participants: [
         { id: expect.any(String), displayName: "Bia" },
         { id: expect.any(String), displayName: "Caio" },

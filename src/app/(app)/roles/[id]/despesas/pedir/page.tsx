@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ListSkeleton } from "@/components/common/ListSkeleton";
-import { PageHeader } from "@/components/layout/PageHeader";
+import { SheetPage } from "@/components/motion/SheetPage";
 import { DomainError } from "@/domain/domain-error";
 import { formatCents } from "@/domain/money";
 import { isUuid } from "@/lib/uuid";
@@ -39,32 +39,26 @@ async function RequestPayer({ params }: Pick<PageProps<"/roles/[id]/despesas/ped
   const withMe = people.map((person) => ({ ...person, isPayer: person.isPayer || person.personId === profile.personId }));
 
   return (
-    <>
-      <PageHeader
-        title="Pedir para virar pagante"
-        description="Conte o que você pagou e como dividir. O dono do rolê decide, e se aprovar você passa a ser pagante."
-        backHref={`/roles/${id}?visao=despesas`}
-      />
-      <div className="card-surface p-6">
-        {alreadyPayer ? (
-          <p className="text-sm">Você já é pagante: registre a despesa direto.</p>
-        ) : (
-          <ExpenseForm
-            cancelHref={`/roles/${id}?visao=despesas`}
-            outingId={id}
-            me={profile.personId}
-            idempotencyKey={crypto.randomUUID()}
-            intent="request"
-            targetExpenses={expenses
-              .filter((expense) => expense.status === "active")
-              .map((expense) => ({ id: expense.id, label: `${expense.description} (${formatCents(expense.totalCents)})` }))}
-            people={withMe}
-            itemHistory={itemHistory}
-            defaults={{ description: "", total: "", date: today, method: "equal", payers: {}, shares: {} }}
-          />
-        )}
-      </div>
-    </>
+    <SheetPage title="Pedir para virar pagante" closeHref={`/roles/${id}?visao=despesas`}>
+      <p className="text-center text-sm leading-[1.45] text-muted-foreground">Conte o que você pagou e como dividir. O dono do rolê decide, e se aprovar você passa a ser pagante.</p>
+      {alreadyPayer ? (
+        <p className="text-sm">Você já é pagante: registre a despesa direto.</p>
+      ) : (
+        <ExpenseForm
+          cancelHref={`/roles/${id}?visao=despesas`}
+          outingId={id}
+          me={profile.personId}
+          idempotencyKey={crypto.randomUUID()}
+          intent="request"
+          targetExpenses={expenses
+            .filter((expense) => expense.status === "active")
+            .map((expense) => ({ id: expense.id, label: `${expense.description} (${formatCents(expense.totalCents)})` }))}
+          people={withMe}
+          itemHistory={itemHistory}
+          defaults={{ description: "", total: "", date: today, method: "equal", payers: {}, shares: {} }}
+        />
+      )}
+    </SheetPage>
   );
 }
 

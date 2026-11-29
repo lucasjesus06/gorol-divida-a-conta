@@ -3,10 +3,10 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { getRenderProfile } from "@/server/auth";
 import { listNotifications } from "@/server/push";
-import { markAllReadAction, openNotificationAction } from "./actions";
+import { markAllReadAction } from "./actions";
+import { NoticeList } from "./notice-list";
 
 export const metadata: Metadata = {
   title: "Avisos · GoRolê",
@@ -20,7 +20,7 @@ async function NotificationList() {
 
   if (notices.length === 0) {
     return (
-      <div className="card-surface flex flex-col items-center gap-2 p-8 text-center">
+      <div className="flex flex-col items-center gap-2 rounded-[26px] border border-dashed border-primary-glow/40 bg-primary/8 p-8 text-center">
         <Bell className="size-8 text-muted-foreground" />
         <p className="font-semibold">Nenhum aviso por enquanto</p>
         <p className="text-sm text-muted-foreground">Pedidos para entrar no rolê e pagamentos a confirmar aparecem aqui.</p>
@@ -38,28 +38,7 @@ async function NotificationList() {
           </Button>
         </form>
       )}
-      <ul className="flex flex-col gap-2">
-        {notices.map((notice) => (
-          <li key={notice.id}>
-            <form action={openNotificationAction}>
-              <input type="hidden" name="id" value={notice.id} />
-              <button
-                type="submit"
-                className={cn(
-                  "card-surface flex w-full flex-col gap-1 p-4 text-left transition-colors hover:bg-accent/40",
-                  notice.readAt === null && "border-primary-glow",
-                )}
-              >
-                <span className="flex items-center justify-between gap-3">
-                  <span className="font-semibold">{notice.title}</span>
-                  <span className="shrink-0 text-xs text-muted-foreground">{dateFormat.format(notice.createdAt)}</span>
-                </span>
-                <span className="text-sm text-muted-foreground">{notice.body}</span>
-              </button>
-            </form>
-          </li>
-        ))}
-      </ul>
+      <NoticeList notices={notices.map((notice) => ({ id: notice.id, title: notice.title, body: notice.body, when: dateFormat.format(notice.createdAt), unread: notice.readAt === null }))} />
     </div>
   );
 }
