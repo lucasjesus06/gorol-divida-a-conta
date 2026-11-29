@@ -56,7 +56,7 @@ export function NewOutingSheet({ startOpen = false, closeHref }: { startOpen?: b
         + Novo rolê
       </Button>
       <Sheet open={open} onClose={close} title="Novo rolê" leaving={Boolean(created)}>
-        <form action={action} className="ov-contents">
+        <form action={action} className="ov-contents new-outing-form">
           <div className="new-outing-preview">
             <div className="new-outing-float">
               {created ? (
