@@ -40,7 +40,7 @@ beforeEach(() => {
 
 describe("requestPayerAction", () => {
   it("envia o pedido em nome de quem está logado e volta para as despesas", async () => {
-    await expect(actions.requestPayerAction({}, form({ ...valid, targetExpenseId: "e1" }))).rejects.toThrow(`REDIRECT:/roles/${outingId}?visao=despesas`);
+    await expect(actions.requestPayerAction({}, form({ ...valid, targetExpenseId: "e1" }))).rejects.toThrow(`REDIRECT:/roles/${outingId}`);
     expect(requests.createPayerRequest).toHaveBeenCalledWith("p1", outingId, {
       input: expect.objectContaining({ description: "Uber", totalCents: 6000 }),
       targetExpenseId: "e1",

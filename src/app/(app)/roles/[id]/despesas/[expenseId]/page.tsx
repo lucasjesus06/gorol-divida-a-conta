@@ -171,7 +171,7 @@ async function ExpenseContent({ params }: Pick<PageProps<"/roles/[id]/despesas/[
 
   return (
     <>
-      <PageHeader title={`${iconFor(expense.description) ?? ""} ${expense.description}`.trim()} backHref={`/roles/${id}?visao=despesas`} />
+      <PageHeader title={`${iconFor(expense.description) ?? ""} ${expense.description}`.trim()} backHref={`/roles/${id}`} />
       <div className="flex flex-col gap-8">
         <CurrentVersion expense={expense} />
         <section className="flex flex-col gap-3">

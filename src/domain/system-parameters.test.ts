@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_REMINDER_POLICY } from "./charge-reminder";
-import { parameterCatalog, parameterDefinition, reminderPolicyFrom, resolveParameters, validateParameterValue } from "./system-parameters";
+import { formatParameterValue, parameterCatalog, parameterDefinition, reminderPolicyFrom, resolveParameters, validateParameterValue } from "./system-parameters";
 
 describe("catálogo", () => {
   it("todo padrão está dentro dos próprios limites, e as chaves não se repetem", () => {
@@ -15,6 +15,17 @@ describe("catálogo", () => {
     const start = parameterDefinition("reminder.window_start_hour");
     const end = parameterDefinition("reminder.window_end_hour");
     expect(start.max).toBeLessThan(end.min);
+  });
+
+  it("o padrão de um parâmetro de escolha é uma das opções", () => {
+    for (const definition of parameterCatalog.filter((candidate) => candidate.options)) {
+      expect(definition.options!.map((option) => option.value), definition.key).toContain(definition.default);
+    }
+  });
+
+  it("um valor aparece como a opção ou com a unidade", () => {
+    expect(formatParameterValue(parameterDefinition("outing.default_split"), 1)).toBe("Por valores");
+    expect(formatParameterValue(parameterDefinition("closing.vote_days"), 3)).toBe("3 dias");
   });
 
   it("parâmetro desconhecido é recusado", () => {
@@ -38,6 +49,12 @@ describe("validateParameterValue", () => {
   it("zero pausas é permitido e desliga as pausas", () => {
     expect(validateParameterValue("reminder.max_pauses", 0)).toBe(0);
   });
+
+  it("um parâmetro de escolha só aceita as próprias opções", () => {
+    expect(validateParameterValue("outing.service_fee_percent", 10)).toBe(10);
+    expect(() => validateParameterValue("outing.service_fee_percent", 12)).toThrow("escolha Sem taxa, 10% ou 13%");
+    expect(() => validateParameterValue("outing.default_split", 2)).toThrow("escolha Por igual ou Por valores");
+  });
 });
 
 describe("resolveParameters", () => {
@@ -51,6 +68,10 @@ describe("resolveParameters", () => {
     const values = resolveParameters({ "closing.vote_days": 5, "dispute.window_days": 9999 });
     expect(values["closing.vote_days"]).toBe(5);
     expect(values["dispute.window_days"]).toBe(7);
+  });
+
+  it("uma opção que não existe guardada é ignorada", () => {
+    expect(resolveParameters({ "outing.service_fee_percent": 12 })["outing.service_fee_percent"]).toBe(0);
   });
 });
 

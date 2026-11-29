@@ -23,7 +23,7 @@ export const metadata: Metadata = {
 
 const dateFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "America/Sao_Paulo" });
 const payLink = (outingId: string, otherId: string, cents: number) =>
-  `/roles/${outingId}?visao=pagamentos&para=${otherId}&valor=${(Math.abs(cents) / 100).toFixed(2).replace(".", ",")}`;
+  `/roles/${outingId}?visao=divisao&para=${otherId}&valor=${(Math.abs(cents) / 100).toFixed(2).replace(".", ",")}`;
 
 async function Detail({ params }: Pick<PageProps<"/resumo/[personId]">, "params">) {
   const { personId: otherId } = await params;
@@ -86,7 +86,7 @@ async function Detail({ params }: Pick<PageProps<"/resumo/[personId]">, "params"
               <li key={item.outingId} className="card-surface flex items-center justify-between gap-3 p-4">
                 <OutingIcon icon={icons.get(item.outingId) ?? DEFAULT_OUTING_ICON} name={item.outingName} size={40} />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <Link href={`/roles/${item.outingId}?visao=acertos`} className="truncate font-semibold hover:underline">
+                  <Link href={`/roles/${item.outingId}?visao=divisao`} className="truncate font-semibold hover:underline">
                     {item.outingName}
                   </Link>
                   <span className="text-xs text-muted-foreground">{item.netCents < 0 ? "Você deve neste rolê" : "Deve a você neste rolê"}</span>

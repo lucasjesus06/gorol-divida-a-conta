@@ -29,8 +29,8 @@ beforeEach(() => {
 });
 
 describe("declarePaymentAction", () => {
-  it("declara em nome de quem está logado, com o valor em centavos", async () => {
-    expect(await actions.declarePaymentAction({}, form({ outingId, toId: "p2", amount: "25,50", idempotencyKey: "k" }))).toEqual({ done: true });
+  it("declara em nome de quem está logado, com o valor em centavos, e devolve o pagamento para o comprovante ir junto", async () => {
+    expect(await actions.declarePaymentAction({}, form({ outingId, toId: "p2", amount: "25,50", idempotencyKey: "k" }))).toEqual({ done: true, paymentId: "pay1" });
     expect(payments.declarePayment).toHaveBeenCalledWith("p1", outingId, { toId: "p2", amountCents: 2550, onBehalfOfId: undefined, idempotencyKey: "k" });
   });
 

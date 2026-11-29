@@ -39,13 +39,13 @@ async function RequestPayer({ params }: Pick<PageProps<"/roles/[id]/despesas/ped
   const withMe = people.map((person) => ({ ...person, isPayer: person.isPayer || person.personId === profile.personId }));
 
   return (
-    <SheetPage title="Pedir para virar pagante" closeHref={`/roles/${id}?visao=despesas`}>
+    <SheetPage title="Pedir para virar pagante" closeHref={`/roles/${id}`}>
       <p className="text-center text-sm leading-[1.45] text-muted-foreground">Conte o que você pagou e como dividir. O dono do rolê decide, e se aprovar você passa a ser pagante.</p>
       {alreadyPayer ? (
         <p className="text-sm">Você já é pagante: registre a despesa direto.</p>
       ) : (
         <ExpenseForm
-          cancelHref={`/roles/${id}?visao=despesas`}
+          cancelHref={`/roles/${id}`}
           outingId={id}
           me={profile.personId}
           idempotencyKey={crypto.randomUUID()}

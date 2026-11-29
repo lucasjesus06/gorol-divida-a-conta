@@ -71,7 +71,7 @@ export async function saveExpenseListAction(_prevState: ExpenseFormState, formDa
     return failure;
   }
   revalidatePath(`/roles/${outingId}`);
-  redirect(`/roles/${outingId}?visao=despesas`);
+  redirect(`/roles/${outingId}`);
 }
 
 export async function voidExpenseAction(_prevState: ExpenseFormState, formData: FormData): Promise<ExpenseFormState> {
@@ -85,7 +85,7 @@ export async function voidExpenseAction(_prevState: ExpenseFormState, formData: 
     return failure;
   }
   revalidatePath(`/roles/${outingId}`);
-  redirect(`/roles/${outingId}?visao=despesas`);
+  redirect(`/roles/${outingId}`);
 }
 
 export async function declarePayerAction(_prevState: ExpenseFormState, formData: FormData): Promise<ExpenseFormState> {
@@ -113,7 +113,7 @@ export async function requestPayerAction(_prevState: ExpenseFormState, formData:
     return failure;
   }
   revalidatePath(`/roles/${outingId}`);
-  redirect(`/roles/${outingId}?visao=despesas`);
+  redirect(`/roles/${outingId}`);
 }
 
 export async function decidePayerRequestAction(_prevState: ExpenseFormState, formData: FormData): Promise<ExpenseFormState> {

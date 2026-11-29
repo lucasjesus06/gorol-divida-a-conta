@@ -5,7 +5,6 @@ import { Avatar } from "@/components/common/Avatar";
 import { haptic } from "@/components/motion/haptics";
 import { Sheet } from "@/components/motion/Overlay";
 import { haptics } from "@/components/motion/tokens";
-import { ActionRow } from "@/components/outing/ActionRow";
 import { Button } from "@/components/ui/button";
 import { maskPhone, phoneDigits } from "@/lib/phone-mask";
 import { cn } from "@/lib/utils";
@@ -144,16 +143,5 @@ export function ParticipantsSheet({ outingId, names, open, onClose }: { outingId
         </div>
       </form>
     </Sheet>
-  );
-}
-
-/** The "Adicionar participantes" row of the Participantes view, with its sheet. */
-export function AddParticipantsRow({ outingId, names }: { outingId: string; names: string[] }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <ActionRow icon="👥" title="Adicionar participantes" description="Nome e telefone de cada um" onClick={() => setOpen(true)} />
-      <ParticipantsSheet outingId={outingId} names={names} open={open} onClose={() => setOpen(false)} />
-    </>
   );
 }

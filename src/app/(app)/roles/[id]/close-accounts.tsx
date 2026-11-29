@@ -55,7 +55,7 @@ function useScene(outingId: string, data: SceneData) {
       onDone={onDone}
       onClose={() => {
         setPlaying(false);
-        router.push(`/roles/${outingId}?visao=acertos`, { scroll: false });
+        router.push(`/roles/${outingId}?visao=divisao`, { scroll: false });
       }}
     />
   );
@@ -78,7 +78,7 @@ export function CloseAccountsButton({ outingId, name, icon, data }: { outingId: 
         aria-haspopup="dialog"
         onClick={() => {
           haptic(haptics.touch);
-          if (seen(outingId, version)) router.push(`/roles/${outingId}?visao=acertos`, { scroll: false });
+          if (seen(outingId, version)) router.push(`/roles/${outingId}?visao=divisao`, { scroll: false });
           else setAsking(true);
         }}
       >

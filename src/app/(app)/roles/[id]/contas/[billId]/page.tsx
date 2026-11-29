@@ -51,7 +51,7 @@ async function BillContent({ params }: Pick<PageProps<"/roles/[id]/contas/[billI
 
   return (
     <>
-      <PageHeader title={bill.description} backHref={`/roles/${id}?visao=despesas`} actions={<Pill>{statusLabels[bill.status]}</Pill>} />
+      <PageHeader title={bill.description} backHref={`/roles/${id}`} actions={<Pill>{statusLabels[bill.status]}</Pill>} />
       <div className="flex flex-col gap-8">
         <p className="text-sm text-muted-foreground">
           {formatCents(bill.totalCents)} no total
