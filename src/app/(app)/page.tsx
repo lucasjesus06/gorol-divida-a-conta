@@ -92,7 +92,8 @@ async function Dashboard() {
         </section>
       )}
 
-      {identity?.kind === "account" && (!completion.hasPhoto || !completion.hasNickname) && (
+      {/* The photo completes the registration; the nickname is optional (empty is the first name) and only suggested. */}
+      {identity?.kind === "account" && !completion.hasPhoto && (
         <CompleteProfileCard missing={[...(!completion.hasPhoto ? (["foto"] as const) : []), ...(!completion.hasNickname ? (["apelido"] as const) : [])]} />
       )}
 

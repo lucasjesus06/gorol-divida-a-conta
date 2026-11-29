@@ -39,7 +39,8 @@ export async function requestUploadAction(input: {
   }
 }
 
-export async function confirmUploadAction(fileId: string, revalidate: string): Promise<FileActionResult> {
+/** `scope` "layout" refreshes every screen under the path: a profile photo shows in the menu and on the start screen. */
+export async function confirmUploadAction(fileId: string, revalidate: string, scope?: "layout"): Promise<FileActionResult> {
   const profile = await getRenderProfile();
   try {
     if (!isUuid(fileId)) {
@@ -50,7 +51,7 @@ export async function confirmUploadAction(fileId: string, revalidate: string): P
     return { error: message(error) };
   }
   if (revalidate.startsWith("/")) {
-    revalidatePath(revalidate);
+    revalidatePath(revalidate, scope);
   }
   return {};
 }
@@ -67,7 +68,7 @@ export async function openFileAction(fileId: string): Promise<FileActionResult> 
   }
 }
 
-export async function removeFileAction(fileId: string, revalidate: string): Promise<FileActionResult> {
+export async function removeFileAction(fileId: string, revalidate: string, scope?: "layout"): Promise<FileActionResult> {
   const profile = await getRenderProfile();
   try {
     if (!isUuid(fileId)) {
@@ -78,7 +79,7 @@ export async function removeFileAction(fileId: string, revalidate: string): Prom
     return { error: message(error) };
   }
   if (revalidate.startsWith("/")) {
-    revalidatePath(revalidate);
+    revalidatePath(revalidate, scope);
   }
   return {};
 }
