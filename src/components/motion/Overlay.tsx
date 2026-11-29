@@ -103,6 +103,28 @@ function Overlay({ open, onClose, onClosed, title, children, variant, className,
     };
   }, [phase, hydrated]);
 
+  // iPhone: the keyboard covers the bottom of the screen without shrinking it, so the sheet goes up by the part the
+  // keyboard covers and the field being typed in is brought into view.
+  useEffect(() => {
+    const element = dialog.current;
+    const viewport = window.visualViewport;
+    if (phase !== "open" || variant !== "sheet" || !element || !viewport) return;
+    const follow = () => {
+      const covered = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+      element.style.setProperty("--keyboard", `${covered}px`);
+      element.style.setProperty("--visible-height", `${viewport.height}px`);
+      const field = document.activeElement;
+      if (covered > 0 && field instanceof HTMLElement && element.contains(field)) field.scrollIntoView({ block: "center" });
+    };
+    follow();
+    viewport.addEventListener("resize", follow);
+    viewport.addEventListener("scroll", follow);
+    return () => {
+      viewport.removeEventListener("resize", follow);
+      viewport.removeEventListener("scroll", follow);
+    };
+  }, [phase, variant, hydrated]);
+
   useEffect(() => {
     if (phase !== "closing") {
       return;
