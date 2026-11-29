@@ -31,7 +31,7 @@ async function NewExpense({ params }: Pick<PageProps<"/roles/[id]/despesas/nova"
     }
     throw error;
   }
-  const [settings, itemHistory] = await Promise.all([getEffectiveSettings(id), listItemHistory(profile.personId)]);
+  const [settings, itemHistory] = await Promise.all([getEffectiveSettings(), listItemHistory(profile.personId)]);
   const canRegister = people.find((person) => person.personId === profile.personId)?.isPayer === true;
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
 

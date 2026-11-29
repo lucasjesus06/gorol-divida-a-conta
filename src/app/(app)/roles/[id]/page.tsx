@@ -24,8 +24,7 @@ import { getCloseBlockers } from "@/server/outing-lifecycle";
 import type { Blocker } from "@/domain/outing-closing";
 import { getClosingVote, type ClosingVoteView } from "@/server/closing-votes";
 import { CLOSING_VOTE_DAYS } from "@/domain/closing-vote";
-import { getEffectiveSettings, getOutingSettings, type OutingSettingsView } from "@/server/outing-settings";
-import { SettingsForm } from "./settings-form";
+import { getEffectiveSettings } from "@/server/outing-settings";
 import { ClosingVoteAnswer, CloseOutingButton, LeaveOutingButton, OfferOwnershipButton, OwnershipOffer, RemoveParticipantButton, RequestClosingButton } from "./lifecycle-controls";
 import { getOwnershipState } from "@/server/ownership";
 import { getPhotoUrls, listFiles, type FileView } from "@/server/files";
@@ -51,7 +50,7 @@ export const metadata: Metadata = {
 const kindLabels = { event: "Pontual", recurring: "Recorrente" } as const;
 const dateFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
 
-type View = "resumo" | "despesas" | "acertos" | "pagamentos" | "participantes" | "convite" | "ajustes";
+type View = "resumo" | "despesas" | "acertos" | "pagamentos" | "participantes" | "convite";
 
 function parseView(value: string | string[] | undefined, isAdmin: boolean): View {
   if (value === "participantes") return "participantes";
@@ -59,7 +58,6 @@ function parseView(value: string | string[] | undefined, isAdmin: boolean): View
   if (value === "pagamentos") return "pagamentos";
   if (value === "acertos") return "acertos";
   if (value === "convite" && isAdmin) return "convite";
-  if (value === "ajustes" && isAdmin) return "ajustes";
   return "resumo";
 }
 
@@ -70,7 +68,7 @@ function Tabs({ outingId, view, isAdmin }: { outingId: string; view: View; isAdm
     { view: "acertos", label: "Acertos" },
     { view: "pagamentos", label: "Pagamentos" },
     { view: "participantes", label: "Participantes" },
-    ...(isAdmin ? [{ view: "convite" as const, label: "Convite" }, { view: "ajustes" as const, label: "Ajustes" }] : []),
+    ...(isAdmin ? [{ view: "convite" as const, label: "Convite" }] : []),
   ];
 
   return (
@@ -691,7 +689,7 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
   const view = parseView(query.visao, isAdmin);
   const needsSettings = view === "resumo" || view === "acertos";
   // Everything the view needs is read together; the vote is settled in the same round because it can close the outing.
-  const [joinRequests, expenses, people, payerRequests, bills, payments, balances, closingVote, effective, outingSettings, photos] = await Promise.all([
+  const [joinRequests, expenses, people, payerRequests, bills, payments, balances, closingVote, effective, photos] = await Promise.all([
     isAdmin && view === "resumo" ? listJoinRequests(profile.personId, id) : [],
     view === "resumo" || view === "despesas" || view === "acertos" ? listExpenses(profile.personId, id) : [],
     listPayers(profile.personId, id),
@@ -700,8 +698,7 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
     view === "pagamentos" || view === "resumo" ? listPayments(profile.personId, id) : [],
     view === "acertos" || view === "resumo" ? getOutingBalances(profile.personId, id) : null,
     view === "resumo" ? getClosingVote(profile.personId, id) : null,
-    needsSettings ? getEffectiveSettings(id) : null,
-    view === "ajustes" && isAdmin ? getOutingSettings(profile.personId, id) : null,
+    needsSettings ? getEffectiveSettings() : null,
     view === "participantes" ? getPhotoUrls(profile.personId, outing.participants.map((participant) => participant.personId)) : new Map<string, string>(),
   ]);
   const [closeBlockers, receipts, partnerId, ownership, joinLink] = await Promise.all([
@@ -740,7 +737,6 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
       )}
       {view === "participantes" && <Participants outing={outing} payerIds={payerIds} photos={photos} candidates={new Set(ownership.candidates)} />}
       {view === "convite" && <Invite outing={outing} personId={profile.personId} />}
-      {view === "ajustes" && outingSettings && <SettingsForm outingId={outing.id} view={outingSettings as OutingSettingsView} />}
       {outing.status === "active" && (
         <>
           <div aria-hidden className="h-[120px]" />

@@ -15,8 +15,12 @@ export type ParameterRowItem = {
   unit: string;
   value: number;
   defaultValue: number;
+  /** The default as it reads: the option's label, or the number with its unit. */
+  defaultText: string;
   min: number;
   max: number;
+  /** A choice is shown as buttons with these labels instead of a number field. */
+  options?: readonly { value: number; label: string }[];
   isDefault: boolean;
 };
 
@@ -44,19 +48,40 @@ export function ParameterRow({ item }: { item: ParameterRowItem }) {
         <p className="font-semibold">{item.label}</p>
         <p className="text-sm text-muted-foreground">{item.description}</p>
         <p className="text-xs text-muted-foreground">
-          Entre {item.min} e {item.max} {item.unit} · padrão {item.defaultValue}
+          {item.options ? "" : `Entre ${item.min} e ${item.max} ${item.unit} · `}padrão {item.defaultText}
           {item.isDefault ? "" : " · alterado"}
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <input
-          aria-label={item.label}
-          inputMode="numeric"
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          className={`${inputClass} max-w-28`}
-        />
-        <span className="text-sm text-muted-foreground">{item.unit}</span>
+        {item.options ? (
+          <div role="radiogroup" aria-label={item.label} className="flex flex-wrap gap-2">
+            {item.options.map((option) => (
+              <Button
+                key={option.value}
+                type="button"
+                size="sm"
+                role="radio"
+                aria-checked={text === String(option.value)}
+                variant={text === String(option.value) ? "default" : "outline"}
+                disabled={pending}
+                onClick={() => setText(String(option.value))}
+              >
+                {option.label}
+              </Button>
+            ))}
+          </div>
+        ) : (
+          <>
+            <input
+              aria-label={item.label}
+              inputMode="numeric"
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              className={`${inputClass} max-w-28`}
+            />
+            <span className="text-sm text-muted-foreground">{item.unit}</span>
+          </>
+        )}
         <Button type="button" size="sm" variant="secondary" disabled={pending || !changed} aria-haspopup="dialog" onClick={() => setAsking(true)}>
           Salvar
         </Button>

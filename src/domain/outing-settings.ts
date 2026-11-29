@@ -1,34 +1,18 @@
-import { DomainError } from "./domain-error";
 import type { Cents } from "./money";
-import { validateParameterValue, type ParameterValues } from "./system-parameters";
+import type { ParameterValues } from "./system-parameters";
 
+/** The order is the stored number of the "outing.default_split" parameter. */
 export const splitDefaults = ["equal", "exact"] as const;
 export type SplitDefault = (typeof splitDefaults)[number];
 
+/** The order is the stored number of the "outing.suggested_route" parameter. */
 export const routeDefaults = ["smart", "manual"] as const;
 export type RouteDefault = (typeof routeDefaults)[number];
 
 export const serviceFeeOptions = [0, 10, 13] as const;
 export type ServiceFeePercent = (typeof serviceFeeOptions)[number];
 
-/** What the owner chose for one outing; null means "use the default". */
-export type OutingSettingsInput = {
-  voteDays: number | null;
-  disputeWindowDays: number | null;
-  defaultSplit: SplitDefault | null;
-  suggestedRoute: RouteDefault | null;
-  serviceFeePercent: ServiceFeePercent | null;
-};
-
-export const NO_OVERRIDES: OutingSettingsInput = {
-  voteDays: null,
-  disputeWindowDays: null,
-  defaultSplit: null,
-  suggestedRoute: null,
-  serviceFeePercent: null,
-};
-
-/** What is in force for the outing once the defaults fill what the owner left empty. */
+/** The rules that guide every outing. */
 export type EffectiveOutingSettings = {
   voteDays: number;
   disputeWindowDays: number;
@@ -37,32 +21,18 @@ export type EffectiveOutingSettings = {
   serviceFeePercent: ServiceFeePercent;
 };
 
-function oneOf<T extends number | string>(value: T | null, options: readonly T[], message: string): T | null {
-  if (value !== null && !options.includes(value)) {
-    throw new DomainError("outing_setting_invalid", message);
-  }
-  return value;
-}
-
-/** The owner's values must respect the limits the super admin set for the system, and the fixed options. */
-export function validateOutingSettings(input: OutingSettingsInput): OutingSettingsInput {
+/**
+ * Every outing follows the system parameters the super admin sets. The choices an owner once made for one
+ * outing (the old "Ajustes" tab) are kept in the database but no longer read.
+ */
+export function effectiveOutingSettings(system: ParameterValues): EffectiveOutingSettings {
+  const fee = system["outing.service_fee_percent"];
   return {
-    voteDays: input.voteDays === null ? null : validateParameterValue("closing.vote_days", input.voteDays),
-    disputeWindowDays: input.disputeWindowDays === null ? null : validateParameterValue("dispute.window_days", input.disputeWindowDays),
-    defaultSplit: oneOf(input.defaultSplit, splitDefaults, "Escolha a divisão por igual ou por valores."),
-    suggestedRoute: oneOf(input.suggestedRoute, routeDefaults, "Escolha a rota inteligente ou a manual."),
-    serviceFeePercent: oneOf(input.serviceFeePercent, serviceFeeOptions, "A taxa de serviço é sem taxa, 10% ou 13%."),
-  };
-}
-
-/** Precedence: the outing's own choice, then the system default. */
-export function effectiveOutingSettings(overrides: OutingSettingsInput, system: ParameterValues): EffectiveOutingSettings {
-  return {
-    voteDays: overrides.voteDays ?? (system["closing.vote_days"] as number),
-    disputeWindowDays: overrides.disputeWindowDays ?? (system["dispute.window_days"] as number),
-    defaultSplit: overrides.defaultSplit ?? "equal",
-    suggestedRoute: overrides.suggestedRoute ?? "smart",
-    serviceFeePercent: overrides.serviceFeePercent ?? 0,
+    voteDays: system["closing.vote_days"] as number,
+    disputeWindowDays: system["dispute.window_days"] as number,
+    defaultSplit: splitDefaults[system["outing.default_split"] as number] ?? "equal",
+    suggestedRoute: routeDefaults[system["outing.suggested_route"] as number] ?? "smart",
+    serviceFeePercent: serviceFeeOptions.find((option) => option === fee) ?? 0,
   };
 }
 

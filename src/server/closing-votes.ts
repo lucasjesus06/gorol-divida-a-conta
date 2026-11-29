@@ -140,7 +140,7 @@ export async function requestClosing(ownerId: string, outingId: string, now: Dat
   }
 
   const voters = closingVoters(input.people);
-  const days = (await getEffectiveSettings(outingId)).voteDays;
+  const days = (await getEffectiveSettings()).voteDays;
   await asService(() =>
     getDb().transaction(async (tx) => {
       const [vote] = await tx
@@ -195,7 +195,7 @@ export type ClosingVoteView = {
 /** The latest vote of the outing, after settling it if it is due. */
 export async function getClosingVote(personId: string, outingId: string, now: Date = new Date()): Promise<ClosingVoteView | null> {
   const context = await readOutingContext(personId, outingId);
-  const days = (await getEffectiveSettings(outingId)).voteDays;
+  const days = (await getEffectiveSettings()).voteDays;
   await resolveClosing(outingId, now);
 
   const [vote] = await getDb().select().from(closingVotes).where(eq(closingVotes.outingId, outingId)).orderBy(desc(closingVotes.createdAt)).limit(1);

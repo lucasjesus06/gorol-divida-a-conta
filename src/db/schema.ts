@@ -1038,7 +1038,7 @@ export const systemParameterChanges = pgTable(
   (table) => [index("system_parameter_changes_key_idx").on(table.key, table.changedAt)],
 ).enableRLS();
 
-/** What the owner chose for one outing. A missing value means "use the system default". */
+/** What an owner once chose for one outing. No longer read: every outing follows the system parameters; the rows stay as history. */
 export const outingSettings = pgTable(
   "outing_settings",
   {

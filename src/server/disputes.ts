@@ -43,7 +43,7 @@ export async function openDispute(
   const context = await outingContext(personId, outingId);
   const closed = context.outing.status !== "active";
   const [closing] = closed ? await getDb().select({ closedAt: outings.closedAt, closedBy: outings.closedBy }).from(outings).where(eq(outings.id, outingId)) : [];
-  const windowDays = closed ? (await getEffectiveSettings(outingId)).disputeWindowDays : undefined;
+  const windowDays = closed ? (await getEffectiveSettings()).disputeWindowDays : undefined;
   const window = disputeWindow(closing?.closedAt ?? null, now, windowDays);
   assertLateDisputeConfirmed(window, input.confirmLate === true, windowDays);
   const current = await loadCurrent(outingId, expenseId, context.names);

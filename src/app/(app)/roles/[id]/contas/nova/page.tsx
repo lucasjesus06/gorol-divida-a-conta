@@ -30,7 +30,7 @@ async function NewBill({ params, searchParams }: Pick<PageProps<"/roles/[id]/con
     }
     throw error;
   }
-  const [settings, itemHistory] = await Promise.all([getEffectiveSettings(id), listItemHistory(profile.personId)]);
+  const [settings, itemHistory] = await Promise.all([getEffectiveSettings(), listItemHistory(profile.personId)]);
 
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
 

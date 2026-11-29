@@ -130,12 +130,10 @@ describe("contestar depois dos 7 dias", () => {
     await expect(disputes.openDispute(maria, outingId, expenseId, { subject: "amount", message: "x" })).rejects.toMatchObject({ code: "dispute_late_needs_confirmation" });
   });
 
-  it("o ajuste do rolê vence o padrão do sistema no prazo de contestação", async () => {
-    // The owner set it while the outing was open; the beforeEach already closed it, so it is written directly.
+  it("um ajuste antigo do rolê não vale mais: o prazo de contestação é o do sistema", async () => {
     await db().insert(outingSettings).values({ outingId, disputeWindowDays: 30, updatedBy: lucas });
     await closedDaysAgo(20);
-    await disputes.openDispute(maria, outingId, expenseId, { subject: "amount", message: "Valor errado" });
-    expect((await outing()).status).toBe("closed");
+    await expect(disputes.openDispute(maria, outingId, expenseId, { subject: "amount", message: "Valor errado" })).rejects.toMatchObject({ code: "dispute_late_needs_confirmation" });
   });
 
   it("só quem participa da despesa contesta, como antes", async () => {

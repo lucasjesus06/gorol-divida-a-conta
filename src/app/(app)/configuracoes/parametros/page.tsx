@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { parameterGroups } from "@/domain/system-parameters";
+import { formatParameterValue, parameterCatalog, parameterGroups } from "@/domain/system-parameters";
 import { requireSuperAdmin } from "@/server/auth";
 import { getParameterViews, listParameterChanges } from "@/server/system-parameters";
 import { ParameterRow } from "./parameter-row";
@@ -9,6 +9,12 @@ import { ParameterRow } from "./parameter-row";
 export const metadata: Metadata = {
   title: "Parâmetros · GoRolê",
 };
+
+/** A change to a parameter that is no longer in the catalog shows the bare numbers. */
+function valueText(key: string, value: number): string {
+  const definition = parameterCatalog.find((candidate) => candidate.key === key);
+  return definition ? formatParameterValue(definition, value) : String(value);
+}
 
 const dateFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
 
@@ -27,7 +33,19 @@ async function ParametersContent() {
               .map((view) => (
                 <ParameterRow
                   key={`${view.key}-${view.value}`}
-                  item={{ key: view.key, label: view.label, description: view.description, unit: view.unit, value: view.value, defaultValue: view.default, min: view.min, max: view.max, isDefault: view.isDefault }}
+                  item={{
+                    key: view.key,
+                    label: view.label,
+                    description: view.description,
+                    unit: view.unit,
+                    value: view.value,
+                    defaultValue: view.default,
+                    defaultText: formatParameterValue(view, view.default),
+                    min: view.min,
+                    max: view.max,
+                    options: view.options,
+                    isDefault: view.isDefault,
+                  }}
                 />
               ))}
           </ul>
@@ -44,7 +62,7 @@ async function ParametersContent() {
               <li key={change.id} className="card-surface flex flex-col gap-1 p-3 text-sm">
                 <span className="font-semibold">{change.label}</span>
                 <span className="text-muted-foreground">
-                  {change.previousValue} → {change.newValue}
+                  {valueText(change.key, change.previousValue)} → {valueText(change.key, change.newValue)}
                   {change.reset ? " (voltou ao padrão)" : ""} · {change.changedByName} · {dateFormat.format(change.changedAt)}
                 </span>
               </li>

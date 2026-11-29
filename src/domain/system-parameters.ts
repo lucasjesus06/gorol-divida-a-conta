@@ -4,8 +4,11 @@ import { CLOSING_VOTE_DAYS } from "./closing-vote";
 import { DISPUTE_WINDOW_DAYS } from "./dispute-window";
 import { RECEIPT_CONTEST_DAYS } from "./payment";
 
-export type ParameterGroup = "cobranca" | "encerramento" | "pagamentos";
-export type ParameterUnit = "horas" | "dias" | "hora do dia" | "vezes";
+export type ParameterGroup = "cobranca" | "encerramento" | "pagamentos" | "roles";
+export type ParameterUnit = "horas" | "dias" | "hora do dia" | "vezes" | "por cento" | "opção";
+
+/** A parameter that is a choice: each stored number stands for one option. */
+export type ParameterOption = { value: number; label: string };
 
 export type ParameterDefinition = {
   key: string;
@@ -17,12 +20,15 @@ export type ParameterDefinition = {
   default: number;
   min: number;
   max: number;
+  /** When set, only these values are accepted, and the screen shows the labels. */
+  options?: readonly ParameterOption[];
 };
 
 export const parameterGroups: Record<ParameterGroup, string> = {
   cobranca: "Cobrança",
   encerramento: "Encerramento e contestação",
   pagamentos: "Pagamentos",
+  roles: "Padrões dos rolês",
 };
 
 /**
@@ -120,6 +126,49 @@ export const parameterCatalog: readonly ParameterDefinition[] = [
     min: 1,
     max: 14,
   },
+  {
+    key: "outing.default_split",
+    group: "roles",
+    label: "Divisão sugerida",
+    description: "Como uma despesa nova chega dividida: por igual entre todos, ou por valores de cada um.",
+    unit: "opção",
+    default: 0,
+    min: 0,
+    max: 1,
+    options: [
+      { value: 0, label: "Por igual" },
+      { value: 1, label: "Por valores" },
+    ],
+  },
+  {
+    key: "outing.suggested_route",
+    group: "roles",
+    label: "Rota sugerida",
+    description: "Como as contas são fechadas: a rota inteligente, com menos transferências, ou a manual, cada um pagando a quem pagou por ele.",
+    unit: "opção",
+    default: 0,
+    min: 0,
+    max: 1,
+    options: [
+      { value: 0, label: "Inteligente" },
+      { value: 1, label: "Manual" },
+    ],
+  },
+  {
+    key: "outing.service_fee_percent",
+    group: "roles",
+    label: "Taxa de serviço sugerida",
+    description: "A porcentagem que uma conta de restaurante já sugere como taxa de serviço. Cada conta ainda pode mudar o valor.",
+    unit: "por cento",
+    default: 0,
+    min: 0,
+    max: 13,
+    options: [
+      { value: 0, label: "Sem taxa" },
+      { value: 10, label: "10%" },
+      { value: 13, label: "13%" },
+    ],
+  },
 ];
 
 export type ParameterValues = Record<string, number>;
@@ -132,9 +181,24 @@ export function parameterDefinition(key: string): ParameterDefinition {
   return definition;
 }
 
-/** The value must be a whole number inside the limits of the parameter. */
+function isAllowed(definition: ParameterDefinition, value: number): boolean {
+  const inRange = Number.isInteger(value) && value >= definition.min && value <= definition.max;
+  return inRange && (!definition.options || definition.options.some((option) => option.value === value));
+}
+
+/** How a value reads on the screen: the option's label, or the number with its unit. */
+export function formatParameterValue(definition: ParameterDefinition, value: number): string {
+  const option = definition.options?.find((candidate) => candidate.value === value);
+  return option ? option.label : `${value} ${definition.unit}`;
+}
+
+/** The value must be a whole number inside the limits of the parameter, and one of its options when it has them. */
 export function validateParameterValue(key: string, value: number): number {
   const definition = parameterDefinition(key);
+  if (definition.options && !isAllowed(definition, value)) {
+    const labels = definition.options.map((option) => option.label);
+    throw new DomainError("parameter_not_an_option", `${definition.label}: escolha ${labels.slice(0, -1).join(", ")} ou ${labels.at(-1)}.`);
+  }
   if (!Number.isInteger(value)) {
     throw new DomainError("parameter_not_integer", `${definition.label}: informe um número inteiro.`);
   }
@@ -152,8 +216,7 @@ export function resolveParameters(overrides: ParameterValues): ParameterValues {
   const values: ParameterValues = {};
   for (const definition of parameterCatalog) {
     const set = overrides[definition.key];
-    const valid = set !== undefined && Number.isInteger(set) && set >= definition.min && set <= definition.max;
-    values[definition.key] = valid ? set : definition.default;
+    values[definition.key] = set !== undefined && isAllowed(definition, set) ? set : definition.default;
   }
   return values;
 }
