@@ -5,7 +5,7 @@ import { DISPUTE_WINDOW_DAYS } from "./dispute-window";
 import { RECEIPT_CONTEST_DAYS } from "./payment";
 
 export type ParameterGroup = "cobranca" | "encerramento" | "pagamentos" | "roles";
-export type ParameterUnit = "horas" | "dias" | "hora do dia" | "vezes" | "por cento" | "opção";
+export type ParameterUnit = "horas" | "dias" | "hora do dia" | "vezes" | "opção";
 
 /** A parameter that is a choice: each stored number stands for one option. */
 export type ParameterOption = { value: number; label: string };
@@ -152,21 +152,6 @@ export const parameterCatalog: readonly ParameterDefinition[] = [
     options: [
       { value: 0, label: "Inteligente" },
       { value: 1, label: "Manual" },
-    ],
-  },
-  {
-    key: "outing.service_fee_percent",
-    group: "roles",
-    label: "Taxa de serviço sugerida",
-    description: "A porcentagem que uma conta de restaurante já sugere como taxa de serviço. Cada conta ainda pode mudar o valor.",
-    unit: "por cento",
-    default: 0,
-    min: 0,
-    max: 13,
-    options: [
-      { value: 0, label: "Sem taxa" },
-      { value: 10, label: "10%" },
-      { value: 13, label: "13%" },
     ],
   },
 ];

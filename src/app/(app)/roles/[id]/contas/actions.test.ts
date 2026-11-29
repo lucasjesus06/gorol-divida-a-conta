@@ -1,8 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DomainError } from "@/domain/domain-error";
 
 const auth = vi.hoisted(() => ({ getRenderProfile: vi.fn() }));
-const bills = vi.hoisted(() => ({ openBill: vi.fn(), claimItem: vi.fn(), releaseClaim: vi.fn(), closeBill: vi.fn(), answerLeftover: vi.fn(), getBill: vi.fn(), addBillItem: vi.fn(), updateBillItem: vi.fn(), removeBillItem: vi.fn(), updateBillAmounts: vi.fn() }));
+const bills = vi.hoisted(() => ({ claimItem: vi.fn(), releaseClaim: vi.fn(), closeBill: vi.fn(), answerLeftover: vi.fn(), getBill: vi.fn(), addBillItem: vi.fn(), updateBillItem: vi.fn(), removeBillItem: vi.fn(), updateBillAmounts: vi.fn() }));
 const navigation = vi.hoisted(() => ({
   redirect: vi.fn((path: string) => {
     throw new Error(`REDIRECT:${path}`);
@@ -29,29 +28,8 @@ const itemId = "33333333-3333-4333-8333-333333333333";
 beforeEach(() => {
   vi.clearAllMocks();
   auth.getRenderProfile.mockResolvedValue({ personId: "p1", displayName: "Lucas" });
-  bills.openBill.mockResolvedValue(billId);
   bills.closeBill.mockResolvedValue({ status: "closed" });
   bills.getBill.mockResolvedValue({ totalCents: 6600, payersFixed: false });
-});
-
-describe("openBillAction", () => {
-  const valid: [string, string][] = [["outingId", outingId], ["description", "Bar"], ["date", "2026-03-10"], ["itemDescription", "Pizza"], ["itemTotal", "40"], ["itemQuantity", "1"]];
-
-  it("abre a conta em nome de quem está logado e vai para ela", async () => {
-    await expect(actions.openBillAction({}, form(valid))).rejects.toThrow(`REDIRECT:/roles/${outingId}/contas/${billId}`);
-    expect(bills.openBill).toHaveBeenCalledWith("p1", outingId, expect.objectContaining({ description: "Bar", mode: "detailed" }));
-  });
-
-  it("com a nota para anexar, devolve a conta aberta em vez de redirecionar", async () => {
-    expect(await actions.openBillAction({}, form([...valid, ["keepOpen", "1"]]))).toEqual({ billId });
-    expect(navigation.redirect).not.toHaveBeenCalled();
-  });
-
-  it("mostra o aviso da regra de negócio, sem redirecionar", async () => {
-    bills.openBill.mockRejectedValue(new DomainError("no_items", "A conta precisa ter os itens."));
-    expect(await actions.openBillAction({}, form(valid))).toEqual({ error: "A conta precisa ter os itens." });
-    expect(navigation.redirect).not.toHaveBeenCalled();
-  });
 });
 
 describe("claimItemAction e releaseClaimAction", () => {

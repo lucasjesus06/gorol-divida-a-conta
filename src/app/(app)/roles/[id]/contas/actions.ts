@@ -4,10 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { DomainError } from "@/domain/domain-error";
 import { isUuid } from "@/lib/uuid";
-import { addBillItem, answerLeftover, claimItem, closeBill, getBill, openBill, releaseClaim, removeBillItem, updateBillAmounts, updateBillItem } from "@/server/bills";
+import { addBillItem, answerLeftover, claimItem, closeBill, getBill, releaseClaim, removeBillItem, updateBillAmounts, updateBillItem } from "@/server/bills";
 import { getRenderProfile } from "@/server/auth";
 import { parseMoneyToCents } from "@/domain/money";
-import { parseBillForm } from "./parse-bill-form";
 import { parseCloseForm } from "./parse-close-form";
 
 export type BillFormState = { error?: string; billId?: string };
@@ -30,25 +29,6 @@ async function guarded(work: () => Promise<void>): Promise<BillFormState> {
     throw error;
   }
   return {};
-}
-
-export async function openBillAction(_prevState: BillFormState, formData: FormData): Promise<BillFormState> {
-  const profile = await getRenderProfile();
-  let outingId = "";
-  let billId = "";
-  const failure = await guarded(async () => {
-    outingId = idFrom(formData, "outingId");
-    billId = await openBill(profile.personId, outingId, parseBillForm(formData));
-  });
-  if (failure.error) {
-    return failure;
-  }
-  revalidatePath(`/roles/${outingId}`);
-  // With a photo of the note to attach, the screen sends it first and only then goes to the bill.
-  if (formData.get("keepOpen") === "1") {
-    return { billId };
-  }
-  redirect(`/roles/${outingId}/contas/${billId}`);
 }
 
 export async function claimItemAction(_prevState: BillFormState, formData: FormData): Promise<BillFormState> {

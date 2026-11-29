@@ -51,8 +51,7 @@ describe("validateParameterValue", () => {
   });
 
   it("um parâmetro de escolha só aceita as próprias opções", () => {
-    expect(validateParameterValue("outing.service_fee_percent", 10)).toBe(10);
-    expect(() => validateParameterValue("outing.service_fee_percent", 12)).toThrow("escolha Sem taxa, 10% ou 13%");
+    expect(validateParameterValue("outing.suggested_route", 1)).toBe(1);
     expect(() => validateParameterValue("outing.default_split", 2)).toThrow("escolha Por igual ou Por valores");
   });
 });
@@ -71,7 +70,7 @@ describe("resolveParameters", () => {
   });
 
   it("uma opção que não existe guardada é ignorada", () => {
-    expect(resolveParameters({ "outing.service_fee_percent": 12 })["outing.service_fee_percent"]).toBe(0);
+    expect(resolveParameters({ "outing.default_split": 2 })["outing.default_split"]).toBe(0);
   });
 });
 

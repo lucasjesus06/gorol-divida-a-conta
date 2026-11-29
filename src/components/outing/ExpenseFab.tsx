@@ -14,7 +14,7 @@ import "./ExpenseFab.css";
 
 /**
  * The expense button in the middle of an open outing and its "Nova despesa" sheet. Who can register expenses
- * (a payer) launches one; anyone opens a bill or reads a receipt; the rest asks to become a payer.
+ * (a payer) launches one or reads a note into one; the rest asks to become a payer.
  */
 const subscribe = () => () => {};
 
@@ -58,7 +58,6 @@ export function ExpenseFab({ outingId, canRegister, attention }: { outingId: str
           <ActionRow href={`/roles/${outingId}/despesas/pedir`} icon="🙋" title="Pedir para virar pagante" description="O dono do rolê aprova e você passa a lançar" highlight />
         )}
         {canRegister && <ActionRow icon="📸" title="Ler notinha" description="A gente lê o valor (e os itens, se tiver) para você conferir" onClick={() => file.current?.click()} />}
-        <ActionRow href={`/roles/${outingId}/contas/nova`} icon="🍽️" title="Conta por consumo" description="Cada um marca o que consumiu" />
         <input
           ref={file}
           type="file"
