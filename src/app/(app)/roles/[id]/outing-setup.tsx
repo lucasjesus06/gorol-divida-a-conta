@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { avatarColor } from "@/components/common/Avatar";
 import { OutingIcon } from "@/components/common/OutingIcon";
@@ -17,8 +18,8 @@ import "./outing-people.css";
 type Person = { id: string; displayName: string; joined: boolean; role: "admin" | "member" };
 type Request = { id: string; name: string };
 
-/** Who is in the outing: faces stacked, waiting ones dashed, a mint dot on whoever already came in. */
-export function ParticipantsCard({ people }: { people: Person[] }) {
+/** Who is in the outing: faces stacked, waiting ones dashed, a mint dot on whoever already came in. A tap opens the details. */
+export function ParticipantsCard({ people, href }: { people: Person[]; href: string }) {
   // People added or let in since the screen opened pop in; the first drawing stays still.
   const [known, setKnown] = useState(() => new Map(people.map((person) => [person.id, person.joined])));
   const fresh = people.filter((person) => !known.has(person.id)).map((person) => person.id);
@@ -32,11 +33,11 @@ export function ParticipantsCard({ people }: { people: Person[] }) {
   const waiting = people.filter((person) => !person.joined).length;
 
   return (
-    <section className="people-card">
+    <Link href={href} className="people-card motion-press" aria-label={`Participantes: ${people.length} ${people.length === 1 ? "pessoa" : "pessoas"}. Ver detalhes`}>
       <div className="people-card-top">
         <b>Participantes</b>
         <span>
-          {people.length} {people.length === 1 ? "pessoa" : "pessoas"}
+          {people.length} {people.length === 1 ? "pessoa" : "pessoas"} <span aria-hidden>›</span>
         </span>
       </div>
       <div className="people-stack" role="list">
@@ -59,7 +60,7 @@ export function ParticipantsCard({ people }: { people: Person[] }) {
         ))}
       </div>
       <span className="people-card-sub">{waiting ? `${waiting} aguardando entrar pelo link` : "Todo mundo entrou."}</span>
-    </section>
+    </Link>
   );
 }
 
@@ -91,8 +92,9 @@ export function JoinRequests({ outingId, requests }: { outingId: string; request
 }
 
 /**
- * The first steps of an outing for its owner: the people card (or "Rolê criado!"), add people and the link,
- * with the link as the next step once someone is on the list.
+ * The people part of an open outing, for its owner: the requests to join, the people card (or "Rolê criado!"),
+ * and only the next step: add people while nobody else is on the list, the link while someone still has to
+ * come in. The rest lives in the participants details.
  */
 export function OutingSetup({
   outingId,
@@ -101,6 +103,7 @@ export function OutingSetup({
   people,
   requests,
   linkActiveUntil,
+  detailsHref,
 }: {
   outingId: string;
   name: string;
@@ -108,9 +111,11 @@ export function OutingSetup({
   people: Person[];
   requests: Request[];
   linkActiveUntil: string | null;
+  detailsHref: string;
 }) {
   const [sheet, setSheet] = useState<"people" | "link" | null>(null);
   const others = people.filter((person) => person.role !== "admin");
+  const waiting = people.some((person) => !person.joined);
   const open = (which: "people" | "link") => {
     haptic(haptics.touch);
     setSheet(which);
@@ -126,21 +131,18 @@ export function OutingSetup({
           <span>Agora chame a galera e lance as despesas. Dá para fazer agora ou durante o rolê.</span>
         </div>
       ) : (
-        <ParticipantsCard people={people} />
+        <ParticipantsCard people={people} href={detailsHref} />
       )}
-      <ActionRow
-        icon="👥"
-        title="Adicionar participantes"
-        description={others.length ? `${others.length} na lista · adicionar mais` : "Nome e telefone de cada um"}
-        onClick={() => open("people")}
-      />
-      <ActionRow
-        icon="🔗"
-        title="Gerar link do rolê"
-        description={linkActiveUntil ? "Link ativo · vale 3 dias" : "Vale 3 dias, com QR code"}
-        next={others.length > 0 && !linkActiveUntil}
-        onClick={() => open("link")}
-      />
+      {others.length === 0 && <ActionRow icon="👥" title="Adicionar participantes" description="Nome e telefone de cada um" onClick={() => open("people")} />}
+      {(others.length === 0 || waiting) && (
+        <ActionRow
+          icon="🔗"
+          title="Gerar link do rolê"
+          description={linkActiveUntil ? "Link ativo · vale 3 dias" : "Vale 3 dias, com QR code"}
+          next={others.length > 0 && !linkActiveUntil}
+          onClick={() => open("link")}
+        />
+      )}
       <ParticipantsSheet outingId={outingId} names={people.map((person) => person.displayName)} open={sheet === "people"} onClose={() => setSheet(null)} />
       <Sheet open={sheet === "link"} onClose={() => setSheet(null)} title="Link do rolê">
         <JoinLinkPanel outingId={outingId} activeUntil={linkActiveUntil} />

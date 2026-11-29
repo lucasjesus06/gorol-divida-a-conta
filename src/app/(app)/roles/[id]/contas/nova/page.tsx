@@ -35,7 +35,7 @@ async function NewBill({ params, searchParams }: Pick<PageProps<"/roles/[id]/con
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
 
   return (
-    <SheetPage title="Nova conta" closeHref={`/roles/${id}?visao=despesas`}>
+    <SheetPage title="Nova conta" closeHref={`/roles/${id}`}>
       <p className="text-center text-sm leading-[1.45] text-muted-foreground">Lance só o valor ou abra uma conta com itens. Quem pagou e a divisão ficam para o fechamento.</p>
       <BillForm outingId={id} today={today} idempotencyKey={crypto.randomUUID()} serviceFeePercent={settings.serviceFeePercent} itemHistory={itemHistory} autoRead={documento === "1"} />
     </SheetPage>

@@ -77,7 +77,7 @@ async function Dashboard() {
           <ul className="flex flex-col gap-2">
             {awaiting.map((payment) => (
               <li key={payment.id}>
-                <Link href={`/roles/${payment.outingId}?visao=pagamentos`} className="flex items-center justify-between gap-3 rounded-2xl border border-border p-3 text-sm transition-colors hover:bg-accent/40">
+                <Link href={`/roles/${payment.outingId}?visao=divisao`} className="flex items-center justify-between gap-3 rounded-2xl border border-border p-3 text-sm transition-colors hover:bg-accent/40">
                   <span className="flex min-w-0 flex-col">
                     <span className="truncate font-semibold">
                       {formatCents(payment.amountCents)} para {payment.toName}

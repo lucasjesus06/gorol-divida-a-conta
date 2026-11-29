@@ -56,7 +56,7 @@ describe("declarar pagamento", () => {
 
     const notices = await db().select().from(notifications);
     expect(notices).toHaveLength(1);
-    expect(notices[0]).toMatchObject({ personId: lucas, kind: "payment_declared", url: `/roles/${outingId}?visao=pagamentos` });
+    expect(notices[0]).toMatchObject({ personId: lucas, kind: "payment_declared", url: `/roles/${outingId}?visao=divisao` });
     expect(notices[0].body).toContain("Maria");
     expect(notices[0].body).toContain("25,00");
   });

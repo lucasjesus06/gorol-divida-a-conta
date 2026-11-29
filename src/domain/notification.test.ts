@@ -9,7 +9,7 @@ describe("avisos", () => {
     expect(notice.kind).toBe("payment_declared");
     expect(notice.body).toContain("R$");
     expect(notice.body).toContain("25,50");
-    expect(notice.url).toBe(`/roles/${outingId}?visao=pagamentos`);
+    expect(notice.url).toBe(`/roles/${outingId}?visao=divisao`);
   });
 
   it("leva o dono à lista de participantes nos pedidos de cadastro e de entrada", () => {

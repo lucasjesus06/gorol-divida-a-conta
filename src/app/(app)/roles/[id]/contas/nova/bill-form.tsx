@@ -316,7 +316,7 @@ export function BillForm({
         <Button type="submit" className="flex-1" disabled={pending}>
           {mode === "direct" ? "Lançar" : "Abrir conta"}
         </Button>
-        <ConfirmCancel href={`/roles/${outingId}?visao=despesas`} onDiscard={clear} />
+        <ConfirmCancel href={`/roles/${outingId}`} onDiscard={clear} />
       </div>
     </form>
   );

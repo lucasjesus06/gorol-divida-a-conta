@@ -34,9 +34,9 @@ async function ExpenseList({ params }: Pick<PageProps<"/roles/[id]/despesas/list
   const canRegister = people.find((person) => person.personId === profile.personId)?.isPayer === true;
 
   return (
-    <SheetPage title="Lista de despesas" closeHref={`/roles/${id}?visao=despesas`}>
+    <SheetPage title="Lista de despesas" closeHref={`/roles/${id}`}>
       <p className="text-center text-sm leading-[1.45] text-muted-foreground">Anote várias de uma vez e divida depois.</p>
-      {canRegister ? <ExpenseListForm outingId={id} cancelHref={`/roles/${id}?visao=despesas`} itemHistory={itemHistory} /> : <p className="text-sm">Só o dono do rolê e os pagantes declarados registram despesas.</p>}
+      {canRegister ? <ExpenseListForm outingId={id} cancelHref={`/roles/${id}`} itemHistory={itemHistory} /> : <p className="text-sm">Só o dono do rolê e os pagantes declarados registram despesas.</p>}
     </SheetPage>
   );
 }

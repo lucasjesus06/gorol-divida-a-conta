@@ -50,7 +50,7 @@ export function paymentDeclared(input: { fromName: string; amountCents: Cents; o
     "payment_declared",
     "Pagamento a confirmar",
     `${input.fromName} declarou ter pago ${formatCents(input.amountCents)} em ${input.outingName}. Chegou o Pix?`,
-    `/roles/${input.outingId}?visao=pagamentos`,
+    `/roles/${input.outingId}?visao=divisao`,
   );
 }
 
@@ -157,7 +157,7 @@ export function paymentSettledByReceipt(input: { fromName: string; amountCents: 
     "payment_declared",
     "Pagamento confirmado por comprovante",
     `${input.fromName} enviou o comprovante de ${formatCents(input.amountCents)} em ${input.outingName}. Se o dinheiro não chegou, você tem ${input.contestDays} dias para contestar.`,
-    `/roles/${input.outingId}?visao=pagamentos`,
+    `/roles/${input.outingId}?visao=divisao`,
   );
 }
 
@@ -167,7 +167,7 @@ export function paymentReceiptNeedsReview(input: { fromName: string; amountCents
     "payment_receipt_review",
     "Comprovante para avaliar",
     `O comprovante de ${input.fromName} (${formatCents(input.amountCents)}, ${input.outingName}) tem diferenças em relação ao pagamento declarado. Veja e decida.`,
-    `/roles/${input.outingId}?visao=pagamentos`,
+    `/roles/${input.outingId}?visao=divisao`,
   );
 }
 
@@ -177,7 +177,7 @@ export function paymentContested(input: { toName: string; amountCents: Cents; ou
     "payment_contested",
     "Pagamento contestado",
     `${input.toName} disse que o pagamento de ${formatCents(input.amountCents)} em ${input.outingName} não chegou. Fale com a pessoa e confirme o Pix.`,
-    `/roles/${input.outingId}?visao=pagamentos`,
+    `/roles/${input.outingId}?visao=divisao`,
   );
 }
 

@@ -36,10 +36,10 @@ async function NewExpense({ params }: Pick<PageProps<"/roles/[id]/despesas/nova"
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
 
   return (
-    <SheetPage title="Nova despesa" closeHref={`/roles/${id}?visao=despesas`}>
+    <SheetPage title="Nova despesa" closeHref={`/roles/${id}`}>
       {canRegister ? (
         <ExpenseForm
-          cancelHref={`/roles/${id}?visao=despesas`}
+          cancelHref={`/roles/${id}`}
           outingId={id}
           me={profile.personId}
           idempotencyKey={crypto.randomUUID()}
