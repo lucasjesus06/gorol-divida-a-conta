@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "regions": ["gru1"],
+  "buildCommand": "node scripts/migrate-on-deploy.mjs && next build",
   "crons": [{ "path": "/api/cron/votacoes", "schedule": "0 12 * * *" }]
 }
