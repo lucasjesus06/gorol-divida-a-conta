@@ -43,6 +43,8 @@ export const people = pgTable(
     accessRevokedBy: uuid("access_revoked_by"),
     /** Sessions started before this moment are no longer valid: the person has to log in again. */
     sessionsValidAfter: timestamp("sessions_valid_after", { withTimezone: true }),
+    /** The last "Novidades" the person closed (an id of src/domain/release-notes.ts); empty means none yet. */
+    lastSeenRelease: text("last_seen_release"),
   },
   (table) => [
     check("people_pix_key_type_valid", sql`${table.pixKeyType} is null or ${oneOf(table.pixKeyType, pixKeyTypes)}`),

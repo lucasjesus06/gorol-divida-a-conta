@@ -229,6 +229,12 @@ Há dois níveis de configuração, todos em telas do aplicativo:
 - **Ao sair do campo**, o nome é escrito no **padrão**: a escrita do catálogo **só quando é a mesma palavra escrita de outro jeito** ("pao de queijo" vira "Pão de Queijo", "acucar" vira "Açúcar", "cano pvc" vira "Cano PVC"); **uma coisa diferente que só divide o ícone mantém o próprio nome** ("bala" fica "Bala", nunca "Açúcar"; "sabonete" fica "Sabonete", nunca "Farmácia"), e a sugestão também mostra o nome que bateu; senão, palavras com inicial maiúscula, "de/com/e" em minúscula, siglas em maiúscula e palavras com hífen com cada parte maiúscula ("Guarda-Chuva"). O app **sugere e padroniza**, mas não troca por outro item o que a pessoa escreveu fora do catálogo.
 - **Ícone:** um mesmo ícone pode servir a vários itens parecidos (a picanha usa o ícone da carne). Aparece nas listas de despesas e de contas e no título da despesa, **calculado pelo nome**, então vale também para despesas antigas. Sem reconhecer o item, **não mostra ícone** (melhor nenhum do que o errado). Para ampliar, basta acrescentar itens ao catálogo.
 
+### Novidades do app
+
+- Depois de uma atualização com funcionalidade nova, o Início mostra **uma vez para cada pessoa** um modal curto, **"Novidades"**, com título e **3 a 5 tópicos** sobre o que dá para fazer agora (nada sobre bugs). Fechar de qualquer jeito ("Entendi", Esc, tocar fora) conta como visto.
+- **Vale por pessoa, em qualquer aparelho:** a última novidade fechada fica em `people.last_seen_release`. Só a mais nova aparece, nunca uma fila. **Quem começou a usar no dia da novidade ou depois não a vê** (já conhece o app como está). Convidados sem conta não veem.
+- O texto fica em `src/domain/release-notes.ts`, da mais nova para a mais antiga, com um id que nunca muda depois de publicado.
+
 ### Início, nota e comprovante
 
 - **Enviar nota** fica na tela de **Rolês** (e some do Início). A nota abre uma conta em um rolê aberto **ou cria um rolê novo**: a opção "Criar um rolê com esta nota" pede só o **nome do rolê**, já preenchido com "Rolê de dd/mm" (pontual). O rolê é criado e a nota segue para a leitura na tela de nova conta. Quem não tem conta aprovada só escolhe entre os rolês de que participa.
@@ -362,4 +368,5 @@ Histórias `GOR-01` a `GOR-16`, uma branch e um PR cada (`feat/GOR-XX-nome`), na
 - **Branches:** `feat/GOR-XX-descricao` para as histórias (minúsculas, hífen); `fix/`, `chore/` e `docs/` para o resto.
 - **Commits:** mensagens em português, autor **lucasjesus06 <79674116+lucasjesus06@users.noreply.github.com>**, sem coautoria nem menção a ferramentas.
 - **PRs:** abertos e integrados pelo Lucas. Antes de dizer onde um commit foi parar, conferir o estado real do PR. Trabalho novo depois de um merge vai numa branch nova a partir da `main`.
+- **Novidades:** todo PR que traz funcionalidade nova acrescenta, no topo de `src/domain/release-notes.ts`, a entrada dele (título e 3 a 5 tópicos curtos, sem bugs), com a data de publicação.
 - **PRs:** não são abertos pela API. O agente entrega o link de comparação (`compare/main...<branch>?quick_pull=1`) e o Lucas abre.
