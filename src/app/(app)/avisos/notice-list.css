@@ -1,0 +1,28 @@
+.notice-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--primary-glow);
+  box-shadow: 0 0 12px var(--primary-glow);
+  transition: transform .35s var(--motion-spring), opacity .25s;
+}
+.notice-dot-read {
+  transform: scale(0);
+  opacity: 0;
+}
+.notice-arrive {
+  animation: notice-arrive .55s var(--motion-spring);
+}
+@keyframes notice-arrive {
+  from { opacity: 0; transform: translateY(-24px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .notice-dot {
+    transition: none;
+  }
+  .notice-arrive {
+    animation: motion-fade-in .22s ease;
+  }
+}
