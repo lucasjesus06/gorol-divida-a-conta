@@ -720,7 +720,7 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
       )}
       {outing.status === "active" && (
         <>
-          <div aria-hidden className="h-[120px]" />
+          <div aria-hidden className="h-[128px]" />
           <ExpenseFab outingId={outing.id} canRegister={canRegister} attention={main && expenses.length === 0} />
         </>
       )}
