@@ -150,3 +150,23 @@ export function OutingSetup({
     </div>
   );
 }
+
+/** The owner's ways to bring people in, in the participants details: add by name and phone, or the link and its QR code. */
+export function InviteRows({ outingId, names, linkActiveUntil }: { outingId: string; names: string[]; linkActiveUntil: string | null }) {
+  const [sheet, setSheet] = useState<"people" | "link" | null>(null);
+  const open = (which: "people" | "link") => {
+    haptic(haptics.touch);
+    setSheet(which);
+  };
+
+  return (
+    <div className="flex flex-col gap-2.5">
+      <ActionRow icon="👥" title="Adicionar participantes" description="Nome e telefone de cada um" onClick={() => open("people")} />
+      <ActionRow icon="🔗" title="Link do rolê" description={linkActiveUntil ? `Link ativo até ${linkActiveUntil}` : "Vale 3 dias, com QR code"} onClick={() => open("link")} />
+      <ParticipantsSheet outingId={outingId} names={names} open={sheet === "people"} onClose={() => setSheet(null)} />
+      <Sheet open={sheet === "link"} onClose={() => setSheet(null)} title="Link do rolê">
+        <JoinLinkPanel outingId={outingId} activeUntil={linkActiveUntil} />
+      </Sheet>
+    </div>
+  );
+}

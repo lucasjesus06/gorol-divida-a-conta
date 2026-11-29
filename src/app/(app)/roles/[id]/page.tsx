@@ -33,12 +33,11 @@ import { getOuting, type OutingDetail } from "@/server/outings";
 import { ActionRow } from "@/components/outing/ActionRow";
 import { ExpenseFab } from "@/components/outing/ExpenseFab";
 import { OutingHeader } from "@/components/outing/OutingHeader";
-import { JoinLinkPanel, ReleaseButton } from "./join-panel";
+import { ReleaseButton } from "./join-panel";
 import { ContestPayment, DeclarePaymentForm, PixReveal, ResolvePayment } from "./pagamentos/payment-forms";
 import { ReceiptSender } from "./pagamentos/receipt-sender";
 import { RequestDecision } from "./despesas/request-item";
-import { AddParticipantsRow } from "./participants-sheet";
-import { JoinRequests, OutingSetup, ParticipantsCard } from "./outing-setup";
+import { InviteRows, JoinRequests, OutingSetup, ParticipantsCard } from "./outing-setup";
 import { CloseAccountsButton, ReplayScene, type SceneData } from "./close-accounts";
 import { PayerButton } from "./payer-button";
 
@@ -507,68 +506,77 @@ function SettlementsView({ outing, balances, me, route, scene }: { outing: Outin
   );
 }
 
-function Participants({ outing, payerIds, photos, candidates }: { outing: OutingDetail; payerIds: Set<string>; photos: Map<string, string>; candidates: Set<string> }) {
+/** The participants details: the requests to join, the ways to bring people in, and each person with what can be done. */
+function Participants({
+  outing,
+  payerIds,
+  photos,
+  candidates,
+  joinRequests,
+  linkActiveUntil,
+}: {
+  outing: OutingDetail;
+  payerIds: Set<string>;
+  photos: Map<string, string>;
+  candidates: Set<string>;
+  joinRequests: { id: string; name: string }[];
+  linkActiveUntil: string | null;
+}) {
   const isAdmin = outing.role === "admin";
+  const open = outing.status === "active";
 
   return (
-    <div className="flex flex-col gap-8">
-      <section className="flex flex-col gap-3">
+    <div className="flex flex-col gap-6">
+      {isAdmin && open && (
+        <div className="flex flex-col gap-2.5">
+          <JoinRequests outingId={outing.id} requests={joinRequests} />
+          <InviteRows outingId={outing.id} names={outing.participants.map((participant) => participant.displayName)} linkActiveUntil={linkActiveUntil} />
+        </div>
+      )}
+      <section className="flex flex-col gap-2">
+        <h2 className="text-[13px] font-bold uppercase tracking-[.06em] text-muted-foreground">
+          {outing.participants.length} {outing.participants.length === 1 ? "pessoa" : "pessoas"}
+        </h2>
         <ul className="flex flex-col gap-2">
           {outing.participants.map((participant) => (
-            <li key={participant.id} className="card-surface flex items-center gap-3 p-3">
-              <Avatar name={participant.displayName} size="sm" src={photos.get(participant.personId)} />
-              <div className="flex min-w-0 flex-col">
-                <span className="truncate text-sm font-semibold">
-                  {participant.displayName}
-                  {participant.role === "admin" && <span className="ml-2 text-xs font-normal text-muted-foreground">dono</span>}
-                  {participant.role !== "admin" && payerIds.has(participant.personId) && (
-                    <span className="ml-2 text-xs font-normal text-muted-foreground">pagante</span>
-                  )}
-                  {!participant.joined && <span className="ml-2 text-xs font-normal text-muted-foreground">ainda não entrou</span>}
-                  {participant.accountRequested && <span className="ml-2 text-xs font-normal text-primary-glow">pediu cadastro</span>}
-                </span>
-                {participant.phone && <span className="text-xs text-muted-foreground">{participant.phone}</span>}
+            <li key={participant.id} className="card-surface flex flex-col gap-2 p-3">
+              <div className="flex items-center gap-3">
+                <Avatar name={participant.displayName} size="sm" src={photos.get(participant.personId)} />
+                <div className="flex min-w-0 flex-col">
+                  <span className="truncate text-sm font-semibold">
+                    {participant.displayName}
+                    {participant.role === "admin" && <span className="ml-2 text-xs font-normal text-muted-foreground">dono</span>}
+                    {participant.role !== "admin" && payerIds.has(participant.personId) && (
+                      <span className="ml-2 text-xs font-normal text-muted-foreground">pagante</span>
+                    )}
+                    {!participant.joined && <span className="ml-2 text-xs font-normal text-muted-foreground">ainda não entrou</span>}
+                    {participant.accountRequested && <span className="ml-2 text-xs font-normal text-primary-glow">pediu cadastro</span>}
+                  </span>
+                  {participant.phone && <span className="text-xs text-muted-foreground">{participant.phone}</span>}
+                </div>
               </div>
-              {participant.releasable && <ReleaseButton outingId={outing.id} participantId={participant.id} />}
-              {outing.role === "admin" && participant.joined && participant.role !== "admin" && !payerIds.has(participant.personId) && (
-                <PayerButton outingId={outing.id} personId={participant.personId} />
-              )}
-              {candidates.has(participant.personId) && <OfferOwnershipButton outingId={outing.id} personId={participant.personId} name={participant.displayName} />}
-              {isAdmin && outing.status === "active" && participant.joined && participant.role !== "admin" && (
-                <RemoveParticipantButton outingId={outing.id} personId={participant.personId} name={participant.displayName} />
-              )}
+              <div className="flex flex-wrap items-start justify-end gap-2 empty:hidden">
+                {participant.releasable && <ReleaseButton outingId={outing.id} participantId={participant.id} />}
+                {isAdmin && participant.joined && participant.role !== "admin" && !payerIds.has(participant.personId) && (
+                  <PayerButton outingId={outing.id} personId={participant.personId} />
+                )}
+                {candidates.has(participant.personId) && <OfferOwnershipButton outingId={outing.id} personId={participant.personId} name={participant.displayName} />}
+                {isAdmin && open && participant.joined && participant.role !== "admin" && (
+                  <RemoveParticipantButton outingId={outing.id} personId={participant.personId} name={participant.displayName} />
+                )}
+              </div>
             </li>
           ))}
         </ul>
       </section>
-      {!isAdmin && outing.status === "active" && (
+      {!open && <p className="text-sm text-muted-foreground">Este rolê foi encerrado e não aceita novos participantes.</p>}
+      {!isAdmin && open && (
         <section className="flex flex-col gap-3">
           <h2 className="text-xl font-bold">Sair do rolê</h2>
           <div className="card-surface p-5">
             <LeaveOutingButton outingId={outing.id} />
           </div>
         </section>
-      )}
-      {isAdmin && outing.status === "active" && <AddParticipantsRow outingId={outing.id} names={outing.participants.map((participant) => participant.displayName)} />}
-    </div>
-  );
-}
-
-async function Invite({ outing, personId }: { outing: OutingDetail; personId: string }) {
-  const [requests, link] = await Promise.all([listJoinRequests(personId, outing.id), getActiveJoinLink(personId, outing.id)]);
-
-  return (
-    <div className="flex flex-col gap-8">
-      <JoinRequests outingId={outing.id} requests={requests.map((request) => ({ id: request.id, name: request.name }))} />
-      {outing.status === "active" ? (
-        <section className="flex flex-col gap-3">
-          <h2 className="text-xl font-bold">Link do rolê</h2>
-          <div className="card-surface p-5">
-            <JoinLinkPanel outingId={outing.id} activeUntil={link ? dateFormat.format(link.expiresAt) : null} />
-          </div>
-        </section>
-      ) : (
-        <p className="text-sm text-muted-foreground">Este rolê foi encerrado e não aceita novos participantes.</p>
       )}
     </div>
   );
@@ -598,7 +606,7 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
   const division = view === "divisao";
   // Everything the view needs is read together; the vote is settled in the same round because it can close the outing.
   const [joinRequests, expenses, people, payerRequests, bills, payments, balances, closingVote, effective, photos] = await Promise.all([
-    isAdmin && main ? listJoinRequests(profile.personId, id) : [],
+    isAdmin && view !== "divisao" ? listJoinRequests(profile.personId, id) : [],
     main || division ? listExpenses(profile.personId, id) : [],
     listPayers(profile.personId, id),
     main ? listPayerRequests(profile.personId, id) : [],
@@ -614,7 +622,7 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
     division ? listFiles(profile.personId, "payment_receipt", id, payments.map((payment) => payment.id)) : [],
     division ? getActivePartnerId(profile.personId) : null,
     getOwnershipState(profile.personId, id),
-    isAdmin && main && outing.status === "active" ? getActiveJoinLink(profile.personId, id) : null,
+    isAdmin && view !== "divisao" && outing.status === "active" ? getActiveJoinLink(profile.personId, id) : null,
   ]);
   const suggestedRoute = effective?.suggestedRoute === "manual" ? "manual" : "inteligente";
   const voteDays = effective?.voteDays ?? CLOSING_VOTE_DAYS;
@@ -622,6 +630,8 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
   const canRegister = payerIds.has(profile.personId);
   const route = query.rota === "manual" ? "manual" : query.rota === "inteligente" ? "inteligente" : suggestedRoute;
   const scene = balances ? sceneData(profile.personId, balances, expenses, route) : null;
+  const requests = joinRequests.map((request) => ({ id: request.id, name: request.name }));
+  const linkActiveUntil = joinLink ? dateFormat.format(joinLink.expiresAt) : null;
   const status = outing.status === "closed" ? `${kindLabels[outing.kind]} · Encerrado` : kindLabels[outing.kind];
 
   return (
@@ -639,8 +649,8 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
       {main && (
         <OutingMain
           outing={outing}
-          joinRequests={joinRequests.map((request) => ({ id: request.id, name: request.name }))}
-          linkActiveUntil={joinLink ? dateFormat.format(joinLink.expiresAt) : null}
+          joinRequests={requests}
+          linkActiveUntil={linkActiveUntil}
           scene={scene}
           expenses={expenses}
           canRegister={canRegister}
@@ -667,10 +677,7 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
         </div>
       )}
       {view === "participantes" && (
-        <div className="flex flex-col gap-8">
-          <Participants outing={outing} payerIds={payerIds} photos={photos} candidates={new Set(ownership.candidates)} />
-          {isAdmin && <Invite outing={outing} personId={profile.personId} />}
-        </div>
+        <Participants outing={outing} payerIds={payerIds} photos={photos} candidates={new Set(ownership.candidates)} joinRequests={requests} linkActiveUntil={linkActiveUntil} />
       )}
       {outing.status === "active" && (
         <>
