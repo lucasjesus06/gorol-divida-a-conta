@@ -38,6 +38,19 @@ beforeEach(() => {
   disputes.decideDispute.mockResolvedValue(undefined);
 });
 
+describe("saveExpenseAction", () => {
+  it("despesa nova volta para a tela principal do rolê", async () => {
+    expensesServer.registerExpense.mockResolvedValue("e9");
+    await expect(actions.saveExpenseAction({}, form(valid))).rejects.toThrow(`REDIRECT:/roles/${outingId}`);
+    expect(navigation.redirect).toHaveBeenCalledWith(`/roles/${outingId}`);
+  });
+
+  it("a correção volta para a despesa corrigida", async () => {
+    expensesServer.reviseExpense.mockResolvedValue("e2");
+    await expect(actions.saveExpenseAction({}, form({ ...valid, expenseId: "e1" }))).rejects.toThrow(`REDIRECT:/roles/${outingId}/despesas/e2`);
+  });
+});
+
 describe("requestPayerAction", () => {
   it("envia o pedido em nome de quem está logado e volta para as despesas", async () => {
     await expect(actions.requestPayerAction({}, form({ ...valid, targetExpenseId: "e1" }))).rejects.toThrow(`REDIRECT:/roles/${outingId}`);

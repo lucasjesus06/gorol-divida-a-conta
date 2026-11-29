@@ -38,11 +38,11 @@ export async function saveExpenseAction(_prevState: ExpenseFormState, formData: 
   const profile = await getRenderProfile();
   let outingId = "";
   let expenseId: string | null = null;
+  const previous = String(formData.get("expenseId") ?? "");
 
   const failure = await guarded(async () => {
     outingId = outingIdFrom(formData);
     const input = parseExpenseForm(formData);
-    const previous = String(formData.get("expenseId") ?? "");
     expenseId = previous
       ? await reviseExpense(profile.personId, outingId, previous, input)
       : await registerExpense(profile.personId, outingId, input);
@@ -52,7 +52,8 @@ export async function saveExpenseAction(_prevState: ExpenseFormState, formData: 
   }
 
   revalidatePath(`/roles/${outingId}`);
-  redirect(`/roles/${outingId}/despesas/${expenseId}`);
+  // A new expense goes back to the outing; a correction, started from the expense, goes back to it.
+  redirect(previous ? `/roles/${outingId}/despesas/${expenseId}` : `/roles/${outingId}`);
 }
 
 const SAO_PAULO_NOON = "T12:00:00-03:00";
