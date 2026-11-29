@@ -38,7 +38,7 @@ import { ContestPayment, DeclarePaymentForm, ResolvePayment, TransferList } from
 import { ReceiptSender } from "./pagamentos/receipt-sender";
 import { RequestDecision } from "./despesas/request-item";
 import { InviteRows, JoinRequests, OutingSetup, ParticipantsCard } from "./outing-setup";
-import { CloseAccountsButton, ReplayScene, type SceneData } from "./close-accounts";
+import { CloseAccountsButton, type SceneData } from "./close-accounts";
 import { PayerButton } from "./payer-button";
 
 export const metadata: Metadata = {
@@ -63,6 +63,13 @@ function parseView(value: string | string[] | undefined): View {
 const viewSubtitles = { participantes: "Participantes", divisao: "Divisão das despesas" } as const;
 
 const smartExplanation = "Ninguém precisa pagar quem pagou a despesa original; só os saldos finais importam.";
+/** How many Pix the smart route takes, said the way a person would: one is "um único Pix", none needs no count. */
+function smartSummary(count: number, saved: number): string {
+  if (count === 0) return "";
+  if (count === 1) return "Um único Pix resolve tudo. ";
+  return `Menos Pix possível: ${count} no total${saved > 0 ? `, ${saved} a menos que na rota manual` : ""}. `;
+}
+
 const manualExplanation = "Cada um paga direto a quem deve, só descontando o que duas pessoas devem uma à outra neste rolê.";
 
 /** What the "Fechar as contas" scene stages: the server balances, the expenses they came from and the route. */
@@ -424,7 +431,6 @@ function DivisionView({
   balances,
   me,
   route,
-  scene,
   payments,
   receipts,
   people,
@@ -435,7 +441,6 @@ function DivisionView({
   balances: OutingBalancesView;
   me: string;
   route: "inteligente" | "manual";
-  scene: SceneData;
   payments: PaymentView[];
   receipts: FileView[];
   people: { personId: string; name: string }[];
@@ -494,10 +499,9 @@ function DivisionView({
         </div>
         <p className="text-sm text-muted-foreground">
           {route === "inteligente"
-            ? `Menos Pix possível: ${balances.smart.length} no total${balances.transfersSaved > 0 ? `, ${balances.transfersSaved} a menos que na rota manual` : ""}. ${smartExplanation}`
+            ? `${smartSummary(balances.smart.length, balances.transfersSaved)}${smartExplanation}`
             : manualExplanation}
         </p>
-        {scene.expenses.length > 0 && <ReplayScene outingId={outing.id} data={scene} />}
         {route === "inteligente" &&
           balances.sharedFundNotices.map((notice) => (
             <details key={`${notice.aId}-${notice.bId}`} className="card-surface p-4 text-sm">
@@ -698,13 +702,12 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
           voteDays={voteDays}
         />
       )}
-      {division && balances && scene && (
+      {division && balances && (
         <DivisionView
           outing={outing}
           balances={balances}
           me={profile.personId}
           route={route}
-          scene={scene}
           payments={payments}
           receipts={receipts}
           people={people}

@@ -104,7 +104,9 @@ export function SettlementScene({
   const shown = expenses.slice(0, MAX_CHIPS);
   const rest = expenses.slice(MAX_CHIPS);
   const chipList = rest.length ? [...shown.map((expense) => ({ key: expense.id, label: `${brl0(expense.totalCents)}`, by: expense.payerName, cents: expense.totalCents, text: expense.description })), { key: "rest", label: `+${rest.length}`, by: "despesas", cents: rest.reduce((sum, expense) => sum + expense.totalCents, 0), text: "" }] : shown.map((expense) => ({ key: expense.id, label: brl0(expense.totalCents), by: expense.payerName, cents: expense.totalCents, text: expense.description }));
-  const pixLine = route === "manual" ? `${transfers.length} Pix` : `${transfers.length} Pix em vez de ${manualCount}`;
+  // "em vez de" only when the smart route really saves a Pix; one transfer is just that.
+  const pixLine =
+    transfers.length === 1 ? "Um único Pix" : route === "manual" || transfers.length >= manualCount ? `${transfers.length} Pix` : `${transfers.length} Pix em vez de ${manualCount}`;
   const you = youLine(me, transfers);
 
   function finish() {
