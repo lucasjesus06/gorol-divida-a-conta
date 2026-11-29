@@ -1,5 +1,6 @@
 import type { ParticipantBalance } from "./outing-balance";
 import type { Amnesty } from "./amnesty";
+import type { DebtTransfer } from "./debt-transfer";
 import { pairStatement } from "./pair-statement";
 import type { Expense } from "./expense";
 import type { Cents } from "./money";
@@ -126,16 +127,19 @@ export function manualRoute(
   payments: Payment[],
   amnesties: Amnesty[] = [],
   funds: SharedFund[] = [],
+  debtTransfers: DebtTransfer[] = [],
 ): Transfer[] {
   const outingExpenses = expenses.filter((expense) => expense.outingId === outingId);
   const outingPayments = payments.filter((payment) => payment.outingId === outingId);
   const outingAmnesties = amnesties.map((amnesty) => ({ ...amnesty, items: amnesty.items.filter((item) => item.outingId === outingId) }));
+  const outingDebtTransfers = debtTransfers.filter((transfer) => transfer.outingId === outingId);
 
   const people = new Set<string>();
   for (const expense of outingExpenses) {
     for (const payer of expense.payers) people.add(payer.participantId);
     for (const participantId of expense.shares.keys()) people.add(participantId);
   }
+  for (const transfer of outingDebtTransfers) people.add(transfer.toId);
   const ordered = [...people].sort();
 
   const transfers: Transfer[] = [];
@@ -143,7 +147,7 @@ export function manualRoute(
     for (let j = i + 1; j < ordered.length; j += 1) {
       const a = ordered[i] as string;
       const b = ordered[j] as string;
-      const statement = pairStatement(a, b, outingExpenses, outingPayments, outingAmnesties, funds);
+      const statement = pairStatement(a, b, outingExpenses, outingPayments, outingAmnesties, funds, outingDebtTransfers);
       const owedToA = statement.projectedNetByOutingCents.get(outingId) ?? 0;
       if (owedToA > 0) transfers.push({ fromId: b, toId: a, amountCents: owedToA });
       if (owedToA < 0) transfers.push({ fromId: a, toId: b, amountCents: -owedToA });
@@ -172,10 +176,11 @@ export function summarizeRoutes(
   amnesties: Amnesty[] = [],
   funds: SharedFund[] = [],
   now: Date = new Date(),
+  debtTransfers: DebtTransfer[] = [],
 ): RouteSummary {
   const list = [...balances];
   const { transfers: smartTransfers, avoided } = smartRouteWithFunds(list, funds, now);
-  const manualTransfers = manualRoute(outingId, expenses, payments, amnesties, funds);
+  const manualTransfers = manualRoute(outingId, expenses, payments, amnesties, funds, debtTransfers);
   return {
     netByParticipant: new Map(
       list.map((balance) => [balance.participantId, projectedNet(balance)]),

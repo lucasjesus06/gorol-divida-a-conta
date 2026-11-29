@@ -1,4 +1,5 @@
 import type { Amnesty } from "./amnesty";
+import type { DebtTransfer } from "./debt-transfer";
 import { activeExpenses, type Expense } from "./expense";
 import { expenseObligations } from "./obligations";
 import type { Cents } from "./money";
@@ -22,6 +23,14 @@ export type PairEntry =
       expenseId: string;
       occurredAt: Date;
       /** From the viewer's perspective: negative when the viewer forgave, positive when the viewer was forgiven. */
+      effectCents: Cents;
+    }
+  | {
+      kind: "transfer";
+      outingId: string;
+      transferId: string;
+      occurredAt: Date;
+      /** From the viewer's perspective: a debt to the viewer that moved to or away from the other person. */
       effectCents: Cents;
     }
   | {
@@ -59,6 +68,7 @@ export function pairStatement(
   payments: Payment[],
   amnesties: Amnesty[] = [],
   funds: SharedFund[] = [],
+  transfers: DebtTransfer[] = [],
 ): PairStatement {
   const entries: PairEntry[] = [];
 
@@ -116,6 +126,19 @@ export function pairStatement(
     }
   }
 
+  for (const transfer of transfers) {
+    let effect = 0;
+    for (const item of transfer.items) {
+      // What the creditor was owed by the person who asked is now owed by the one who accepted.
+      if (item.creditorId === viewerId && transfer.fromId === otherId) effect -= item.amountCents;
+      if (item.creditorId === otherId && transfer.fromId === viewerId) effect += item.amountCents;
+      if (item.creditorId === viewerId && transfer.toId === otherId) effect += item.amountCents;
+      if (item.creditorId === otherId && transfer.toId === viewerId) effect -= item.amountCents;
+    }
+    if (effect !== 0) {
+      entries.push({ kind: "transfer", outingId: transfer.outingId, transferId: transfer.id, occurredAt: transfer.acceptedAt, effectCents: effect });
+    }
+  }
   entries.sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime());
 
   let netCents = 0;

@@ -27,6 +27,8 @@ function balancesWithNets(nets: Record<string, number>): ParticipantBalance[] {
     amnestyGivenCents: 0,
     amnestyReceivedCents: 0,
     fundAdjustmentCents: 0,
+    transferredCents: 0,
+    assumedCents: 0,
   }));
 }
 

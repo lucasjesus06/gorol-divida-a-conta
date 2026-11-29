@@ -1,5 +1,6 @@
 import { DomainError } from "./domain-error";
 import { activeExpenses, type Expense } from "./expense";
+import type { DebtTransfer } from "./debt-transfer";
 import type { Cents } from "./money";
 import { expenseObligations } from "./obligations";
 import { pairStatement } from "./pair-statement";
@@ -43,6 +44,7 @@ export function forgivableBetween(
   payments: Payment[],
   amnesties: Amnesty[],
   funds: SharedFund[] = [],
+  transfers: DebtTransfer[] = [],
 ): Forgivable {
   const forgivenBy = new Map<string, Cents>();
   for (const amnesty of amnesties) {
@@ -72,7 +74,8 @@ export function forgivableBetween(
   }
   rows.sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime());
 
-  const net = pairStatement(creditorId, debtorId, expenses, payments, amnesties, funds).projectedNetCents;
+  // A debt handed over to someone else is no longer owed by the debtor, so it cannot be forgiven to them either.
+  const net = pairStatement(creditorId, debtorId, expenses, payments, amnesties, funds, transfers).projectedNetCents;
   return { expenses: rows, maxCents: Math.max(net, 0) };
 }
 
@@ -88,6 +91,7 @@ export function planAmnesty(
   payments: Payment[],
   amnesties: Amnesty[],
   funds: SharedFund[] = [],
+  transfers: DebtTransfer[] = [],
 ): { items: AmnestyItem[]; totalCents: Cents } {
   if (creditorId === debtorId) {
     throw new DomainError("amnesty_same_person", "Você não pode perdoar a si mesmo.");
@@ -96,7 +100,7 @@ export function planAmnesty(
     throw new DomainError("amnesty_empty", "Escolha ao menos uma despesa para perdoar.");
   }
 
-  const forgivable = forgivableBetween(creditorId, debtorId, expenses, payments, amnesties, funds);
+  const forgivable = forgivableBetween(creditorId, debtorId, expenses, payments, amnesties, funds, transfers);
   const byExpense = new Map(forgivable.expenses.map((row) => [row.expenseId, row]));
   const seen = new Set<string>();
   const items: AmnestyItem[] = [];
