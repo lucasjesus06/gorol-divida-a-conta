@@ -63,12 +63,12 @@ describe("resolvePaymentAction", () => {
 });
 
 describe("revealPixAction", () => {
-  it("devolve a chave, o copia e cola e o QR para quem precisa pagar", async () => {
+  it("devolve a chave e o copia e cola para quem precisa pagar; a tela desenha o QR", async () => {
     pix.getPixPayment.mockResolvedValue({ display: "lucas@exemplo.com", payload: "000201...", receiverName: "Lucas" });
     const result = await actions.revealPixAction({}, form({ outingId, toId: "p2", amountCents: "3000" }));
     expect(pix.getPixPayment).toHaveBeenCalledWith("p1", outingId, "p2", 3000);
     expect(result).toMatchObject({ display: "lucas@exemplo.com", payload: "000201..." });
-    expect(result.qr).toMatch(/^data:image\/png;base64,/);
+    expect(result).not.toHaveProperty("qr");
   });
 
   it("devolve a mensagem da regra quando não pode ver a chave", async () => {

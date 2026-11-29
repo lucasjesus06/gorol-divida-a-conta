@@ -1,6 +1,9 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
+import { haptic } from "@/components/motion/haptics";
+import { QrReveal } from "@/components/motion/QrReveal";
+import { durations, haptics } from "@/components/motion/tokens";
 import { Button } from "@/components/ui/button";
 import { inputClass } from "@/components/ui/field-styles";
 import { contestPaymentAction, declarePaymentAction, resolvePaymentAction, revealPixAction, type PaymentFormState, type PixRevealState } from "./actions";
@@ -125,10 +128,17 @@ export function PixReveal({ outingId, toId, amountCents }: { outingId: string; t
   const [state, action, pending] = useActionState<PixRevealState, FormData>(revealPixAction, {});
   const [copied, setCopied] = useState(false);
 
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), durations.copied);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+
   async function copy(text: string) {
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
+      haptic(haptics.touch);
     } catch {
       setCopied(false);
     }
@@ -149,15 +159,14 @@ export function PixReveal({ outingId, toId, amountCents }: { outingId: string; t
           {state.error}
         </p>
       )}
-      {state.payload && state.qr && (
+      {state.payload && (
         <div className="flex flex-col items-start gap-3 text-sm">
           <p>
             Chave: <span className="font-semibold">{state.display}</span>
           </p>
-          {/* eslint-disable-next-line @next/next/no-img-element -- QR em data URL, gerado no servidor */}
-          <img src={state.qr} alt="QR Code do Pix" width={240} height={240} className="rounded-2xl bg-white p-2" />
-          <Button type="button" size="sm" onClick={() => copy(state.payload as string)}>
-            {copied ? "Copiado!" : "Copiar Pix copia e cola"}
+          <QrReveal text={state.payload} label="QR Code do Pix" />
+          <Button type="button" size="sm" variant={copied ? "mint" : "default"} onClick={() => copy(state.payload as string)}>
+            {copied ? "✓ Copiado" : "Copiar Pix copia e cola"}
           </Button>
         </div>
       )}
