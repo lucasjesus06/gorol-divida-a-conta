@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { useResultToast } from "@/components/motion/use-result-toast";
 import { Button } from "@/components/ui/button";
 import { inputClass } from "@/components/ui/field-styles";
 import { NICKNAME_MAX_LENGTH } from "@/domain/person";
@@ -8,6 +9,7 @@ import { saveNicknameAction, type NicknameState } from "./actions";
 
 export function NicknameForm({ current, firstName }: { current: string | null; firstName: string }) {
   const [state, action, pending] = useActionState<NicknameState, FormData>(saveNicknameAction, {});
+  useResultToast(state, (result) => (result.saved ? "Apelido salvo." : null));
 
   return (
     <form action={action} className="flex flex-col gap-3">
@@ -21,12 +23,7 @@ export function NicknameForm({ current, firstName }: { current: string | null; f
           {state.error}
         </p>
       )}
-      {state.saved && !state.error && (
-        <p role="status" className="text-sm text-muted-foreground">
-          Apelido salvo.
-        </p>
-      )}
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" loading={pending}>
         Salvar apelido
       </Button>
     </form>

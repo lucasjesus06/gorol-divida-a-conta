@@ -427,6 +427,14 @@ button.card-surface:active {
   transform: scale(.97);
 }
 
+/* A card leaving after a decision: translateX(50px) and fade, .45s. */
+@keyframes motion-leave {
+  to { opacity: 0; transform: translateX(50px); }
+}
+@utility motion-leave {
+  animation: motion-leave .45s ease forwards;
+}
+
 @utility motion-shake {
   animation: shake .45s ease;
 }
@@ -470,6 +478,9 @@ button.card-surface:active {
   .motion-loading::after,
   .motion-shimmer {
     animation: none !important;
+  }
+  .motion-leave {
+    animation: motion-fade-in .22s ease reverse forwards !important;
   }
   .motion-shimmer {
     color: inherit;

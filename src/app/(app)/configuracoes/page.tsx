@@ -29,7 +29,7 @@ async function SettingsContent() {
   const isAdmin = await isSuperAdmin(identity.userId);
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="motion-stagger flex flex-col gap-3">
       <SettingsLink
         href="/configuracoes/perfil"
         icon={<UserRound className="size-5" />}

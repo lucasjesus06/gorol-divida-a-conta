@@ -1,15 +1,29 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef } from "react";
+import { haptic } from "@/components/motion/haptics";
+import { haptics } from "@/components/motion/tokens";
 import { PIX_EXPLANATION, PixFields } from "@/components/pix/PixFields";
 import { Button } from "@/components/ui/button";
 import { addPixKeyAction, removePixKeyAction, setDefaultPixKeyAction, type PixState } from "./actions";
 
 export function AddPixKeyForm({ first }: { first: boolean }) {
   const [state, action, pending] = useActionState<PixState, FormData>(addPixKeyAction, {});
+  const form = useRef<HTMLFormElement>(null);
+
+  // A refused key shakes the fields.
+  useEffect(() => {
+    if (!state.error) return;
+    haptic(haptics.error);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    form.current?.animate(
+      [{ transform: "none" }, { transform: "translateX(-7px)", offset: 0.2 }, { transform: "translateX(7px)", offset: 0.4 }, { transform: "translateX(-5px)", offset: 0.6 }, { transform: "translateX(4px)", offset: 0.8 }, { transform: "none" }],
+      { duration: 450, easing: "ease" },
+    );
+  }, [state]);
 
   return (
-    <form action={action} className="flex flex-col gap-4">
+    <form ref={form} action={action} className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">{PIX_EXPLANATION}</p>
       <PixFields describedBy={state.error ? "pix-erro" : undefined} />
       {state.error && (
@@ -17,7 +31,7 @@ export function AddPixKeyForm({ first }: { first: boolean }) {
           {state.error}
         </p>
       )}
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" loading={pending}>
         {first ? "Salvar chave Pix" : "Adicionar chave"}
       </Button>
     </form>

@@ -1,4 +1,5 @@
 import { inputClass } from "@/components/ui/field-styles";
+import "./PixFields.css";
 
 const typeOptions = [
   { value: "cpf", label: "CPF" },
@@ -15,19 +16,17 @@ export const PIX_EXPLANATION =
 export function PixFields({ describedBy }: { describedBy?: string }) {
   return (
     <>
-      <label className="flex flex-col gap-2 text-sm font-medium">
-        Tipo da chave Pix
-        <select name="type" required defaultValue="" className={inputClass}>
-          <option value="" disabled>
-            Escolha o tipo
-          </option>
+      <fieldset className="flex flex-col gap-2 text-sm font-medium">
+        <legend className="mb-2">Tipo da chave Pix</legend>
+        <div className="pix-types">
           {typeOptions.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
+            <label key={option.value} className="pix-type motion-press">
+              <input type="radio" name="type" value={option.value} required />
+              <span>{option.label}</span>
+            </label>
           ))}
-        </select>
-      </label>
+        </div>
+      </fieldset>
       <label className="flex flex-col gap-2 text-sm font-medium">
         Chave Pix
         <input name="value" required maxLength={80} autoComplete="off" className={inputClass} aria-describedby={describedBy} />
