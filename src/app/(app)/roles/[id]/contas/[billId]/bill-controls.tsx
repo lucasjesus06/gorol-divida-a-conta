@@ -1,6 +1,9 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
+import { Avatar } from "@/components/common/Avatar";
+import { haptic } from "@/components/motion/haptics";
+import { haptics } from "@/components/motion/tokens";
 import { Button } from "@/components/ui/button";
 import { inputClass } from "@/components/ui/field-styles";
 import {
@@ -14,6 +17,7 @@ import {
   updateBillItemAction,
   type BillFormState,
 } from "../actions";
+import "./bill-controls.css";
 
 type Person = { personId: string; name: string };
 
@@ -34,7 +38,26 @@ export function ClaimForm({
 }) {
   const [state, action, pending] = useActionState<BillFormState, FormData>(claimItemAction, {});
   const [released, release, releasing] = useActionState<BillFormState, FormData>(releaseClaimAction, {});
+  const [quantity, setQuantity] = useState(myQuantity ?? "");
   const error = state.error ?? released.error;
+
+  // Each answer of the server is felt once; the first drawing is not an answer.
+  const answered = useRef(false);
+  useEffect(() => {
+    if (!answered.current) {
+      answered.current = true;
+      return;
+    }
+    haptic(state.error || released.error ? haptics.error : haptics.select);
+  }, [state, released]);
+
+  /** Whole steps for the plus and minus; fractions (1/2, 0,5) are typed. */
+  const step = (delta: number) => {
+    const current = Number(quantity.replace(",", "."));
+    const base = Number.isFinite(current) && quantity.trim() !== "" ? current : 0;
+    setQuantity(String(Math.max(0, Math.round(base) + delta)));
+    haptic(haptics.select);
+  };
 
   return (
     <div className="flex flex-col gap-2">
@@ -42,26 +65,41 @@ export function ClaimForm({
         <input type="hidden" name="outingId" value={outingId} />
         <input type="hidden" name="billId" value={billId} />
         <input type="hidden" name="itemId" value={itemId} />
-        <div className="flex gap-2">
-          <input name="quantity" required defaultValue={myQuantity ?? ""} placeholder="Quanto você consumiu: 1, 1/2, 0,5" inputMode="decimal" className={inputClass} />
-          <Button type="submit" disabled={pending}>
+        <div className="flex items-center gap-2">
+          <div className="bill-stepper">
+            <button type="button" aria-label="Menos um" onClick={() => step(-1)}>
+              −
+            </button>
+            <input
+              name="quantity"
+              required
+              value={quantity}
+              onChange={(event) => setQuantity(event.target.value)}
+              placeholder="1, 1/2, 0,5"
+              inputMode="decimal"
+              aria-label="Quanto você consumiu: 1, 1/2, 0,5"
+            />
+            <button type="button" aria-label="Mais um" onClick={() => step(1)}>
+              +
+            </button>
+          </div>
+          <Button type="submit" variant={myQuantity ? "secondary" : "hero"} className="flex-1" loading={pending}>
             {myQuantity ? "Atualizar" : "Marcar"}
           </Button>
         </div>
         <details className="text-sm">
           <summary className="cursor-pointer text-muted-foreground">Dividir com outras pessoas</summary>
-          <ul className="mt-2 flex flex-col gap-1">
+          <div className="mt-2 flex flex-wrap gap-2">
             {people
               .filter((person) => person.personId !== me)
               .map((person) => (
-                <li key={person.personId}>
-                  <label className="flex items-center gap-2">
-                    <input type="checkbox" name="sharedWith" value={person.personId} />
-                    {person.name}
-                  </label>
-                </li>
+                <label key={person.personId} className="bill-chip motion-press">
+                  <input type="checkbox" name="sharedWith" value={person.personId} onChange={() => haptic(haptics.select)} />
+                  <Avatar name={person.name} className="size-6 text-[11px] ring-0" />
+                  {person.name}
+                </label>
               ))}
-          </ul>
+          </div>
         </details>
       </form>
       {myQuantity && (
