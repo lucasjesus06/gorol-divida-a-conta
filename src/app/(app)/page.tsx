@@ -12,8 +12,10 @@ import { countPendingJoinRequests } from "@/server/join";
 import { listOutings } from "@/server/outings";
 import { listMyAwaitingPayments } from "@/server/payments";
 import { getProfileCompletion } from "@/server/profiles";
+import { getPendingReleaseNote } from "@/server/release-notes";
 import { formatCents } from "@/domain/money";
 import { CompleteProfileCard } from "./complete-profile-card";
+import { ReleaseNoteDialog } from "./release-note-dialog";
 import { outingBadge, outingMeta } from "./roles/outing-labels";
 import { InstallApp } from "./install-app";
 
@@ -22,7 +24,7 @@ const RECENT_OUTINGS = 3;
 async function Dashboard() {
   const profile = await getRenderProfile();
   const identity = await getIdentity();
-  const [outings, canCreate, pendingJoins, admin, relations, awaiting, completion, stats] = await Promise.all([
+  const [outings, canCreate, pendingJoins, admin, relations, awaiting, completion, stats, releaseNote] = await Promise.all([
     listOutings(profile.personId),
     isApprovedPerson(profile.personId),
     countPendingJoinRequests(profile.personId),
@@ -31,6 +33,7 @@ async function Dashboard() {
     listMyAwaitingPayments(profile.personId),
     getProfileCompletion(profile.personId),
     getOutingCardStats(profile.personId),
+    getPendingReleaseNote(profile.personId),
   ]);
   const totals = relationTotals(relations);
   const guestRequest = identity?.kind === "guest" ? await getGuestAccessRequest(identity.userId) : null;
@@ -39,6 +42,7 @@ async function Dashboard() {
 
   return (
     <div className="flex flex-col gap-8">
+      {identity?.kind === "account" && releaseNote && <ReleaseNoteDialog note={releaseNote} />}
       <PageHeader
         title={`Olá, ${profile.displayName.split(" ")[0]}`}
         description="Um resumo do que está acontecendo nos seus rolês."
