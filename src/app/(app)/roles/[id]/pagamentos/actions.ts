@@ -10,7 +10,7 @@ import { contestReceiptPayment, sendReceipt } from "@/server/payment-receipts";
 import { getPixPayment } from "@/server/pix";
 import type { ReceiptIssue } from "@/domain/pix-receipt";
 
-export type PaymentFormState = { error?: string; done?: boolean };
+export type PaymentFormState = { error?: string; done?: boolean; /** The payment that was declared. */ paymentId?: string };
 
 function outingIdFrom(formData: FormData) {
   const outingId = String(formData.get("outingId") ?? "");
@@ -34,10 +34,11 @@ async function guarded(work: () => Promise<void>): Promise<PaymentFormState> {
 
 export async function declarePaymentAction(_prevState: PaymentFormState, formData: FormData): Promise<PaymentFormState> {
   const profile = await getRenderProfile();
-  return guarded(async () => {
+  let paymentId: string | undefined;
+  const result = await guarded(async () => {
     const outingId = outingIdFrom(formData);
     const onBehalfOfId = String(formData.get("onBehalfOfId") ?? "");
-    await declarePayment(profile.personId, outingId, {
+    paymentId = await declarePayment(profile.personId, outingId, {
       toId: String(formData.get("toId") ?? ""),
       amountCents: parseMoneyToCents(String(formData.get("amount") ?? "")),
       onBehalfOfId: onBehalfOfId || undefined,
@@ -45,6 +46,7 @@ export async function declarePaymentAction(_prevState: PaymentFormState, formDat
     });
     revalidatePath(`/roles/${outingId}`);
   });
+  return paymentId ? { ...result, paymentId } : result;
 }
 
 export async function resolvePaymentAction(_prevState: PaymentFormState, formData: FormData): Promise<PaymentFormState> {

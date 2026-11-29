@@ -7,7 +7,7 @@ import { ListSkeleton } from "@/components/common/ListSkeleton";
 import { Pill } from "@/components/common/Pill";
 import { ItemIcon } from "@/components/items/ItemIcon";
 import { Button } from "@/components/ui/button";
-import { formatCents } from "@/domain/money";
+import { formatCents, parseMoneyToCents } from "@/domain/money";
 import { DomainError } from "@/domain/domain-error";
 import { cn } from "@/lib/utils";
 import { isUuid } from "@/lib/uuid";
@@ -34,7 +34,7 @@ import { ActionRow } from "@/components/outing/ActionRow";
 import { ExpenseFab } from "@/components/outing/ExpenseFab";
 import { OutingHeader } from "@/components/outing/OutingHeader";
 import { ReleaseButton } from "./join-panel";
-import { ContestPayment, DeclarePaymentForm, PixReveal, ResolvePayment } from "./pagamentos/payment-forms";
+import { ContestPayment, DeclarePaymentForm, ResolvePayment, TransferList } from "./pagamentos/payment-forms";
 import { ReceiptSender } from "./pagamentos/receipt-sender";
 import { RequestDecision } from "./despesas/request-item";
 import { InviteRows, JoinRequests, OutingSetup, ParticipantsCard } from "./outing-setup";
@@ -298,12 +298,12 @@ function PayerRequests({ outing, requests }: { outing: OutingDetail; requests: P
 
 const paymentStatusLabels = { declared: "Aguardando confirmação", confirmed: "Confirmado", contested: "Contestado", rejected: "Recusado" } as const;
 
-function PaymentsView({
+/** Every payment of the outing, the ones waiting for the person's answer first, with the receipt and what can be done. */
+function PaymentHistory({
   outing,
   payments,
   people,
   me,
-  defaults,
   partner,
   receipts,
 }: {
@@ -312,70 +312,88 @@ function PaymentsView({
   receipts: FileView[];
   people: { personId: string; name: string }[];
   me: string;
-  defaults: { toId?: string; amount?: string };
   partner?: { personId: string; name: string };
 }) {
+  const ordered = [...payments.filter((payment) => payment.canResolve), ...payments.filter((payment) => !payment.canResolve)];
   return (
-    <div className="flex flex-col gap-8">
-      {outing.status === "active" && (
-        <section className="flex flex-col gap-3">
-          <h2 className="text-xl font-bold">Declarar um pagamento</h2>
-          <div className="card-surface p-6">
-            <DeclarePaymentForm outingId={outing.id} people={people} me={me} idempotencyKey={crypto.randomUUID()} defaults={defaults} partner={partner} />
-          </div>
-        </section>
-      )}
-      <section className="flex flex-col gap-3">
-        <h2 className="text-xl font-bold">Pagamentos do rolê</h2>
-        {payments.length === 0 ? (
-          <p className="card-surface p-5 text-sm text-muted-foreground">Nenhum pagamento declarado ainda.</p>
-        ) : (
-          <ul className="flex flex-col gap-3">
-            {payments.map((payment) => (
-              <li key={payment.id} className="card-surface flex flex-col gap-3 p-4">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-sm font-semibold">
-                    {payment.from.name} → {payment.to.name}
-                  </span>
-                  <span className="font-bold">{formatCents(payment.amountCents)}</span>
+    <section className="flex flex-col gap-3">
+      <h2 className="text-xl font-bold">Pagamentos</h2>
+      {ordered.length === 0 ? (
+        <p className="card-surface p-5 text-sm text-muted-foreground">Nenhum pagamento declarado ainda.</p>
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {ordered.map((payment) => (
+            <li key={payment.id} className={cn("card-surface flex flex-col gap-3 p-4", payment.canResolve && "border-primary-glow/70")}>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-sm font-semibold">
+                  {payment.from.id === me ? "Você" : payment.from.name} → {payment.to.id === me ? "você" : payment.to.name}
+                </span>
+                <span className="font-bold">{formatCents(payment.amountCents)}</span>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {payment.canResolve ? "O dinheiro chegou?" : paymentStatusLabels[payment.status]}
+                {payment.onBehalfOf ? ` · em nome de ${payment.onBehalfOf.name}` : ""}
+              </p>
+              <FileList
+                revalidate={`/roles/${outing.id}`}
+                files={receipts
+                  .filter((file) => file.subjectId === payment.id)
+                  .map((file) => ({ id: file.id, name: file.name, sizeLabel: formatFileSize(file.sizeBytes), canRemove: false }))}
+              />
+              {payment.status === "contested" && payment.contestReason && <p className="text-sm text-destructive">Contestado: {payment.contestReason}</p>}
+              {payment.receipt && payment.receipt.issues.length > 0 && (
+                <div className="flex flex-col gap-1 rounded-2xl border border-destructive/40 p-3 text-sm">
+                  <p className="font-semibold">O comprovante tem diferenças em relação ao pagamento declarado:</p>
+                  <ul className="list-disc pl-5 text-muted-foreground">
+                    {payment.receipt.issues.map((issue) => (
+                      <li key={issue.code}>{issue.message}</li>
+                    ))}
+                  </ul>
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  {paymentStatusLabels[payment.status]}
-                  {payment.onBehalfOf ? ` · em nome de ${payment.onBehalfOf.name}` : ""}
-                </p>
-                <FileList
-                  revalidate={`/roles/${outing.id}`}
-                  files={receipts
-                    .filter((file) => file.subjectId === payment.id)
-                    .map((file) => ({ id: file.id, name: file.name, sizeLabel: formatFileSize(file.sizeBytes), canRemove: false }))}
-                />
-                {payment.status === "contested" && payment.contestReason && (
-                  <p className="text-sm text-destructive">Contestado: {payment.contestReason}</p>
-                )}
-                {payment.receipt && payment.receipt.issues.length > 0 && (
-                  <div className="flex flex-col gap-1 rounded-2xl border border-destructive/40 p-3 text-sm">
-                    <p className="font-semibold">O comprovante tem diferenças em relação ao pagamento declarado:</p>
-                    <ul className="list-disc pl-5 text-muted-foreground">
-                      {payment.receipt.issues.map((issue) => (
-                        <li key={issue.code}>{issue.message}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                {payment.from.id === me && (
-                  <ReceiptSender canSend={payment.canSendReceipt} outingId={outing.id} paymentId={payment.id} creditorName={payment.to.name} amountCents={payment.amountCents} outingName={outing.name} />
-                )}
-                {payment.canResolve && <ResolvePayment outingId={outing.id} paymentId={payment.id} />}
-                {payment.canContest && payment.contestableUntil && (
-                  <ContestPayment outingId={outing.id} paymentId={payment.id} until={dateFormat.format(payment.contestableUntil)} />
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    </div>
+              )}
+              {payment.from.id === me && (
+                <ReceiptSender canSend={payment.canSendReceipt} outingId={outing.id} paymentId={payment.id} creditorName={payment.to.name} amountCents={payment.amountCents} outingName={outing.name} />
+              )}
+              {payment.canResolve && <ResolvePayment outingId={outing.id} paymentId={payment.id} />}
+              {payment.canContest && payment.contestableUntil && <ContestPayment outingId={outing.id} paymentId={payment.id} until={dateFormat.format(payment.contestableUntil)} />}
+            </li>
+          ))}
+        </ul>
+      )}
+      {outing.status === "active" && (
+        <details className="card-surface p-4 text-sm">
+          <summary className="cursor-pointer font-semibold">Declarar outro pagamento</summary>
+          <p className="mt-2 text-muted-foreground">Para quem não está na sua divisão, ou pagando em nome de outra pessoa.</p>
+          <div className="mt-4">
+            <DeclarePaymentForm outingId={outing.id} people={people} me={me} idempotencyKey={crypto.randomUUID()} partner={partner} />
+          </div>
+        </details>
+      )}
+    </section>
   );
+}
+
+/**
+ * A link from elsewhere (the summary of a person) asks to pay someone: the row of the route when there is one,
+ * otherwise the amount the link carries.
+ */
+function initialPayee(
+  query: Record<string, string | string[] | undefined>,
+  me: string,
+  transfers: OutingBalancesView["smart"],
+  balances: OutingBalancesView,
+): { toId: string; toName: string; amountCents: number } | null {
+  const toId = typeof query.para === "string" ? query.para : null;
+  const person = balances.balances.find((balance) => balance.personId === toId);
+  if (!toId || !person || toId === me) return null;
+  const transfer = transfers.find((candidate) => candidate.fromId === me && candidate.toId === toId);
+  if (transfer) return { toId, toName: transfer.to, amountCents: transfer.amountCents };
+  try {
+    const amountCents = parseMoneyToCents(typeof query.valor === "string" ? query.valor : "");
+    return amountCents > 0 ? { toId, toName: person.name, amountCents } : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Alone in the outing there is nothing to divide or to pay: says so and takes the owner to where people are added. */
@@ -397,9 +415,39 @@ function AloneNotice({ outing }: { outing: OutingDetail }) {
   );
 }
 
-function SettlementsView({ outing, balances, me, route, scene }: { outing: OutingDetail; balances: OutingBalancesView; me: string; route: "inteligente" | "manual"; scene: SceneData }) {
+/**
+ * The division: what the person owes or receives, who pays whom (the person's own payments stand out and open the
+ * creditor's Pix), the payments and everyone's balance.
+ */
+function DivisionView({
+  outing,
+  balances,
+  me,
+  route,
+  scene,
+  payments,
+  receipts,
+  people,
+  partner,
+  initialPayee,
+}: {
+  outing: OutingDetail;
+  balances: OutingBalancesView;
+  me: string;
+  route: "inteligente" | "manual";
+  scene: SceneData;
+  payments: PaymentView[];
+  receipts: FileView[];
+  people: { personId: string; name: string }[];
+  partner?: { personId: string; name: string };
+  initialPayee: { toId: string; toName: string; amountCents: number } | null;
+}) {
   const transfers = route === "manual" ? balances.manual : balances.smart;
   const net = balances.mine.netCents;
+  const declaredTo: Record<string, number> = {};
+  for (const payment of payments) {
+    if (payment.from.id === me && payment.status === "declared") declaredTo[payment.to.id] = (declaredTo[payment.to.id] ?? 0) + payment.amountCents;
+  }
 
   return (
     <div className="flex flex-col gap-8">
@@ -430,7 +478,7 @@ function SettlementsView({ outing, balances, me, route, scene }: { outing: Outin
 
       <section className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-xl font-bold">Como acertar</h2>
+          <h2 className="text-xl font-bold">Quem paga quem</h2>
           <div className="flex gap-2 text-sm">
             {(["inteligente", "manual"] as const).map((option) => (
               <Link
@@ -439,7 +487,7 @@ function SettlementsView({ outing, balances, me, route, scene }: { outing: Outin
                 aria-current={route === option ? "page" : undefined}
                 className={cn("rounded-full border px-3 py-1 font-semibold", route === option ? "border-primary-glow bg-primary/15" : "border-border text-muted-foreground")}
               >
-                {option === "inteligente" ? "Rota inteligente" : "Rota manual"}
+                {option === "inteligente" ? "Inteligente" : "Manual"}
               </Link>
             ))}
           </div>
@@ -461,32 +509,20 @@ function SettlementsView({ outing, balances, me, route, scene }: { outing: Outin
               </p>
             </details>
           ))}
-        {transfers.length === 0 ? (
-          <p className="card-surface p-5 text-sm text-muted-foreground">Nada a acertar neste rolê.</p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {transfers.map((transfer) => (
-              <li key={`${transfer.fromId}-${transfer.toId}`} className="card-surface flex flex-col gap-3 p-4">
-                <div className="flex items-center justify-between gap-3">
-                <span className="text-sm">
-                  <span className="font-semibold">{transfer.fromId === me ? "Você" : transfer.from}</span> paga{" "}
-                  <span className="font-semibold">{transfer.toId === me ? "você" : transfer.to}</span>
-                </span>
-                <span className="flex items-center gap-3">
-                  <span className="font-bold">{formatCents(transfer.amountCents)}</span>
-                  {transfer.fromId === me && (
-                    <Button asChild size="sm">
-                      <Link href={`/roles/${outing.id}?visao=divisao&para=${transfer.toId}&valor=${(transfer.amountCents / 100).toFixed(2).replace(".", ",")}`}>Pagar</Link>
-                    </Button>
-                  )}
-                </span>
-                </div>
-                {transfer.fromId === me && <PixReveal outingId={outing.id} toId={transfer.toId} amountCents={transfer.amountCents} />}
-              </li>
-            ))}
-          </ul>
-        )}
+        <TransferList
+          outingId={outing.id}
+          outingName={outing.name}
+          me={me}
+          transfers={transfers}
+          canPay={outing.status === "active"}
+          declaredTo={declaredTo}
+          people={people}
+          partner={partner}
+          initialPayee={outing.status === "active" ? initialPayee : null}
+        />
       </section>
+
+      <PaymentHistory outing={outing} payments={payments} receipts={receipts} people={people} me={me} partner={partner} />
 
       <section className="flex flex-col gap-3">
         <h2 className="text-xl font-bold">Saldo de cada um</h2>
@@ -663,18 +699,18 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
         />
       )}
       {division && balances && scene && (
-        <div className="flex flex-col gap-8">
-          <SettlementsView outing={outing} balances={balances} me={profile.personId} route={route} scene={scene} />
-          <PaymentsView
-            outing={outing}
-            payments={payments}
-            receipts={receipts}
-            people={people}
-            me={profile.personId}
-            partner={people.find((person) => person.personId === partnerId)}
-            defaults={{ toId: typeof query.para === "string" ? query.para : undefined, amount: typeof query.valor === "string" ? query.valor : undefined }}
-          />
-        </div>
+        <DivisionView
+          outing={outing}
+          balances={balances}
+          me={profile.personId}
+          route={route}
+          scene={scene}
+          payments={payments}
+          receipts={receipts}
+          people={people}
+          partner={people.find((person) => person.personId === partnerId)}
+          initialPayee={initialPayee(query, profile.personId, route === "manual" ? balances.manual : balances.smart, balances)}
+        />
       )}
       {view === "participantes" && (
         <Participants outing={outing} payerIds={payerIds} photos={photos} candidates={new Set(ownership.candidates)} joinRequests={requests} linkActiveUntil={linkActiveUntil} />

@@ -32,11 +32,13 @@ const RING_MS = 1100;
 /**
  * Sends a Pix receipt: choose the file, check what will be sent and slide up to send. The file is saved, read on
  * this device and checked by the server; the screen shows each real step and the real outcome: confirmed,
- * waiting for the creditor (something differs) or refused before reading.
+ * waiting for the creditor (something differs) or refused before reading. A payment not declared yet is
+ * declared only when the person slides to send, so giving up on the screen leaves nothing behind.
  */
 export function ReceiptSender({
   outingId,
   paymentId,
+  declare,
   creditorName,
   amountCents,
   outingName,
@@ -44,7 +46,9 @@ export function ReceiptSender({
   canSend = true,
 }: {
   outingId: string;
-  paymentId: string;
+  /** The payment the receipt is for; without it, `declare` creates it first. */
+  paymentId?: string;
+  declare?: () => Promise<{ paymentId?: string; error?: string }>;
   creditorName: string;
   amountCents: number;
   outingName: string;
@@ -98,7 +102,13 @@ export function ReceiptSender({
       haptic(haptics.error);
     };
     try {
-      const ticket = await requestUploadAction({ kind: "payment_receipt", outingId, subjectId: paymentId, mimeType: file.type, sizeBytes: file.size, name: file.name });
+      let payment = paymentId;
+      if (!payment) {
+        const declared = await declare?.();
+        if (!declared?.paymentId) return refuse(declared?.error ?? "Não foi possível registrar o pagamento. Tente de novo.");
+        payment = declared.paymentId;
+      }
+      const ticket = await requestUploadAction({ kind: "payment_receipt", outingId, subjectId: payment, mimeType: file.type, sizeBytes: file.size, name: file.name });
       if ("error" in ticket) return refuse(ticket.error);
       const { error: uploadError } = await createSupabaseUploadClient().storage.from(ticket.bucket).uploadToSignedUrl(ticket.path, ticket.token, file, { contentType: file.type });
       if (uploadError) return refuse("Não foi possível enviar o arquivo. Tente de novo.");
@@ -115,7 +125,7 @@ export function ReceiptSender({
       }
 
       setStep("checking");
-      const outcome = await sendReceiptAction({ outingId, paymentId, fileId: ticket.fileId, text });
+      const outcome = await sendReceiptAction({ outingId, paymentId: payment, fileId: ticket.fileId, text });
       await atLeast();
       if (outcome.error) return refuse(outcome.error);
       if (outcome.outcome === "settled") {
