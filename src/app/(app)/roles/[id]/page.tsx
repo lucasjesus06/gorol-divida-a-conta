@@ -19,12 +19,12 @@ import { hasAccount, listExpenses, listPayers, type ExpenseView } from "@/server
 import { listPayerRequests, type PayerRequestView } from "@/server/payer-requests";
 import { listPayments, type PaymentView } from "@/server/payments";
 import { getActivePartnerId } from "@/server/shared-funds";
-import { getCloseBlockers } from "@/server/outing-lifecycle";
+import { getCloseBlockers, getNotRecognizedPreview } from "@/server/outing-lifecycle";
 import type { Blocker } from "@/domain/outing-closing";
 import { getClosingVote, type ClosingVoteView } from "@/server/closing-votes";
 import { CLOSING_VOTE_DAYS } from "@/domain/closing-vote";
 import { getEffectiveSettings } from "@/server/outing-settings";
-import { ClosingVoteAnswer, CloseOutingButton, LeaveOutingButton, OfferOwnershipButton, OwnershipOffer, RemoveParticipantButton, RequestClosingButton } from "./lifecycle-controls";
+import { ClosingVoteAnswer, CloseOutingButton, LeaveOutingButton, NotRecognizedButton, OfferOwnershipButton, OwnershipOffer, RemoveParticipantButton, RequestClosingButton } from "./lifecycle-controls";
 import { getOwnershipState } from "@/server/ownership";
 import { getPhotoUrls, listFiles, type FileView } from "@/server/files";
 import { FileList } from "@/components/files/FileList";
@@ -585,6 +585,7 @@ function Participants({
   candidates,
   joinRequests,
   linkActiveUntil,
+  notRecognized,
 }: {
   outing: OutingDetail;
   payerIds: Set<string>;
@@ -592,6 +593,8 @@ function Participants({
   candidates: Set<string>;
   joinRequests: { id: string; name: string }[];
   linkActiveUntil: string | null;
+  /** Whether the person may leave saying they did not take part, and how much of theirs would go to the others. */
+  notRecognized: { blocker: string | null; shareCents: number } | null;
 }) {
   const isAdmin = outing.role === "admin";
   const open = outing.status === "active";
@@ -647,8 +650,14 @@ function Participants({
       {!isAdmin && open && (
         <section className="flex flex-col gap-3">
           <h2 className="text-xl font-bold">Sair do rolê</h2>
-          <div className="card-surface p-5">
+          <div className="card-surface flex flex-col gap-3 p-5">
             <LeaveOutingButton outingId={outing.id} />
+            {notRecognized && !notRecognized.blocker && (
+              <>
+                <p className="text-sm text-muted-foreground">Foi adicionado por engano ou não participou deste rolê?</p>
+                <NotRecognizedButton outingId={outing.id} shareText={formatCents(notRecognized.shareCents)} />
+              </>
+            )}
           </div>
         </section>
       )}
@@ -691,7 +700,7 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
     main || division ? getEffectiveSettings() : null,
     view === "participantes" ? getPhotoUrls(profile.personId, outing.participants.map((participant) => participant.personId)) : new Map<string, string>(),
   ]);
-  const [closeBlockers, receipts, partnerId, ownership, joinLink, viewerHasAccount, pendingTransfers] = await Promise.all([
+  const [closeBlockers, receipts, partnerId, ownership, joinLink, viewerHasAccount, pendingTransfers, notRecognized] = await Promise.all([
     isAdmin && main && outing.status === "active" ? getCloseBlockers(profile.personId, id) : null,
     division ? listFiles(profile.personId, "payment_receipt", id, payments.map((payment) => payment.id)) : [],
     division ? getActivePartnerId(profile.personId) : null,
@@ -699,6 +708,7 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
     isAdmin && view !== "divisao" && outing.status === "active" ? getActiveJoinLink(profile.personId, id) : null,
     hasAccount(profile.personId),
     main || division ? listPendingDebtTransfers(profile.personId, id) : [],
+    view === "participantes" && !isAdmin && outing.status === "active" ? getNotRecognizedPreview(profile.personId, id) : null,
   ]);
   const suggestedRoute = effective?.suggestedRoute === "manual" ? "manual" : "inteligente";
   const voteDays = effective?.voteDays ?? CLOSING_VOTE_DAYS;
@@ -754,7 +764,7 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
         />
       )}
       {view === "participantes" && (
-        <Participants outing={outing} payerIds={payerIds} photos={photos} candidates={new Set(ownership.candidates)} joinRequests={requests} linkActiveUntil={linkActiveUntil} />
+        <Participants outing={outing} payerIds={payerIds} photos={photos} candidates={new Set(ownership.candidates)} joinRequests={requests} linkActiveUntil={linkActiveUntil} notRecognized={notRecognized} />
       )}
       {outing.status === "active" && (
         <>

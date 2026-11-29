@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DomainError } from "@/domain/domain-error";
 
 const auth = vi.hoisted(() => ({ getRenderProfile: vi.fn() }));
-const lifecycle = vi.hoisted(() => ({ closeOuting: vi.fn(), leaveOuting: vi.fn(), removeParticipant: vi.fn() }));
+const lifecycle = vi.hoisted(() => ({ closeOuting: vi.fn(), leaveOuting: vi.fn(), leaveAsNotParticipant: vi.fn(), removeParticipant: vi.fn() }));
 const ownership = vi.hoisted(() => ({ offerOwnership: vi.fn(), cancelOwnershipOffer: vi.fn(), answerOwnership: vi.fn() }));
 const votes = vi.hoisted(() => ({ requestClosing: vi.fn(), answerClosing: vi.fn() }));
 vi.mock("@/server/auth", () => auth);
@@ -88,3 +88,11 @@ describe("delegar o rolê", () => {
     expect(ownership.answerOwnership).not.toHaveBeenCalled();
   });
 });
+
+describe("leaveAsNotParticipantAction", () => {
+  it("sai em nome de quem está logado e volta para a lista de rolês", async () => {
+    await expect(actions.leaveAsNotParticipantAction(outingId)).rejects.toThrow("REDIRECT:/roles");
+    expect(lifecycle.leaveAsNotParticipant).toHaveBeenCalledWith("p1", outingId);
+  });
+});
+

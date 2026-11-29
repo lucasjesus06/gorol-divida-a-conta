@@ -89,6 +89,16 @@ export function participantLeft(input: { personName: string; outingId: string; o
   return draft("participant_left", "Alguém saiu do rolê", `${input.personName} saiu de ${input.outingName}.`, `/roles/${input.outingId}?visao=participantes`);
 }
 
+/** To everyone who stays: someone left saying they did not take part, and their share went to the others. */
+export function participantNotRecognized(input: { personName: string; outingId: string; outingName: string }) {
+  return draft(
+    "participant_left",
+    "Alguém saiu do rolê",
+    `${input.personName} saiu de ${input.outingName} dizendo que não participou. As despesas foram recalculadas sem essa pessoa.`,
+    `/roles/${input.outingId}`,
+  );
+}
+
 /** To whoever is owed money: the owner wants to close the outing and they have a say. */
 export function closingVoteRequested(input: { outingId: string; outingName: string; ownerName: string; days?: number }) {
   return draft(

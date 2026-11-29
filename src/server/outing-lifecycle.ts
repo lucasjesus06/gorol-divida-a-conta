@@ -1,15 +1,17 @@
 import "server-only";
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { asService, getDb } from "@/db/client";
-import { accessRequests, billClaims, billItems, consumptionBills, expenses, outingParticipants, outings, payments, people } from "@/db/schema";
+import { accessRequests, billClaims, billItems, consumptionBills, debtTransfers, expenses, outingParticipants, outings, payments, people } from "@/db/schema";
 import { DomainError } from "@/domain/domain-error";
-import { outingClosed, participantLeft, participantRemoved } from "@/domain/notification";
+import { reviseExpense as reviseExpenseDomain } from "@/domain/expense";
+import { assertCanLeaveAsNotParticipant, notRecognizedBlocker, sharesWithout, type NotRecognizedInput } from "@/domain/not-recognized";
+import { outingClosed, participantLeft, participantNotRecognized, participantRemoved } from "@/domain/notification";
 import { assertCanClose, assertCanLeave, closeBlockers, leaveBlockers, type Blocker, type LeaveInput } from "@/domain/outing-closing";
 import { assertAdmin } from "@/domain/outing-access";
 import { computeOutingBalances } from "@/domain/outing-balance";
 import { pairStatement } from "@/domain/pair-statement";
 import { loadLedgerForOutings } from "./balances";
-import { assertActiveOuting, outingContext } from "./expenses";
+import { assertActiveOuting, insertVersion, loadCurrent, outingContext } from "./expenses";
 import { notify } from "./push";
 
 export async function closeInput(outingId: string, names: Map<string, string>) {
@@ -158,3 +160,89 @@ export async function getLeaveBlockers(actorId: string, outingId: string, target
   }
   return leaveBlockers(await leaveInput(outingId, targetId, context));
 }
+
+type Context = Awaited<ReturnType<typeof outingContext>>;
+
+async function notRecognizedInput(outingId: string, personId: string, context: Context): Promise<{ input: NotRecognizedInput; shareCents: number }> {
+  const [ledger, leave, transfers] = await Promise.all([
+    loadLedgerForOutings([outingId]),
+    leaveInput(outingId, personId, context),
+    asService(() =>
+      getDb()
+        .select({ id: debtTransfers.id })
+        .from(debtTransfers)
+        .where(and(eq(debtTransfers.outingId, outingId), inArray(debtTransfers.status, ["pending", "accepted"]), or(eq(debtTransfers.fromId, personId), eq(debtTransfers.toId, personId)))),
+    ),
+  ]);
+  const active = ledger.expenses.filter((expense) => expense.status === "active" && expense.outingId === outingId);
+  return {
+    input: {
+      isOwner: leave.isOwner,
+      paidAnExpense: active.some((expense) => expense.payers.some((payer) => payer.participantId === personId && payer.amountCents > 0)),
+      hasPayments: ledger.payments.some((payment) => payment.status !== "rejected" && [payment.fromId, payment.toId, payment.onBehalfOfId].includes(personId)),
+      hasTransfers: transfers.length > 0,
+      hasAmnesties: ledger.amnesties.some((amnesty) => (amnesty.creditorId === personId || amnesty.debtorId === personId) && amnesty.items.some((item) => item.outingId === outingId)),
+      hasOpenBillClaims: leave.hasOpenBillClaims,
+    },
+    shareCents: active.reduce((sum, expense) => sum + (expense.shares.get(personId) ?? 0), 0),
+  };
+}
+
+/** Before "Não reconheço este rolê": whether the person may use it and how much of theirs the others would take on. */
+export async function getNotRecognizedPreview(personId: string, outingId: string): Promise<{ blocker: string | null; shareCents: number }> {
+  const context = await outingContext(personId, outingId);
+  const { input, shareCents } = await notRecognizedInput(outingId, personId, context);
+  return { blocker: notRecognizedBlocker(input), shareCents };
+}
+
+/**
+ * "Não reconheço este rolê / fui adicionado por engano": the person leaves and every expense they were in gets a new
+ * version without them, their part going to the others (see sharesWithout). Everyone who stays is told.
+ */
+export async function leaveAsNotParticipant(personId: string, outingId: string): Promise<void> {
+  const context = await outingContext(personId, outingId);
+  assertActiveOuting(context.outing.status);
+  const { input } = await notRecognizedInput(outingId, personId, context);
+  assertCanLeaveAsNotParticipant(input);
+
+  const ledger = await loadLedgerForOutings([outingId]);
+  const involved = ledger.expenses.filter((expense) => expense.status === "active" && expense.outingId === outingId && (expense.shares.get(personId) ?? 0) > 0);
+  const revisions = await Promise.all(
+    involved.map(async (expense) => {
+      const current = await loadCurrent(outingId, expense.id, context.names);
+      const { revision } = reviseExpenseDomain(current, {
+        id: crypto.randomUUID(),
+        description: current.description,
+        totalCents: current.totalCents,
+        payers: current.payers,
+        split: { method: "exact", shares: sharesWithout(current, personId) },
+        // The new version keeps who registered it: the person who left never registered expenses here.
+        registeredBy: current.registeredBy,
+        occurredAt: current.occurredAt,
+        createdAt: new Date(),
+      });
+      return { current, revision };
+    }),
+  );
+
+  await asService(() =>
+    getDb().transaction(async (tx) => {
+      for (const { current, revision } of revisions) {
+        await insertVersion(tx, outingId, current.registeredBy, revision, undefined);
+        await tx.update(expenses).set({ status: "superseded" }).where(and(eq(expenses.id, current.id), eq(expenses.status, "active")));
+      }
+      const left = await tx
+        .update(outingParticipants)
+        .set({ leftAt: new Date(), leftBy: personId })
+        .where(and(eq(outingParticipants.outingId, outingId), eq(outingParticipants.personId, personId), isNull(outingParticipants.leftAt)))
+        .returning({ id: outingParticipants.id });
+      if (left.length === 0) {
+        throw new DomainError("participant_not_found", "Você não está mais neste rolê.");
+      }
+    }),
+  );
+
+  const notice = participantNotRecognized({ personName: context.names.get(personId) ?? "Alguém", outingId, outingName: context.outing.name });
+  await Promise.all(context.participants.filter((participant) => participant.personId !== personId).map((participant) => notify(participant.personId, notice)));
+}
+

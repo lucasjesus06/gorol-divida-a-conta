@@ -5,7 +5,18 @@ import { haptic } from "@/components/motion/haptics";
 import { Dialog } from "@/components/motion/Overlay";
 import { haptics } from "@/components/motion/tokens";
 import { Button } from "@/components/ui/button";
-import { answerClosingAction, answerOwnershipAction, cancelOwnershipAction, closeOutingAction, leaveOutingAction, offerOwnershipAction, removeParticipantAction, requestClosingAction, type LifecycleState } from "./lifecycle-actions";
+import {
+  answerClosingAction,
+  answerOwnershipAction,
+  cancelOwnershipAction,
+  closeOutingAction,
+  leaveAsNotParticipantAction,
+  leaveOutingAction,
+  offerOwnershipAction,
+  removeParticipantAction,
+  requestClosingAction,
+  type LifecycleState,
+} from "./lifecycle-actions";
 
 /** A button that asks "are you sure?" in a dialog before running the action, and shows the rule's message when it refuses. */
 function ConfirmAction({
@@ -98,6 +109,18 @@ export function LeaveOutingButton({ outingId }: { outingId: string }) {
       confirmLabel="Sim, sair"
       question="Você deixa de ver este rolê. Só dá para sair quando não há nada em aberto com ninguém. Confirma?"
       run={() => leaveOutingAction(outingId)}
+    />
+  );
+}
+
+/** "Não reconheço este rolê / fui adicionado por engano": only for someone who left no trace in the outing. */
+export function NotRecognizedButton({ outingId, shareText }: { outingId: string; shareText: string }) {
+  return (
+    <ConfirmAction
+      label="Não reconheço este rolê"
+      confirmLabel="Sim, sair"
+      question={`Se você sair dizendo que não participou, sua parte (${shareText}) será dividida entre os outros, e todos serão avisados. Confirma?`}
+      run={() => leaveAsNotParticipantAction(outingId)}
     />
   );
 }

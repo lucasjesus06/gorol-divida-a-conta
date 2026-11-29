@@ -6,7 +6,7 @@ import { DomainError } from "@/domain/domain-error";
 import { isUuid } from "@/lib/uuid";
 import { getRenderProfile } from "@/server/auth";
 import { answerClosing, requestClosing } from "@/server/closing-votes";
-import { closeOuting, leaveOuting, removeParticipant } from "@/server/outing-lifecycle";
+import { closeOuting, leaveAsNotParticipant, leaveOuting, removeParticipant } from "@/server/outing-lifecycle";
 import { answerOwnership, cancelOwnershipOffer, offerOwnership } from "@/server/ownership";
 
 export type LifecycleState = { error?: string };
@@ -43,6 +43,16 @@ export async function removeParticipantAction(outingId: string, targetId: string
 
 export async function leaveOutingAction(outingId: string): Promise<LifecycleState> {
   const result = await guarded(outingId, (personId) => leaveOuting(personId, outingId));
+  if (!result.error) {
+    revalidatePath("/roles");
+    redirect("/roles");
+  }
+  return result;
+}
+
+/** "Não reconheço este rolê": leaves and the others take on the person's part. */
+export async function leaveAsNotParticipantAction(outingId: string): Promise<LifecycleState> {
+  const result = await guarded(outingId, (personId) => leaveAsNotParticipant(personId, outingId));
   if (!result.error) {
     revalidatePath("/roles");
     redirect("/roles");
