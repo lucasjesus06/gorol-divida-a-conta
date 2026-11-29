@@ -187,6 +187,15 @@ describe("criar um rolê", () => {
     }
   });
 
+  it("ninguém lê nem grava as transferências de dívida pelo cliente comum: só o servidor", async () => {
+    for (const table of ["debt_transfers", "debt_transfer_items"]) {
+      await expect(as(lucas, (tx) => tx.execute(sql.raw(`select * from ${table}`)))).rejects.toThrow();
+    }
+    await expect(
+      as(lucas, (tx) => tx.execute(sql`insert into debt_transfers (outing_id, from_id, to_id, amount_cents) values (${churrasco}, ${lucas}, ${maria}, 100)`)),
+    ).rejects.toThrow();
+  });
+
   it("não cria rolê em nome de outra pessoa", async () => {
     await expect(
       as(bruno, (tx) => tx.insert(outings).values({ name: "Golpe", kind: "event", createdBy: ana })),

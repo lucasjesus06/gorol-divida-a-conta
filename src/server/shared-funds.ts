@@ -123,7 +123,7 @@ export async function acceptFund(personId: string, fundId: string): Promise<void
   }
 
   const ledger = await loadLedger(personId);
-  const owedToRequester = pairStatement(otherId, personId, ledger.expenses, ledger.payments, ledger.amnesties, ledger.funds).projectedNetCents;
+  const owedToRequester = pairStatement(otherId, personId, ledger.expenses, ledger.payments, ledger.amnesties, ledger.funds, ledger.transfers).projectedNetCents;
   const creditorId = owedToRequester >= 0 ? otherId : personId;
   const debtorId = creditorId === otherId ? personId : otherId;
   const clearing = planClearingAmnesty(creditorId, debtorId, ledger.expenses, ledger.payments, ledger.amnesties);

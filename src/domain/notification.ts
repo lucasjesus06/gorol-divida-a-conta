@@ -205,3 +205,26 @@ export function ownershipChanged(input: { newOwnerName: string; outingId: string
 export function ownershipReceived(input: { outingId: string; outingName: string }) {
   return draft("ownership_received", "Você agora é dono do rolê", `O dono anterior saiu e ${input.outingName} passou para você.`, `/roles/${input.outingId}`);
 }
+
+/** To the person asked to take over part of someone's debt in an outing. */
+export function debtTransferRequested(input: { fromName: string; amountCents: number; outingId: string; outingName: string }) {
+  return draft(
+    "debt_transfer_requested",
+    "Pedido para assumir uma parte",
+    `${input.fromName} pediu para você assumir ${formatCents(input.amountCents)} da parte dele em ${input.outingName}. Aceita?`,
+    `/roles/${input.outingId}?visao=divisao`,
+  );
+}
+
+/** To the person who asked: the other one took the debt over, or not. */
+export function debtTransferAnswered(input: { toName: string; accepted: boolean; amountCents: number; outingId: string; outingName: string }) {
+  return draft(
+    "debt_transfer_answered",
+    input.accepted ? "Parte transferida" : "Transferência recusada",
+    input.accepted
+      ? `${input.toName} assumiu ${formatCents(input.amountCents)} da sua parte em ${input.outingName}.`
+      : `${input.toName} não aceitou assumir ${formatCents(input.amountCents)} da sua parte em ${input.outingName}.`,
+    `/roles/${input.outingId}?visao=divisao`,
+  );
+}
+

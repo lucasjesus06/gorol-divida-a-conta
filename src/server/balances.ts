@@ -1,8 +1,9 @@
 import "server-only";
 import { and, desc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import { asService, getDb } from "@/db/client";
-import { amnestyItems, amnesties, sharedFunds, expensePayers, expenseShares, expenses, outingParticipants, outings, payments, people } from "@/db/schema";
+import { amnestyItems, amnesties, debtTransferItems, debtTransfers, sharedFunds, expensePayers, expenseShares, expenses, outingParticipants, outings, payments, people } from "@/db/schema";
 import type { Amnesty } from "@/domain/amnesty";
+import type { DebtTransfer } from "@/domain/debt-transfer";
 import type { Expense } from "@/domain/expense";
 import { computeOutingBalances, debtSummary, type DebtSummary, type ParticipantBalance } from "@/domain/outing-balance";
 import { pairStatement, type PairEntry } from "@/domain/pair-statement";
@@ -29,6 +30,18 @@ export function groupAmnesties(rows: AmnestyRow[]): Amnesty[] {
   return [...byId.values()];
 }
 
+type TransferRow = { id: string; outingId: string; fromId: string; toId: string; acceptedAt: Date | null; creditorId: string; amountCents: number };
+
+export function groupTransfers(rows: TransferRow[]): DebtTransfer[] {
+  const byId = new Map<string, DebtTransfer>();
+  for (const row of rows) {
+    const transfer = byId.get(row.id) ?? { id: row.id, outingId: row.outingId, fromId: row.fromId, toId: row.toId, acceptedAt: row.acceptedAt ?? new Date(0), items: [] };
+    transfer.items.push({ creditorId: row.creditorId, amountCents: row.amountCents });
+    byId.set(row.id, transfer);
+  }
+  return [...byId.values()];
+}
+
 export type Ledger = {
   outingNames: Map<string, string>;
   personNames: Map<string, string>;
@@ -38,6 +51,8 @@ export type Ledger = {
   amnesties: Amnesty[];
   /** Who shares the same money with whom, among the people of these outings. */
   funds: SharedFund[];
+  /** "Transferir minha parte" accepted on these outings: like the amnesties, the balances need them all. */
+  transfers: DebtTransfer[];
 };
 
 export async function loadLedger(personId: string, onlyOutingId?: string): Promise<Ledger> {
@@ -51,7 +66,7 @@ export async function loadLedger(personId: string, onlyOutingId?: string): Promi
 /** Everything the balances need for these outings; the caller decides which ones the reader may see. */
 export async function loadLedgerForOutings(outingIds: string[]): Promise<Ledger> {
   if (outingIds.length === 0) {
-    return { outingNames: new Map(), personNames: new Map(), expenses: [], payments: [], amnesties: [], funds: [] };
+    return { outingNames: new Map(), personNames: new Map(), expenses: [], payments: [], amnesties: [], funds: [], transfers: [] };
   }
 
   const [outingRows, participantRows, expenseRows, paymentRows, amnestyRows] = await Promise.all([
@@ -97,6 +112,22 @@ export async function loadLedgerForOutings(outingIds: string[]): Promise<Ledger>
     }
   }
 
+  const transferRows = await asService(() =>
+    getDb()
+      .select({
+        id: debtTransfers.id,
+        outingId: debtTransfers.outingId,
+        fromId: debtTransfers.fromId,
+        toId: debtTransfers.toId,
+        acceptedAt: debtTransfers.decidedAt,
+        creditorId: debtTransferItems.creditorId,
+        amountCents: debtTransferItems.amountCents,
+      })
+      .from(debtTransferItems)
+      .innerJoin(debtTransfers, eq(debtTransfers.id, debtTransferItems.transferId))
+      .where(and(inArray(debtTransfers.outingId, outingIds), eq(debtTransfers.status, "accepted"))),
+  );
+
   const fundRows = await asService(() =>
     getDb()
       .select()
@@ -107,6 +138,7 @@ export async function loadLedgerForOutings(outingIds: string[]): Promise<Ledger>
   return {
     outingNames: new Map(outingRows.map((row) => [row.id, row.name])),
     personNames,
+    transfers: groupTransfers(transferRows),
     amnesties: groupAmnesties(amnestyRows),
     funds: fundRows.flatMap((row) => (row.acceptedAt ? [{ id: row.id, personA: row.personA, personB: row.personB, acceptedAt: row.acceptedAt, endedAt: row.endedAt }] : [])),
     expenses: expenseRows.map((row) => {
@@ -166,7 +198,7 @@ export async function getOutingCardStats(personId: string): Promise<Map<string, 
   const ledger = await loadLedger(personId);
   const stats = new Map<string, OutingCardStats>();
   for (const outingId of ledger.outingNames.keys()) {
-    const balances = computeOutingBalances(outingId, ledger.expenses, ledger.payments, ledger.amnesties, ledger.funds);
+    const balances = computeOutingBalances(outingId, ledger.expenses, ledger.payments, ledger.amnesties, ledger.funds, ledger.transfers);
     const mine = balances.get(personId);
     const totalCents = ledger.expenses.filter((expense) => expense.outingId === outingId).reduce((sum, expense) => sum + expense.totalCents, 0);
     stats.set(outingId, { totalCents, netCents: mine ? projectedNet(mine) : 0 });
@@ -177,14 +209,14 @@ export async function getOutingCardStats(personId: string): Promise<Map<string, 
 export async function getOutingBalances(personId: string, outingId: string): Promise<OutingBalancesView> {
   await readOutingContext(personId, outingId);
   const ledger = await loadLedger(personId);
-  const outingBalances = computeOutingBalances(outingId, ledger.expenses, ledger.payments, ledger.amnesties, ledger.funds);
-  const summary = summarizeRoutes(outingId, outingBalances.values(), ledger.expenses, ledger.payments, ledger.amnesties, ledger.funds);
+  const outingBalances = computeOutingBalances(outingId, ledger.expenses, ledger.payments, ledger.amnesties, ledger.funds, ledger.transfers);
+  const summary = summarizeRoutes(outingId, outingBalances.values(), ledger.expenses, ledger.payments, ledger.amnesties, ledger.funds, new Date(), ledger.transfers);
   const name = (id: string) => ledger.personNames.get(id) ?? "Pessoa";
   const named = (transfer: Transfer) => ({ fromId: transfer.fromId, from: name(transfer.fromId), toId: transfer.toId, to: name(transfer.toId), amountCents: transfer.amountCents });
 
   const byOuting = new Map<string, Map<string, ParticipantBalance>>();
   for (const id of ledger.outingNames.keys()) {
-    byOuting.set(id, computeOutingBalances(id, ledger.expenses, ledger.payments, ledger.amnesties, ledger.funds));
+    byOuting.set(id, computeOutingBalances(id, ledger.expenses, ledger.payments, ledger.amnesties, ledger.funds, ledger.transfers));
   }
   const mineBalance = outingBalances.get(personId);
 
@@ -233,7 +265,7 @@ export async function accountIds(ids: string[]): Promise<Set<string>> {
 }
 
 function relationOf(personId: string, otherId: string, ledger: Ledger, accounts: Set<string>): RelationView {
-  const statement = pairStatement(personId, otherId, ledger.expenses, ledger.payments, ledger.amnesties, ledger.funds);
+  const statement = pairStatement(personId, otherId, ledger.expenses, ledger.payments, ledger.amnesties, ledger.funds, ledger.transfers);
   const isAccount = accounts.has(otherId) && accounts.has(personId);
   return {
     otherId,
@@ -267,7 +299,7 @@ export async function getRelationDetail(personId: string, otherId: string): Prom
   }
   const accounts = await accountIds([personId, otherId]);
   const relation = relationOf(personId, otherId, ledger, accounts);
-  const statement = pairStatement(personId, otherId, ledger.expenses, ledger.payments, ledger.amnesties, ledger.funds);
+  const statement = pairStatement(personId, otherId, ledger.expenses, ledger.payments, ledger.amnesties, ledger.funds, ledger.transfers);
   return {
     ...relation,
     entries: statement.entries.map((entry) => ({

@@ -3,6 +3,9 @@ import { DomainError } from "./domain-error";
 import { Fraction } from "./fraction";
 import { formatCents, type Cents } from "./money";
 
+export const debtTransferStatuses = ["pending", "accepted", "declined", "cancelled"] as const;
+export type DebtTransferStatus = (typeof debtTransferStatuses)[number];
+
 /** Part of what was owed to `creditorId` that changed hands: from the person who asked to the one who accepted. */
 export type DebtTransferItem = { creditorId: string; amountCents: Cents };
 
