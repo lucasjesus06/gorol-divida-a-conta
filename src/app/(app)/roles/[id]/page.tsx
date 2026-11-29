@@ -34,7 +34,8 @@ import { ActionRow } from "@/components/outing/ActionRow";
 import { ExpenseFab } from "@/components/outing/ExpenseFab";
 import { OutingHeader } from "@/components/outing/OutingHeader";
 import { ReleaseButton } from "./join-panel";
-import { ContestPayment, DeclarePaymentForm, ResolvePayment, TransferList } from "./pagamentos/payment-forms";
+import { ContestPayment, DebtTransferButton, DebtTransferRequest, DeclarePaymentForm, ResolvePayment, TransferList } from "./pagamentos/payment-forms";
+import { listPendingDebtTransfers, type PendingDebtTransfer } from "@/server/debt-transfers";
 import { ReceiptSender } from "./pagamentos/receipt-sender";
 import { RequestDecision } from "./despesas/request-item";
 import { InviteRows, JoinRequests, OutingSetup, ParticipantsCard } from "./outing-setup";
@@ -117,6 +118,7 @@ function OutingMain({
   payerRequests,
   bills,
   paymentsToConfirm,
+  transfersToAnswer,
   expenses,
   canRegister,
   closeBlockers,
@@ -130,6 +132,8 @@ function OutingMain({
   payerRequests: PayerRequestView[];
   bills: BillView[];
   paymentsToConfirm: number;
+  /** Requests to take over part of someone's debt, waiting for this person. */
+  transfersToAnswer: number;
   expenses: ExpenseView[];
   canRegister: boolean;
   closeBlockers: Blocker[] | null;
@@ -153,6 +157,15 @@ function OutingMain({
           icon="💸"
           title={paymentsToConfirm === 1 ? "1 pagamento para confirmar" : `${paymentsToConfirm} pagamentos para confirmar`}
           description="Diga se o dinheiro chegou"
+          next
+        />
+      )}
+      {transfersToAnswer > 0 && (
+        <ActionRow
+          href={`/roles/${outing.id}?visao=divisao`}
+          icon="🤝"
+          title={transfersToAnswer === 1 ? "Pedido para assumir uma parte" : `${transfersToAnswer} pedidos para assumir uma parte`}
+          description="Aceite ou recuse na divisão"
           next
         />
       )}
@@ -436,6 +449,7 @@ function DivisionView({
   people,
   partner,
   initialPayee,
+  pendingTransfers,
 }: {
   outing: OutingDetail;
   balances: OutingBalancesView;
@@ -446,6 +460,7 @@ function DivisionView({
   people: { personId: string; name: string }[];
   partner?: { personId: string; name: string };
   initialPayee: { toId: string; toName: string; amountCents: number } | null;
+  pendingTransfers: PendingDebtTransfer[];
 }) {
   const transfers = route === "manual" ? balances.manual : balances.smart;
   const net = balances.mine.netCents;
@@ -525,6 +540,22 @@ function DivisionView({
           initialPayee={outing.status === "active" ? initialPayee : null}
         />
       </section>
+
+      {(pendingTransfers.length > 0 || (outing.status === "active" && net < 0)) && (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-xl font-bold">Transferir minha parte</h2>
+          {pendingTransfers.length > 0 && (
+            <ul className="flex flex-col gap-3">
+              {pendingTransfers.map((transfer) => (
+                <DebtTransferRequest key={transfer.id} outingId={outing.id} transfer={transfer} me={me} />
+              ))}
+            </ul>
+          )}
+          {outing.status === "active" && net < 0 && !pendingTransfers.some((transfer) => transfer.fromId === me) && (
+            <DebtTransferButton outingId={outing.id} people={outing.participants.map((participant) => ({ personId: participant.personId, name: participant.displayName }))} me={me} owedCents={-net} />
+          )}
+        </section>
+      )}
 
       <PaymentHistory outing={outing} payments={payments} receipts={receipts} people={people} me={me} partner={partner} />
 
@@ -660,13 +691,14 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
     main || division ? getEffectiveSettings() : null,
     view === "participantes" ? getPhotoUrls(profile.personId, outing.participants.map((participant) => participant.personId)) : new Map<string, string>(),
   ]);
-  const [closeBlockers, receipts, partnerId, ownership, joinLink, viewerHasAccount] = await Promise.all([
+  const [closeBlockers, receipts, partnerId, ownership, joinLink, viewerHasAccount, pendingTransfers] = await Promise.all([
     isAdmin && main && outing.status === "active" ? getCloseBlockers(profile.personId, id) : null,
     division ? listFiles(profile.personId, "payment_receipt", id, payments.map((payment) => payment.id)) : [],
     division ? getActivePartnerId(profile.personId) : null,
     getOwnershipState(profile.personId, id),
     isAdmin && view !== "divisao" && outing.status === "active" ? getActiveJoinLink(profile.personId, id) : null,
     hasAccount(profile.personId),
+    main || division ? listPendingDebtTransfers(profile.personId, id) : [],
   ]);
   const suggestedRoute = effective?.suggestedRoute === "manual" ? "manual" : "inteligente";
   const voteDays = effective?.voteDays ?? CLOSING_VOTE_DAYS;
@@ -701,6 +733,7 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
           payerRequests={payerRequests}
           bills={bills}
           paymentsToConfirm={payments.filter((payment) => payment.canResolve).length}
+          transfersToAnswer={pendingTransfers.filter((transfer) => transfer.toId === profile.personId).length}
           closeBlockers={closeBlockers}
           closingVote={closingVote}
           voteDays={voteDays}
@@ -717,6 +750,7 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
           people={people}
           partner={people.find((person) => person.personId === partnerId)}
           initialPayee={initialPayee(query, profile.personId, route === "manual" ? balances.manual : balances.smart, balances)}
+          pendingTransfers={pendingTransfers}
         />
       )}
       {view === "participantes" && (

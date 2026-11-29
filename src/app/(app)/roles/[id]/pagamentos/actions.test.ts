@@ -5,11 +5,13 @@ const auth = vi.hoisted(() => ({ getRenderProfile: vi.fn() }));
 const pix = vi.hoisted(() => ({ getPixPayment: vi.fn() }));
 const receipts = vi.hoisted(() => ({ sendReceipt: vi.fn(), contestReceiptPayment: vi.fn() }));
 const payments = vi.hoisted(() => ({ declarePayment: vi.fn(), confirmPayment: vi.fn(), rejectPayment: vi.fn() }));
+const transfers = vi.hoisted(() => ({ requestDebtTransfer: vi.fn(), answerDebtTransfer: vi.fn(), cancelDebtTransfer: vi.fn() }));
 
 vi.mock("@/server/auth", () => auth);
 vi.mock("@/server/payments", () => payments);
 vi.mock("@/server/pix", () => pix);
 vi.mock("@/server/payment-receipts", () => receipts);
+vi.mock("@/server/debt-transfers", () => transfers);
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 const actions = await import("./actions");
@@ -101,3 +103,28 @@ describe("sendReceiptAction e contestPaymentAction", () => {
     expect(await actions.contestPaymentAction({}, form({ outingId, paymentId, reason: "x" }))).toEqual({ error: "O prazo acabou." });
   });
 });
+
+describe("transferir minha parte", () => {
+  const toId = "22222222-2222-4222-8222-222222222222";
+  const transferId = "33333333-3333-4333-8333-333333333333";
+
+  it("pede em nome de quem está logado, com o valor em centavos", async () => {
+    expect(await actions.requestDebtTransferAction({}, form({ outingId, toId, amount: "25,50" }))).toEqual({ done: true });
+    expect(transfers.requestDebtTransfer).toHaveBeenCalledWith("p1", outingId, toId, 2550);
+  });
+
+  it("aceita, recusa e cancela em nome de quem está logado", async () => {
+    await actions.answerDebtTransferAction({}, form({ outingId, transferId, decision: "accept" }));
+    await actions.answerDebtTransferAction({}, form({ outingId, transferId, decision: "decline" }));
+    await actions.cancelDebtTransferAction({}, form({ outingId, transferId }));
+    expect(transfers.answerDebtTransfer).toHaveBeenNthCalledWith(1, "p1", outingId, transferId, true);
+    expect(transfers.answerDebtTransfer).toHaveBeenNthCalledWith(2, "p1", outingId, transferId, false);
+    expect(transfers.cancelDebtTransfer).toHaveBeenCalledWith("p1", outingId, transferId);
+  });
+
+  it("pessoa ou pedido inválido voltam como erro", async () => {
+    expect((await actions.requestDebtTransferAction({}, form({ outingId, toId: "x", amount: "10" }))).error).toContain("no rolê");
+    expect((await actions.cancelDebtTransferAction({}, form({ outingId, transferId: "x" }))).error).toContain("cancelado");
+  });
+});
+

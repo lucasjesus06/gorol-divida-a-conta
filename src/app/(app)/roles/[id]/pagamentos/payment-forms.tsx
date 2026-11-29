@@ -10,7 +10,17 @@ import { Button } from "@/components/ui/button";
 import { inputClass } from "@/components/ui/field-styles";
 import { formatCents } from "@/domain/money";
 import { cn } from "@/lib/utils";
-import { contestPaymentAction, declarePaymentAction, resolvePaymentAction, revealPixAction, type PaymentFormState, type PixRevealState } from "./actions";
+import {
+  answerDebtTransferAction,
+  cancelDebtTransferAction,
+  contestPaymentAction,
+  declarePaymentAction,
+  requestDebtTransferAction,
+  resolvePaymentAction,
+  revealPixAction,
+  type PaymentFormState,
+  type PixRevealState,
+} from "./actions";
 import { ReceiptSender } from "./receipt-sender";
 
 type Person = { personId: string; name: string };
@@ -416,3 +426,113 @@ export function ContestPayment({ outingId, paymentId, until }: { outingId: strin
     </details>
   );
 }
+
+/**
+ * "Transferir minha parte": asks someone of the outing to take over part (or all) of what the person owes there.
+ * The other person accepts or refuses; until then the debt stays where it is.
+ */
+export function DebtTransferButton({ outingId, people, me, owedCents }: { outingId: string; people: Person[]; me: string; owedCents: number }) {
+  const [open, setOpen] = useState(false);
+  const [state, action, pending] = useActionState<PaymentFormState, FormData>(requestDebtTransferAction, {});
+  const others = people.filter((person) => person.personId !== me);
+  useResultToast(state, (result) => (result.done ? "Pedido enviado. A pessoa vai responder." : null));
+  const [handled, setHandled] = useState(state);
+  if (state !== handled) {
+    setHandled(state);
+    if (state.done) setOpen(false);
+  }
+
+  return (
+    <>
+      <Button
+        type="button"
+        variant="secondary"
+        className="self-start"
+        aria-haspopup="dialog"
+        onClick={() => {
+          haptic(haptics.touch);
+          setOpen(true);
+        }}
+      >
+        Transferir minha parte
+      </Button>
+      <Sheet open={open} onClose={() => setOpen(false)} title="Transferir minha parte">
+        <p className="text-center text-sm leading-[1.45] text-muted-foreground">
+          Peça para alguém do rolê assumir parte do que você deve (até {formatCents(owedCents)}). Quem você deve passa a cobrar essa pessoa; o acerto entre vocês dois é por fora.
+        </p>
+        <form action={action} className="flex flex-col gap-4">
+          <input type="hidden" name="outingId" value={outingId} />
+          <label className="flex flex-col gap-2 text-sm font-medium">
+            Quem assume
+            <select name="toId" required defaultValue="" className={inputClass}>
+              <option value="" disabled>
+                Escolha
+              </option>
+              {others.map((person) => (
+                <option key={person.personId} value={person.personId}>
+                  {person.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-2 text-sm font-medium">
+            Valor (R$)
+            <input name="amount" inputMode="decimal" required defaultValue={amountText(owedCents)} className={inputClass} />
+          </label>
+          {state.error && (
+            <p role="alert" className="text-sm text-destructive">
+              {state.error}
+            </p>
+          )}
+          <Button type="submit" variant="hero" size="lg" loading={pending}>
+            Enviar pedido
+          </Button>
+        </form>
+      </Sheet>
+    </>
+  );
+}
+
+type PendingTransfer = { id: string; fromId: string; fromName: string; toId: string; toName: string; amountCents: number };
+
+/** A request to take over part of a debt: the one asked accepts or refuses; the one who asked may cancel. */
+export function DebtTransferRequest({ outingId, transfer, me }: { outingId: string; transfer: PendingTransfer; me: string }) {
+  const incoming = transfer.toId === me;
+  const [state, action, pending] = useActionState<PaymentFormState, FormData>(incoming ? answerDebtTransferAction : cancelDebtTransferAction, {});
+  useResultToast(state, () => null);
+
+  return (
+    <li className={cn("card-surface flex flex-col gap-3 p-4", incoming && "border-primary-glow/70")}>
+      <p className="text-sm">
+        {incoming ? (
+          <>
+            <b>{transfer.fromName}</b> pediu para você assumir <b>{formatCents(transfer.amountCents)}</b> da parte dele. Quem ele deve passa a cobrar você.
+          </>
+        ) : (
+          <>
+            Você pediu para <b>{transfer.toName}</b> assumir <b>{formatCents(transfer.amountCents)}</b> da sua parte · aguardando resposta
+          </>
+        )}
+      </p>
+      <form action={action} className="flex gap-2">
+        <input type="hidden" name="outingId" value={outingId} />
+        <input type="hidden" name="transferId" value={transfer.id} />
+        {incoming ? (
+          <>
+            <Button type="submit" name="decision" value="accept" className="flex-1" disabled={pending}>
+              Aceitar
+            </Button>
+            <Button type="submit" name="decision" value="decline" variant="secondary" disabled={pending}>
+              Recusar
+            </Button>
+          </>
+        ) : (
+          <Button type="submit" variant="ghost" size="sm" disabled={pending}>
+            Cancelar pedido
+          </Button>
+        )}
+      </form>
+    </li>
+  );
+}
+
