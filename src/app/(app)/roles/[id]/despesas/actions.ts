@@ -5,12 +5,11 @@ import { redirect } from "next/navigation";
 import { DomainError } from "@/domain/domain-error";
 import { isUuid } from "@/lib/uuid";
 import { getRenderProfile } from "@/server/auth";
-import { declarePayer, registerExpense, registerExpenseList, reviseExpense, voidExpense } from "@/server/expenses";
+import { declarePayer, registerExpense, reviseExpense, voidExpense } from "@/server/expenses";
 import { decideDispute, openDispute } from "@/server/disputes";
 import { createPayerRequest, decidePayerRequest } from "@/server/payer-requests";
 import { disputeSubjects } from "@/domain/dispute-status";
 import { parseExpenseForm } from "./parse-expense-form";
-import { parseExpenseRows } from "./parse-expense-list";
 
 export type ExpenseFormState = { error?: string; needsConfirmation?: boolean };
 
@@ -54,25 +53,6 @@ export async function saveExpenseAction(_prevState: ExpenseFormState, formData: 
   revalidatePath(`/roles/${outingId}`);
   // A new expense goes back to the outing; a correction, started from the expense, goes back to it.
   redirect(previous ? `/roles/${outingId}/despesas/${expenseId}` : `/roles/${outingId}`);
-}
-
-const SAO_PAULO_NOON = "T12:00:00-03:00";
-
-/** Several expenses noted at once, from a list of lines: they enter without a division and are divided later. */
-export async function saveExpenseListAction(_prevState: ExpenseFormState, formData: FormData): Promise<ExpenseFormState> {
-  const profile = await getRenderProfile();
-  let outingId = "";
-  const failure = await guarded(async () => {
-    outingId = outingIdFrom(formData);
-    const items = parseExpenseRows(formData.getAll("description").map(String), formData.getAll("value").map(String));
-    const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
-    await registerExpenseList(profile.personId, outingId, items, new Date(`${today}${SAO_PAULO_NOON}`));
-  });
-  if (failure.error) {
-    return failure;
-  }
-  revalidatePath(`/roles/${outingId}`);
-  redirect(`/roles/${outingId}`);
 }
 
 export async function voidExpenseAction(_prevState: ExpenseFormState, formData: FormData): Promise<ExpenseFormState> {

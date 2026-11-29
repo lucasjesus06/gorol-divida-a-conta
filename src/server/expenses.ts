@@ -231,38 +231,6 @@ export async function registerExpense(personId: string, outingId: string, input:
   return expense.id;
 }
 
-/**
- * Notes several expenses at once, all paid by the person and none divided yet. They are saved together or not at all:
- * a list that fails halfway would leave the person guessing which lines went in.
- */
-export async function registerExpenseList(personId: string, outingId: string, items: { description: string; totalCents: number }[], occurredAt: Date): Promise<number> {
-  const context = await outingContext(personId, outingId);
-  assertActiveOuting(context.outing.status);
-  assertCanRegisterExpense(context.outing.role, context.declaredIds.has(personId));
-
-  const created = items.map((item) => {
-    const expense = createExpense({
-      id: crypto.randomUUID(),
-      outingId,
-      description: item.description,
-      totalCents: item.totalCents,
-      payers: [{ participantId: personId, amountCents: item.totalCents }],
-      split: { method: "pending" },
-      registeredBy: personId,
-      occurredAt,
-      createdAt: new Date(),
-    });
-    validate(context, expense);
-    return expense;
-  });
-  await getDb().transaction(async (tx) => {
-    for (const expense of created) {
-      await insertVersion(tx, outingId, personId, expense, undefined);
-    }
-  });
-  return created.length;
-}
-
 export async function loadCurrent(outingId: string, expenseId: string, names: Map<string, string>, reader: Reader = getDb()) {
   const [view] = await loadViews(outingId, names, [expenseId], reader);
   if (!view) {

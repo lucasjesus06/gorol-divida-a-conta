@@ -59,7 +59,6 @@ export function ExpenseFab({ outingId, canRegister, attention }: { outingId: str
         )}
         <ActionRow icon="📸" title="Foto da notinha" description="A gente lê e monta o rascunho para você revisar" onClick={() => file.current?.click()} />
         <ActionRow href={`/roles/${outingId}/contas/nova`} icon="🍽️" title="Conta por consumo" description="Cada um marca o que consumiu" />
-        {canRegister && <ActionRow href={`/roles/${outingId}/despesas/lista`} icon="📋" title="Lista de despesas" description="Várias de uma vez, divididas depois" />}
         <input
           ref={file}
           type="file"
