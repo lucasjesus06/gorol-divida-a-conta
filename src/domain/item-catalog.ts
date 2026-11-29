@@ -14,7 +14,8 @@ export function normalizeSearch(text: string): string {
     .trim();
 }
 
-type Entry = { item: CatalogItem; key: string };
+/** `spelling` is how the catalog writes it: the name, or the first alias with that key (the accented one). */
+type Entry = { item: CatalogItem; key: string; spelling: string };
 
 /** Every spelling of every item, longest first, so that "pao de queijo" wins over "pao". The first item to claim a spelling keeps it. */
 const entries: Entry[] = (() => {
@@ -25,18 +26,18 @@ const entries: Entry[] = (() => {
       const key = normalizeSearch(spelling);
       if (key !== "" && !seen.has(key)) {
         seen.add(key);
-        found.push({ item, key });
+        found.push({ item, key, spelling });
       }
     }
   }
   return found.sort((a, b) => b.key.length - a.key.length);
 })();
 
-const byKey = new Map(entries.map((entry) => [entry.key, entry.item]));
+const byKey = new Map(entries.map((entry) => [entry.key, entry]));
 
 /** The catalog item a text is exactly about, if any. */
 export function findItem(text: string): CatalogItem | null {
-  return byKey.get(normalizeSearch(text)) ?? null;
+  return byKey.get(normalizeSearch(text))?.item ?? null;
 }
 
 /**
@@ -47,7 +48,7 @@ export function iconFor(description: string): string | null {
   const text = normalizeSearch(description);
   if (text === "") return null;
   const exact = byKey.get(text);
-  if (exact) return exact.icon;
+  if (exact) return exact.item.icon;
   const padded = ` ${text} `;
   for (const entry of entries) {
     // Short spellings ("tv", "gol", "99") match only the whole text, so they do not light up inside other names.
@@ -63,15 +64,8 @@ function capitalize(word: string): string {
   return word.charAt(0).toLocaleUpperCase("pt-BR") + word.slice(1).toLocaleLowerCase("pt-BR");
 }
 
-/**
- * The standard way to write what a person typed: the catalog name when it is a known item, otherwise each word in
- * capitals with "de", "com" and the like in lowercase, acronyms in capitals and hyphenated words with each part capitalised.
- */
-export function formatItemName(text: string): string {
-  const clean = text.replace(/\s+/g, " ").trim();
-  if (clean === "") return "";
-  const known = findItem(clean);
-  if (known) return known.name;
+/** Each word in capitals, with "de", "com" and the like in lowercase, acronyms in capitals and hyphenated words with each part capitalised. */
+function writeStandard(clean: string): string {
   return clean
     .split(" ")
     .map((word, index) => {
@@ -84,6 +78,19 @@ export function formatItemName(text: string): string {
     .join(" ");
 }
 
+/**
+ * The standard way to write what a person typed. Only another way of writing the same word is replaced, by how the
+ * catalog writes it ("pao de queijo" is "Pão de Queijo", "remedio" is "Remédio"). A different thing that only shares
+ * the icon keeps its own name: "bala" is "Bala", never "Açúcar".
+ */
+export function formatItemName(text: string): string {
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (clean === "") return "";
+  const known = byKey.get(normalizeSearch(clean));
+  if (!known) return writeStandard(clean);
+  return known.spelling === known.item.name ? known.item.name : writeStandard(known.spelling);
+}
+
 export type Suggestion = { name: string; icon: string | null; source: "catalogo" | "historico" };
 
 /**
@@ -94,12 +101,21 @@ export function suggestItems(query: string, history: string[] = [], limit = 6): 
   const text = normalizeSearch(query);
   if (text.length < 2) return [];
 
-  const rank = (name: string, aliases: string[] = []): number | null => {
-    const spellings = [name, ...aliases].map(normalizeSearch);
-    if (spellings.some((spelling) => spelling === text)) return 0;
-    if (spellings.some((spelling) => spelling.startsWith(text))) return 1;
-    if (spellings.some((spelling) => spelling.split(" ").some((word) => word.startsWith(text)))) return 2;
+  const rankOne = (spelling: string): number | null => {
+    const key = normalizeSearch(spelling);
+    if (key === text) return 0;
+    if (key.startsWith(text)) return 1;
+    if (key.split(" ").some((word) => word.startsWith(text))) return 2;
     return null;
+  };
+  /** A catalog item is offered by the spelling that matched best, so typing "bal" offers "Bala", not "Açúcar". */
+  const bestSpelling = (item: CatalogItem): { name: string; score: number } | null => {
+    let best: { name: string; score: number } | null = null;
+    for (const spelling of [item.name, ...(item.aliases ?? [])]) {
+      const score = rankOne(spelling);
+      if (score !== null && (best === null || score < best.score)) best = { name: formatItemName(spelling), score };
+    }
+    return best;
   };
 
   const found: { suggestion: Suggestion; rank: number; order: number }[] = [];
@@ -111,8 +127,11 @@ export function suggestItems(query: string, history: string[] = [], limit = 6): 
     found.push({ suggestion, rank: score, order });
   };
 
-  history.forEach((name, index) => add({ name: formatItemName(name), icon: iconFor(name), source: "historico" }, rank(name), index));
-  catalog.forEach((item, index) => add({ name: item.name, icon: item.icon, source: "catalogo" }, rank(item.name, item.aliases), history.length + index));
+  history.forEach((name, index) => add({ name: formatItemName(name), icon: iconFor(name), source: "historico" }, rankOne(name), index));
+  catalog.forEach((item, index) => {
+    const best = bestSpelling(item);
+    if (best) add({ name: best.name, icon: item.icon, source: "catalogo" }, best.score, history.length + index);
+  });
 
   return found
     .sort((a, b) => a.rank - b.rank || (a.suggestion.source === b.suggestion.source ? 0 : a.suggestion.source === "historico" ? -1 : 1) || a.order - b.order)
