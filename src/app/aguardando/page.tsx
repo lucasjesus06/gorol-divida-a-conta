@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Shell } from "@/components/layout/Shell";
+import "./waiting.css";
 import { Button } from "@/components/ui/button";
 import { getGuestJoinStatus } from "@/server/join";
 import { requireIdentity } from "@/server/auth";
@@ -38,6 +39,7 @@ async function Status() {
   }
   return (
     <div className="flex flex-col gap-4">
+      <span aria-hidden className="waiting-ring" />
       <p className="text-sm">
         Seu pedido para entrar em <span className="font-semibold">{status.outingName}</span> foi enviado. Assim que quem
         organiza o rolê aprovar, você entra.

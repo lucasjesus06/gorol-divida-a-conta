@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { OutingIcon } from "@/components/common/OutingIcon";
 import { Shell } from "@/components/layout/Shell";
 import { getJoinPage } from "@/server/join";
 import { JoinForm } from "./join-form";
@@ -16,9 +17,10 @@ async function JoinGate({ params }: Pick<PageProps<"/entrar/[token]">, "params">
   }
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-muted-foreground">
-        Rolê: <span className="font-semibold text-foreground">{page.outingName}</span>
-      </p>
+      <div className="flex flex-col items-center gap-2.5 text-center">
+        <OutingIcon icon={page.icon} name={page.outingName} size={100} />
+        <p className="text-lg font-extrabold">{page.outingName}</p>
+      </div>
       <JoinForm token={token} participants={page.participants} />
     </div>
   );

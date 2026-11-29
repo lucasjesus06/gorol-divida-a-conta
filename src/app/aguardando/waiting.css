@@ -1,0 +1,21 @@
+/* Waiting for the owner: a conic ring that breathes slowly (3 s), nothing more. */
+.waiting-ring {
+  align-self: center;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  margin: 4px 0 6px;
+  background: conic-gradient(from var(--ang), var(--primary), var(--primary-glow), var(--mint), var(--primary-glow), var(--primary));
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
+  filter: drop-shadow(0 0 14px color-mix(in oklab, var(--primary-glow) 70%, transparent));
+  animation: spin 6s linear infinite, breathe 3s ease-in-out infinite;
+}
+:root[data-hidden] .waiting-ring {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .waiting-ring {
+    animation: none;
+  }
+}

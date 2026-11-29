@@ -62,7 +62,7 @@ export async function getActiveJoinLink(personId: string, outingId: string) {
 
 async function findLink(token: string) {
   const [link] = await getDb()
-    .select({ outingId: outingJoinLinks.outingId, outingName: outings.name })
+    .select({ outingId: outingJoinLinks.outingId, outingName: outings.name, iconEmoji: outings.iconEmoji, iconColor: outings.iconColor, iconShine: outings.iconShine })
     .from(outingJoinLinks)
     .innerJoin(outings, eq(outings.id, outingJoinLinks.outingId))
     .where(
@@ -93,7 +93,7 @@ export async function getJoinPage(token: string) {
         ),
       )
       .orderBy(outingParticipants.displayName);
-    return { outingName: link.outingName, participants: pending };
+    return { outingName: link.outingName, icon: { emoji: link.iconEmoji, color: link.iconColor, shine: link.iconShine }, participants: pending };
   });
 }
 
