@@ -70,3 +70,19 @@ export function assertCanChangeExpense(
     );
   }
 }
+
+/**
+ * Only someone with an account becomes a payer: the account holds the Pix key and the history that a payer's money
+ * needs. A guest (temporary access) cannot carry debts or credits beyond the outing.
+ */
+export function assertPayerHasAccount(hasAccount: boolean, self: boolean): void {
+  if (!hasAccount) {
+    throw new DomainError(
+      "payer_needs_account",
+      self
+        ? "Para lançar despesas é preciso ter conta: é nela que ficam a sua chave Pix e o histórico. Crie a sua conta primeiro."
+        : "Para ser pagante a pessoa precisa ter conta: é nela que ficam a chave Pix e o histórico.",
+    );
+  }
+}
+

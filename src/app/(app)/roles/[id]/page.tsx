@@ -15,7 +15,7 @@ import { getRenderProfile } from "@/server/auth";
 import { getActiveJoinLink, listJoinRequests } from "@/server/join";
 import { getOutingBalances, type OutingBalancesView } from "@/server/balances";
 import { listBills, type BillView } from "@/server/bills";
-import { listExpenses, listPayers, type ExpenseView } from "@/server/expenses";
+import { hasAccount, listExpenses, listPayers, type ExpenseView } from "@/server/expenses";
 import { listPayerRequests, type PayerRequestView } from "@/server/payer-requests";
 import { listPayments, type PaymentView } from "@/server/payments";
 import { getActivePartnerId } from "@/server/shared-funds";
@@ -590,6 +590,9 @@ function Participants({
                       <span className="ml-2 text-xs font-normal text-muted-foreground">pagante</span>
                     )}
                     {!participant.joined && <span className="ml-2 text-xs font-normal text-muted-foreground">ainda não entrou</span>}
+                    {isAdmin && participant.joined && !participant.hasAccount && participant.role !== "admin" && (
+                      <span className="ml-2 text-xs font-normal text-muted-foreground">convidado, sem conta</span>
+                    )}
                     {participant.accountRequested && <span className="ml-2 text-xs font-normal text-primary-glow">pediu cadastro</span>}
                   </span>
                   {participant.phone && <span className="text-xs text-muted-foreground">{participant.phone}</span>}
@@ -597,7 +600,7 @@ function Participants({
               </div>
               <div className="flex flex-wrap items-start justify-end gap-2 empty:hidden">
                 {participant.releasable && <ReleaseButton outingId={outing.id} participantId={participant.id} />}
-                {isAdmin && participant.joined && participant.role !== "admin" && !payerIds.has(participant.personId) && (
+                {isAdmin && participant.joined && participant.hasAccount && participant.role !== "admin" && !payerIds.has(participant.personId) && (
                   <PayerButton outingId={outing.id} personId={participant.personId} />
                 )}
                 {candidates.has(participant.personId) && <OfferOwnershipButton outingId={outing.id} personId={participant.personId} name={participant.displayName} />}
@@ -657,12 +660,13 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
     main || division ? getEffectiveSettings() : null,
     view === "participantes" ? getPhotoUrls(profile.personId, outing.participants.map((participant) => participant.personId)) : new Map<string, string>(),
   ]);
-  const [closeBlockers, receipts, partnerId, ownership, joinLink] = await Promise.all([
+  const [closeBlockers, receipts, partnerId, ownership, joinLink, viewerHasAccount] = await Promise.all([
     isAdmin && main && outing.status === "active" ? getCloseBlockers(profile.personId, id) : null,
     division ? listFiles(profile.personId, "payment_receipt", id, payments.map((payment) => payment.id)) : [],
     division ? getActivePartnerId(profile.personId) : null,
     getOwnershipState(profile.personId, id),
     isAdmin && view !== "divisao" && outing.status === "active" ? getActiveJoinLink(profile.personId, id) : null,
+    hasAccount(profile.personId),
   ]);
   const suggestedRoute = effective?.suggestedRoute === "manual" ? "manual" : "inteligente";
   const voteDays = effective?.voteDays ?? CLOSING_VOTE_DAYS;
@@ -721,7 +725,7 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
       {outing.status === "active" && (
         <>
           <div aria-hidden className="h-[128px]" />
-          <ExpenseFab outingId={outing.id} canRegister={canRegister} attention={main && expenses.length === 0} />
+          <ExpenseFab outingId={outing.id} canRegister={canRegister} isGuest={!viewerHasAccount} attention={main && expenses.length === 0} />
         </>
       )}
     </>

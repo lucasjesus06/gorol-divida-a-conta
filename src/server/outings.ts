@@ -37,7 +37,8 @@ export type OutingDetail = {
   status: OutingStatus;
   role: OutingRole;
   icon: OutingIcon;
-  participants: { id: string; personId: string; displayName: string; role: OutingRole; phone: string | null; joined: boolean; releasable: boolean; accountRequested: boolean }[];
+  /** `phone`, `hasAccount`, `releasable` and `accountRequested` are only known to the owner, who manages the people. */
+  participants: { id: string; personId: string; displayName: string; role: OutingRole; phone: string | null; joined: boolean; releasable: boolean; accountRequested: boolean; hasAccount: boolean }[];
 };
 
 export async function createOuting(
@@ -103,7 +104,7 @@ export async function getOuting(personId: string, outingId: string): Promise<Out
     .orderBy(asc(outingParticipants.joinedAt));
 
   if (outing.role !== "admin") {
-    return { ...outing, participants: participants.map(({ confirmedAt, ...participant }) => ({ ...participant, phone: null, joined: confirmedAt !== null, releasable: false, accountRequested: false })) };
+    return { ...outing, participants: participants.map(({ confirmedAt, ...participant }) => ({ ...participant, phone: null, joined: confirmedAt !== null, releasable: false, accountRequested: false, hasAccount: false })) };
   }
 
   const phones = await asService(() =>
@@ -134,6 +135,7 @@ export async function getOuting(personId: string, outingId: string): Promise<Out
         phone: contact?.phone ?? null,
         joined: confirmedAt !== null,
         accountRequested: guestUserId !== null && requestedAccounts.has(guestUserId),
+        hasAccount: contact?.accountApprovedAt != null,
         releasable: confirmedAt !== null && participant.role === "member" && contact?.accountApprovedAt == null,
       };
     }),

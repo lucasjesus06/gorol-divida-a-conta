@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { expenses, people } from "@/db/schema";
+import { expenses, outingParticipants, people } from "@/db/schema";
 import { approveAccount, createTestDatabase } from "@/test/database";
 
 const state = vi.hoisted(() => ({ db: undefined as unknown }));
@@ -65,6 +65,14 @@ describe("pagantes", () => {
     await expect(server.declarePayer(lucas, outingId, lucas)).rejects.toMatchObject({ code: "already_payer" });
     const [stranger] = await db().insert(people).values({ displayName: "Fora", phone: "+5511999990099" }).returning();
     await expect(server.declarePayer(lucas, outingId, stranger.id)).rejects.toMatchObject({ code: "person_not_in_outing" });
+  });
+
+  it("só quem tem conta vira pagante; convidado continua de fora", async () => {
+    const [row] = await db().insert(people).values({ displayName: "Edu", phone: "+5511999990077" }).returning();
+    await db().insert(outingParticipants).values({ outingId, personId: row.id, displayName: "Edu", confirmedAt: new Date() });
+    await expect(server.declarePayer(lucas, outingId, row.id)).rejects.toMatchObject({ code: "payer_needs_account" });
+    expect(await server.hasAccount(row.id)).toBe(false);
+    expect(await server.hasAccount(lucas)).toBe(true);
   });
 });
 

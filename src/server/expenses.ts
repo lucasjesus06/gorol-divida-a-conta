@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { asService, getDb } from "@/db/client";
-import { expenseDisputes, expensePayers, expenseShares, expenses, outingParticipants, outingPayers, outings } from "@/db/schema";
+import { expenseDisputes, expensePayers, expenseShares, expenses, outingParticipants, outingPayers, outings, people } from "@/db/schema";
 import { DomainError } from "@/domain/domain-error";
 import {
   createExpense,
@@ -15,6 +15,7 @@ import type { ExpenseSplitMethod } from "@/domain/expense-status";
 import {
   assertCanChangeExpense,
   assertCanRegisterExpense,
+  assertPayerHasAccount,
   assertPayersAllowed,
   assertPeopleInOuting,
   peopleInExpense,
@@ -144,6 +145,17 @@ export async function listPayers(personId: string, outingId: string) {
   }));
 }
 
+/** True for someone with an approved account (not a guest, not a removed person). */
+export async function hasAccount(personId: string): Promise<boolean> {
+  const [row] = await asService(() =>
+    getDb()
+      .select({ id: people.id })
+      .from(people)
+      .where(and(eq(people.id, personId), isNotNull(people.userId), isNotNull(people.accountApprovedAt))),
+  );
+  return Boolean(row);
+}
+
 export async function declarePayer(personId: string, outingId: string, payerPersonId: string) {
   const context = await outingContext(personId, outingId);
   assertAdmin({ role: context.outing.role, status: "active" });
@@ -154,6 +166,7 @@ export async function declarePayer(personId: string, outingId: string, payerPers
   if (context.allowedPayerIds.has(payerPersonId)) {
     throw new DomainError("already_payer", "Esta pessoa já é pagante.");
   }
+  assertPayerHasAccount(await hasAccount(payerPersonId), false);
   await getDb().insert(outingPayers).values({ outingId, personId: payerPersonId, declaredBy: personId });
 }
 
