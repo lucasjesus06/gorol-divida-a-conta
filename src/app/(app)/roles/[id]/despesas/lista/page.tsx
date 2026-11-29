@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ListSkeleton } from "@/components/common/ListSkeleton";
-import { PageHeader } from "@/components/layout/PageHeader";
+import { SheetPage } from "@/components/motion/SheetPage";
 import { DomainError } from "@/domain/domain-error";
 import { isUuid } from "@/lib/uuid";
 import { getRenderProfile } from "@/server/auth";
@@ -34,12 +34,10 @@ async function ExpenseList({ params }: Pick<PageProps<"/roles/[id]/despesas/list
   const canRegister = people.find((person) => person.personId === profile.personId)?.isPayer === true;
 
   return (
-    <>
-      <PageHeader title="Lista de despesas" description="Anote várias de uma vez e divida depois." backHref={`/roles/${id}?visao=despesas`} />
-      <div className="card-surface p-6">
-        {canRegister ? <ExpenseListForm outingId={id} cancelHref={`/roles/${id}?visao=despesas`} itemHistory={itemHistory} /> : <p className="text-sm">Só o dono do rolê e os pagantes declarados registram despesas.</p>}
-      </div>
-    </>
+    <SheetPage title="Lista de despesas" closeHref={`/roles/${id}?visao=despesas`}>
+      <p className="text-center text-sm leading-[1.45] text-muted-foreground">Anote várias de uma vez e divida depois.</p>
+      {canRegister ? <ExpenseListForm outingId={id} cancelHref={`/roles/${id}?visao=despesas`} itemHistory={itemHistory} /> : <p className="text-sm">Só o dono do rolê e os pagantes declarados registram despesas.</p>}
+    </SheetPage>
   );
 }
 

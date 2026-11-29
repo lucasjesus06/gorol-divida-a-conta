@@ -435,6 +435,11 @@ button.card-surface:active {
   animation: motion-leave .45s ease forwards;
 }
 
+/* Something that changed pops into place (a new photo). */
+@utility motion-pop {
+  animation: pop .5s var(--motion-spring);
+}
+
 @utility motion-shake {
   animation: shake .45s ease;
 }
@@ -481,6 +486,9 @@ button.card-surface:active {
   }
   .motion-leave {
     animation: motion-fade-in .22s ease reverse forwards !important;
+  }
+  .motion-pop {
+    animation: none;
   }
   .motion-shimmer {
     color: inherit;

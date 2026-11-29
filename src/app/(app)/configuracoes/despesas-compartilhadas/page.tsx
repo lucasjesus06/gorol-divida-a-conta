@@ -4,6 +4,7 @@ import { ListSkeleton } from "@/components/common/ListSkeleton";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { requireReadyAccount } from "@/server/auth";
 import { getMyFund, listFundCandidates } from "@/server/shared-funds";
+import { ActionDialog } from "@/components/motion/ActionDialog";
 import { AnswerFundForm, EndFundForm, RequestFundForm } from "./fund-forms";
 
 export const metadata: Metadata = {
@@ -55,7 +56,9 @@ async function FundContent() {
           <p className="text-sm text-muted-foreground">
             Desde {fund.acceptedAt ? dateFormat.format(fund.acceptedAt) : "agora"}. Nos rolês que vocês dividem, a rota de acerto não manda um pagar o outro, e só vocês dois veem estes detalhes.
           </p>
-          <EndFundForm fundId={fund.id} />
+          <ActionDialog label="Desfazer a declaração" title="Desfazer a declaração?" description="Vale daqui em diante; o que já foi registrado não muda." className="self-start">
+            <EndFundForm fundId={fund.id} />
+          </ActionDialog>
         </section>
       )}
     </div>
