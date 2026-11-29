@@ -1,6 +1,8 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState } from "react";
+import { confirmUploadAction, requestUploadAction } from "@/app/(app)/arquivos/actions";
 import { Avatar, avatarColor } from "@/components/common/Avatar";
 import { GrowInView, SegmentBar } from "@/components/dashboard/charts";
 import { ConfirmCancel } from "@/components/forms/ConfirmCancel";
@@ -10,12 +12,74 @@ import { haptics } from "@/components/motion/tokens";
 import { ItemInput } from "@/components/items/ItemInput";
 import { Button } from "@/components/ui/button";
 import { inputClass } from "@/components/ui/field-styles";
+import { readBillDocument, type BillDraft } from "@/domain/bill-document";
+import { formatCents } from "@/domain/money";
+import { readDocumentText } from "@/lib/ocr/read-document";
+import { takePendingDocument } from "@/lib/pending-document";
+import { createSupabaseUploadClient } from "@/lib/supabase/browser";
 import { useClearOnLeave } from "@/lib/use-clear-on-leave";
 import { requestPayerAction, saveExpenseAction, type ExpenseFormState } from "./actions";
 import "./expense-form.css";
 
 /** Only for the live picture of the split: a typed amount as a number (the server parses and checks it). */
 const amountOf = (value: FormDataEntryValue | null) => Number(String(value ?? "").replace(/\./g, "").replace(",", ".")) || 0;
+
+const money = (cents: number | null) => (cents === null ? "" : (cents / 100).toFixed(2).replace(".", ","));
+
+/** The total of what was read: the printed one, or the items with service and discount when no total was found. */
+function draftTotal(draft: BillDraft): number | null {
+  if (draft.totalCents !== null) return draft.totalCents;
+  if (draft.items.length === 0) return null;
+  return draft.items.reduce((sum, item) => sum + item.totalCents, 0) + (draft.serviceChargeCents ?? 0) - (draft.discountCents ?? 0);
+}
+
+/** What was read from the note: a single amount, or the items, which stay only as a reference for checking. */
+function NoteSummary({ draft }: { draft: BillDraft }) {
+  const total = draftTotal(draft);
+  return (
+    <div className="card-surface flex flex-col gap-2 p-4 text-sm" role="status">
+      {draft.kind === "invoice" ? (
+        <>
+          <p className="font-semibold">
+            Nota com {draft.items.length} {draft.items.length === 1 ? "item" : "itens"}
+          </p>
+          <ul className="flex flex-col gap-1 text-muted-foreground">
+            {draft.items.map((item, index) => (
+              <li key={`${item.description}-${index}`} className="flex justify-between gap-3">
+                <span className="truncate">
+                  {item.quantity !== "1" ? `${item.quantity} × ` : ""}
+                  {item.description}
+                </span>
+                <span>{formatCents(item.totalCents)}</span>
+              </li>
+            ))}
+            {draft.serviceChargeCents !== null && (
+              <li className="flex justify-between gap-3">
+                <span>Serviço</span>
+                <span>{formatCents(draft.serviceChargeCents)}</span>
+              </li>
+            )}
+            {draft.discountCents !== null && (
+              <li className="flex justify-between gap-3">
+                <span>Desconto</span>
+                <span>−{formatCents(draft.discountCents)}</span>
+              </li>
+            )}
+          </ul>
+          <p className="text-xs text-muted-foreground">Os itens ficam só para conferir: a despesa é o total, dividido como qualquer outra.</p>
+        </>
+      ) : (
+        <p className="font-semibold">{total !== null ? `Valor único: ${formatCents(total)}` : "Não deu para ler o valor. Preencha abaixo."}</p>
+      )}
+      {draft.warnings.map((warning) => (
+        <p key={warning} className="text-destructive">
+          {warning}
+        </p>
+      ))}
+      <p className="text-xs text-muted-foreground">Confira os campos abaixo. A foto vai junto como evidência da despesa.</p>
+    </div>
+  );
+}
 
 export type FormPerson = { personId: string; name: string; isPayer: boolean };
 
@@ -39,8 +103,11 @@ export function ExpenseForm({
   targetExpenses = [],
   cancelHref,
   itemHistory = [],
+  autoRead = false,
 }: {
   outingId: string;
+  /** A note was chosen before the form opened (the expense button or a share): it is read as soon as the form opens. */
+  autoRead?: boolean;
   /** Where "Cancelar" goes: nothing typed here is saved. */
   cancelHref: string;
   me: string;
@@ -52,7 +119,14 @@ export function ExpenseForm({
   people: FormPerson[];
   defaults: ExpenseFormDefaults;
 }) {
+  const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  // The photo of the note, what was read from it, and the fields filled in again from that.
+  const [note, setNote] = useState<File | null>(null);
+  const [draft, setDraft] = useState<BillDraft | null>(null);
+  const [reading, setReading] = useState<number | null>(null);
+  const [fieldsKey, setFieldsKey] = useState(0);
   const payers = people.filter((person) => person.isPayer);
   const initialPayers = Object.keys(defaults.payers);
   const [multi, setMulti] = useState(initialPayers.length > 1);
@@ -64,9 +138,59 @@ export function ExpenseForm({
     setKey(crypto.randomUUID());
     setMulti(initialPayers.length > 1);
     setMethod(defaults.method);
+    setNote(null);
+    setDraft(null);
+    setFieldsKey((current) => current + 1);
   };
   const track = useClearOnLeave(clear);
-  const [state, action, pending] = useActionState<ExpenseFormState, FormData>(track(intent === "request" ? requestPayerAction : saveExpenseAction), {});
+
+  /** Saves the photo of the note on the expense. If it fails the expense still exists, and the photo can be added there. */
+  async function attach(expenseId: string, file: File) {
+    try {
+      const ticket = await requestUploadAction({ kind: "expense_evidence", outingId, subjectId: expenseId, mimeType: file.type, sizeBytes: file.size, name: file.name });
+      if ("error" in ticket) return;
+      const { error } = await createSupabaseUploadClient().storage.from(ticket.bucket).uploadToSignedUrl(ticket.path, ticket.token, file, { contentType: file.type });
+      if (!error) await confirmUploadAction(ticket.fileId, `/roles/${outingId}`);
+    } catch {
+      // The expense is already saved; the photo can be attached on its page.
+    }
+  }
+
+  const save = async (previous: ExpenseFormState, formData: FormData): Promise<ExpenseFormState> => {
+    if (note) formData.set("keepOpen", "1");
+    const result = await saveExpenseAction(previous, formData);
+    if (result.expenseId && note) {
+      await attach(result.expenseId, note);
+      router.push(`/roles/${outingId}`);
+    }
+    return result;
+  };
+  const [state, action, pending] = useActionState<ExpenseFormState, FormData>(track(intent === "request" ? requestPayerAction : save), {});
+
+  async function readNote(file: File) {
+    setReading(0);
+    let text = "";
+    try {
+      text = await readDocumentText(file, setReading);
+    } catch {
+      // Not being able to read it is not the end: the person types the fields and the photo still goes as evidence.
+      text = "";
+    }
+    setNote(file);
+    setDraft(readBillDocument(text));
+    setFieldsKey((current) => current + 1);
+    setReading(null);
+  }
+
+  const started = useRef(false);
+  useEffect(() => {
+    if (autoRead && !started.current) {
+      started.current = true;
+      void takePendingDocument().then((file) => (file ? readNote(file) : undefined));
+    }
+    // The waiting note is read once, when the form opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // What the form shows live (the split bar); the values that count are the ones the server receives.
   const [snapshot, setSnapshot] = useState<FormData | null>(null);
   const read = () => form.current && setSnapshot(new FormData(form.current));
@@ -108,20 +232,41 @@ export function ExpenseForm({
           </select>
         </label>
       )}
+      {intent === "register" && !defaults.expenseId && (
+        <div className="flex flex-col gap-3">
+          <input
+            ref={picker}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,application/pdf"
+            className="sr-only"
+            tabIndex={-1}
+            aria-label="Ler notinha"
+            onChange={(event) => {
+              const chosen = event.target.files?.[0];
+              event.target.value = "";
+              if (chosen) void readNote(chosen);
+            }}
+          />
+          <Button type="button" variant="secondary" className="self-start" disabled={reading !== null} onClick={() => picker.current?.click()}>
+            {reading === null ? (note ? "📸 Ler outra notinha" : "📸 Ler notinha") : `Lendo a notinha…${reading > 0 ? ` ${reading}%` : ""}`}
+          </Button>
+          {draft && <NoteSummary draft={draft} />}
+        </div>
+      )}
       <label className="flex flex-col gap-2 text-sm font-medium">
         Descrição
-        <ItemInput name="description" required maxLength={120} defaultValue={defaults.description} history={itemHistory} />
+        <ItemInput key={fieldsKey} name="description" required maxLength={120} defaultValue={draft?.description ?? defaults.description} history={itemHistory} />
       </label>
       <label className="expense-amount">
         <span className="text-sm font-medium">Valor total</span>
         <span className="expense-amount-field">
           <span aria-hidden>R$</span>
-          <input name="total" inputMode="decimal" required placeholder="0,00" defaultValue={defaults.total} aria-label="Valor total em reais" />
+          <input key={fieldsKey} name="total" inputMode="decimal" required placeholder="0,00" defaultValue={draft ? money(draftTotal(draft)) || defaults.total : defaults.total} aria-label="Valor total em reais" />
         </span>
       </label>
       <label className="flex flex-col gap-2 text-sm font-medium">
         Data
-        <input name="date" type="date" required defaultValue={defaults.date} className={inputClass} />
+        <input key={fieldsKey} name="date" type="date" required defaultValue={draft?.date ?? defaults.date} className={inputClass} />
       </label>
 
       <fieldset className="flex flex-col gap-3">

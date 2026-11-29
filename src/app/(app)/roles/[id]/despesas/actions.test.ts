@@ -45,6 +45,12 @@ describe("saveExpenseAction", () => {
     expect(navigation.redirect).toHaveBeenCalledWith(`/roles/${outingId}`);
   });
 
+  it("com a notinha para anexar, devolve a despesa em vez de sair da tela", async () => {
+    expensesServer.registerExpense.mockResolvedValue("e9");
+    expect(await actions.saveExpenseAction({}, form({ ...valid, keepOpen: "1" }))).toEqual({ expenseId: "e9" });
+    expect(navigation.redirect).not.toHaveBeenCalled();
+  });
+
   it("a correção volta para a despesa corrigida", async () => {
     expensesServer.reviseExpense.mockResolvedValue("e2");
     await expect(actions.saveExpenseAction({}, form({ ...valid, expenseId: "e1" }))).rejects.toThrow(`REDIRECT:/roles/${outingId}/despesas/e2`);

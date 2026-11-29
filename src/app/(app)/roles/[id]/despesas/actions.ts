@@ -11,7 +11,7 @@ import { createPayerRequest, decidePayerRequest } from "@/server/payer-requests"
 import { disputeSubjects } from "@/domain/dispute-status";
 import { parseExpenseForm } from "./parse-expense-form";
 
-export type ExpenseFormState = { error?: string; needsConfirmation?: boolean };
+export type ExpenseFormState = { error?: string; needsConfirmation?: boolean; /** The new expense, when the screen still has the note to attach. */ expenseId?: string };
 
 function outingIdFrom(formData: FormData) {
   const outingId = String(formData.get("outingId") ?? "");
@@ -51,6 +51,10 @@ export async function saveExpenseAction(_prevState: ExpenseFormState, formData: 
   }
 
   revalidatePath(`/roles/${outingId}`);
+  // With a photo of the note to attach, the screen sends it first and only then goes back to the outing.
+  if (!previous && formData.get("keepOpen") === "1") {
+    return { expenseId };
+  }
   // A new expense goes back to the outing; a correction, started from the expense, goes back to it.
   redirect(previous ? `/roles/${outingId}/despesas/${expenseId}` : `/roles/${outingId}`);
 }

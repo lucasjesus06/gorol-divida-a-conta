@@ -57,7 +57,7 @@ export function ExpenseFab({ outingId, canRegister, attention }: { outingId: str
         ) : (
           <ActionRow href={`/roles/${outingId}/despesas/pedir`} icon="🙋" title="Pedir para virar pagante" description="O dono do rolê aprova e você passa a lançar" highlight />
         )}
-        <ActionRow icon="📸" title="Foto da notinha" description="A gente lê e monta o rascunho para você revisar" onClick={() => file.current?.click()} />
+        {canRegister && <ActionRow icon="📸" title="Ler notinha" description="A gente lê o valor (e os itens, se tiver) para você conferir" onClick={() => file.current?.click()} />}
         <ActionRow href={`/roles/${outingId}/contas/nova`} icon="🍽️" title="Conta por consumo" description="Cada um marca o que consumiu" />
         <input
           ref={file}
@@ -70,7 +70,7 @@ export function ExpenseFab({ outingId, canRegister, attention }: { outingId: str
             const chosen = event.target.files?.[0];
             if (!chosen) return;
             await savePendingDocument(chosen);
-            router.push(`/roles/${outingId}/contas/nova?documento=1`);
+            router.push(`/roles/${outingId}/despesas/nova?documento=1`);
           }}
         />
         <Button type="button" variant="ghost" className="h-11" onClick={() => setOpen(false)}>
