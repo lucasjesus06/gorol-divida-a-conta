@@ -111,16 +111,3 @@ export function CloseAccountsButton({ outingId, name, icon, data }: { outingId: 
     </>
   );
 }
-
-/** "Rever a animação" in the Acertos view. */
-export function ReplayScene({ outingId, data }: { outingId: string; data: SceneData }) {
-  const { scene, play } = useScene(outingId, data);
-  return (
-    <>
-      <button type="button" className="min-h-11 self-start text-sm font-semibold text-primary-glow" onClick={play}>
-        Rever a animação
-      </button>
-      {scene}
-    </>
-  );
-}

@@ -14,7 +14,7 @@ import "./ExpenseFab.css";
 
 /**
  * The expense button in the middle of an open outing and its "Nova despesa" sheet. Who can register expenses
- * (a payer) launches one; anyone opens a bill or reads a receipt; the rest asks to become a payer.
+ * (a payer) launches one or reads a note into one; the rest asks to become a payer.
  */
 const subscribe = () => () => {};
 
@@ -57,9 +57,7 @@ export function ExpenseFab({ outingId, canRegister, attention }: { outingId: str
         ) : (
           <ActionRow href={`/roles/${outingId}/despesas/pedir`} icon="🙋" title="Pedir para virar pagante" description="O dono do rolê aprova e você passa a lançar" highlight />
         )}
-        <ActionRow icon="📸" title="Foto da notinha" description="A gente lê e monta o rascunho para você revisar" onClick={() => file.current?.click()} />
-        <ActionRow href={`/roles/${outingId}/contas/nova`} icon="🍽️" title="Conta por consumo" description="Cada um marca o que consumiu" />
-        {canRegister && <ActionRow href={`/roles/${outingId}/despesas/lista`} icon="📋" title="Lista de despesas" description="Várias de uma vez, divididas depois" />}
+        {canRegister && <ActionRow icon="📸" title="Ler notinha" description="A gente lê o valor (e os itens, se tiver) para você conferir" onClick={() => file.current?.click()} />}
         <input
           ref={file}
           type="file"
@@ -71,7 +69,7 @@ export function ExpenseFab({ outingId, canRegister, attention }: { outingId: str
             const chosen = event.target.files?.[0];
             if (!chosen) return;
             await savePendingDocument(chosen);
-            router.push(`/roles/${outingId}/contas/nova?documento=1`);
+            router.push(`/roles/${outingId}/despesas/nova?documento=1`);
           }}
         />
         <Button type="button" variant="ghost" className="h-11" onClick={() => setOpen(false)}>

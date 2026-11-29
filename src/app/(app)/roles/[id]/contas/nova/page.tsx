@@ -1,51 +1,16 @@
-import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { ListSkeleton } from "@/components/common/ListSkeleton";
-import { SheetPage } from "@/components/motion/SheetPage";
-import { DomainError } from "@/domain/domain-error";
-import { isUuid } from "@/lib/uuid";
-import { getRenderProfile } from "@/server/auth";
-import { listPayers } from "@/server/expenses";
-import { listItemHistory } from "@/server/item-history";
-import { getEffectiveSettings } from "@/server/outing-settings";
-import { BillForm } from "./bill-form";
 
-export const metadata: Metadata = {
-  title: "Nova conta · GoRolê",
-};
-
-async function NewBill({ params, searchParams }: Pick<PageProps<"/roles/[id]/contas/nova">, "params" | "searchParams">) {
-  const { id } = await params;
-  const { documento } = await searchParams;
-  if (!isUuid(id)) {
-    notFound();
-  }
-  const profile = await getRenderProfile();
-  try {
-    await listPayers(profile.personId, id);
-  } catch (error) {
-    if (error instanceof DomainError && error.code === "outing_not_found") {
-      notFound();
-    }
-    throw error;
-  }
-  const [settings, itemHistory] = await Promise.all([getEffectiveSettings(), listItemHistory(profile.personId)]);
-
-  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
-
-  return (
-    <SheetPage title="Nova conta" closeHref={`/roles/${id}`}>
-      <p className="text-center text-sm leading-[1.45] text-muted-foreground">Lance só o valor ou abra uma conta com itens. Quem pagou e a divisão ficam para o fechamento.</p>
-      <BillForm outingId={id} today={today} idempotencyKey={crypto.randomUUID()} serviceFeePercent={settings.serviceFeePercent} itemHistory={itemHistory} autoRead={documento === "1"} />
-    </SheetPage>
-  );
+async function ToNewExpense({ params, searchParams }: Pick<PageProps<"/roles/[id]/contas/nova">, "params" | "searchParams">) {
+  const [{ id }, { documento }] = await Promise.all([params, searchParams]);
+  return redirect(`/roles/${id}/despesas/nova${documento === "1" ? "?documento=1" : ""}`);
 }
 
+/** Bills are no longer opened: an old link (a notice, a bookmark) lands on the new expense, with the note if it came with one. */
 export default function NewBillPage(props: PageProps<"/roles/[id]/contas/nova">) {
   return (
-    <Suspense fallback={<ListSkeleton rows={2} />}>
-      <NewBill params={props.params} searchParams={props.searchParams} />
+    <Suspense fallback={null}>
+      <ToNewExpense params={props.params} searchParams={props.searchParams} />
     </Suspense>
   );
 }

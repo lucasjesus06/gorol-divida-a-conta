@@ -15,8 +15,9 @@ export const metadata: Metadata = {
   title: "Nova despesa · GoRolê",
 };
 
-async function NewExpense({ params }: Pick<PageProps<"/roles/[id]/despesas/nova">, "params">) {
+async function NewExpense({ params, searchParams }: Pick<PageProps<"/roles/[id]/despesas/nova">, "params" | "searchParams">) {
   const { id } = await params;
+  const { documento } = await searchParams;
   if (!isUuid(id)) {
     notFound();
   }
@@ -45,6 +46,7 @@ async function NewExpense({ params }: Pick<PageProps<"/roles/[id]/despesas/nova"
           idempotencyKey={crypto.randomUUID()}
           people={people}
           itemHistory={itemHistory}
+          autoRead={documento === "1"}
           defaults={{ description: "", total: "", date: today, method: settings.defaultSplit, payers: {}, shares: {} }}
         />
       ) : (
@@ -57,7 +59,7 @@ async function NewExpense({ params }: Pick<PageProps<"/roles/[id]/despesas/nova"
 export default function NewExpensePage(props: PageProps<"/roles/[id]/despesas/nova">) {
   return (
     <Suspense fallback={<ListSkeleton rows={2} />}>
-      <NewExpense params={props.params} />
+      <NewExpense params={props.params} searchParams={props.searchParams} />
     </Suspense>
   );
 }

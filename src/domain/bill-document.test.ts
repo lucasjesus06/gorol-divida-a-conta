@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatCents } from "./money";
-import { UNDESCRIBED_LABEL, describeUnderTotal, readBillDocument } from "./bill-document";
+import { readBillDocument } from "./bill-document";
 
 // Textos de exemplo escritos à mão no formato que notas e maquininhas costumam ter; não são documentos reais.
 const cupom = `BAR DO ZÉ LTDA
@@ -106,33 +106,5 @@ describe("readBillDocument: maquininha e o que não se reconhece", () => {
     const draft = readBillDocument("foto tremida\nxxxx\n--");
     expect(draft).toMatchObject({ kind: "unknown", items: [], totalCents: null });
     expect(draft.warnings[0]).toContain("Preencha");
-  });
-});
-
-describe("describeUnderTotal", () => {
-  const described = [{ description: "Pizza", totalCents: 4000, quantity: "1" }];
-
-  it("a diferença entre o total da nota e o descrito entra como uma linha própria", () => {
-    expect(describeUnderTotal(12000, described)).toEqual({
-      items: [...described, { description: UNDESCRIBED_LABEL, totalCents: 8000, quantity: "1" }],
-      describedCents: 4000,
-      undescribedCents: 8000,
-    });
-  });
-
-  it("descrever tudo não cria linha de diferença", () => {
-    expect(describeUnderTotal(4000, described)).toEqual({ items: described, describedCents: 4000, undescribedCents: 0 });
-  });
-
-  it("sem nada descrito, o total inteiro fica sem descrição", () => {
-    expect(describeUnderTotal(12000, []).items).toEqual([{ description: UNDESCRIBED_LABEL, totalCents: 12000, quantity: "1" }]);
-  });
-
-  it("descrever mais que o total da nota é recusado, com os dois valores", () => {
-    expect(() => describeUnderTotal(3000, described)).toThrowError(expect.objectContaining({ code: "described_above_total", message: `O que foi descrito (${formatCents(4000)}) passa do total da nota (${formatCents(3000)}).` }));
-  });
-
-  it("total inválido é recusado", () => {
-    expect(() => describeUnderTotal(0, [])).toThrowError(expect.objectContaining({ code: "direct_total_invalid" }));
   });
 });

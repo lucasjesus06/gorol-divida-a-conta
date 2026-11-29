@@ -33,10 +33,18 @@ describe("normalizeSearch", () => {
 });
 
 describe("formatItemName", () => {
-  it("usa o nome do catálogo quando é um item conhecido, mesmo escrito de outro jeito", () => {
-    expect(formatItemName("batatinha")).toBe("Batata Frita");
+  it("usa a escrita do catálogo quando é a mesma palavra escrita de outro jeito", () => {
     expect(formatItemName("PAO DE QUEIJO")).toBe("Pão de Queijo");
     expect(formatItemName("cano pvc")).toBe("Cano PVC");
+    expect(formatItemName("acucar")).toBe("Açúcar");
+    expect(formatItemName("remedio")).toBe("Remédio");
+  });
+
+  it("não troca uma coisa por outra que só divide o ícone", () => {
+    expect(formatItemName("bala")).toBe("Bala");
+    expect(formatItemName("sabonete")).toBe("Sabonete");
+    expect(formatItemName("batatinha")).toBe("Batatinha");
+    expect(iconFor("Bala")).toBe(iconFor("Açúcar"));
   });
 
   it("para o que não está no catálogo: maiúsculas, palavras pequenas em minúscula, siglas e hífen", () => {
@@ -93,6 +101,14 @@ describe("suggestItems", () => {
       { name: "Carne de Sol", icon: "🥩", source: "historico" },
     ]);
     expect(result.filter((suggestion) => suggestion.name === "Carne")).toHaveLength(1);
+  });
+
+  it("oferece o item pelo nome que a pessoa está digitando", () => {
+    const names = suggestItems("bal").map((suggestion) => suggestion.name);
+    expect(names).toContain("Bala");
+    expect(names).not.toContain("Açúcar");
+    expect(suggestItems("sabon")[0]).toMatchObject({ name: "Sabonete", source: "catalogo" });
+    expect(suggestItems("acu")[0]?.name).toBe("Açúcar");
   });
 
   it("respeita o limite", () => {

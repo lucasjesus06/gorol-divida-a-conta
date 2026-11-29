@@ -93,7 +93,7 @@ export function ShareFlow({
       target = created.outingId;
     }
     await savePendingDocument(file);
-    router.push(`/roles/${target}/contas/nova?documento=1`);
+    router.push(`/roles/${target}/despesas/nova?documento=1`);
   }
 
   const chosenPayment = awaiting.find((payment) => payment.id === confirmedPayment);

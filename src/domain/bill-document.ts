@@ -1,8 +1,4 @@
-import { DomainError } from "./domain-error";
 import { formatCents, type Cents } from "./money";
-
-/** The name of the line that holds what a card slip total has beyond what the person described. */
-export const UNDESCRIBED_LABEL = "Sem descrição";
 
 export type DocumentKind = "invoice" | "card_slip" | "unknown";
 
@@ -137,26 +133,5 @@ export function readBillDocument(text: string): BillDraft {
     discountCents,
     totalCents,
     warnings,
-  };
-}
-
-/**
- * The items of a bill whose total comes from a card slip. What the person described can never pass the
- * total of the slip; what is left is added as one line "Sem descrição", shared out like any other
- * leftover when the bill is closed. The described part is calculated here, never typed.
- */
-export function describeUnderTotal(totalCents: Cents, described: DraftItem[]): { items: DraftItem[]; describedCents: Cents; undescribedCents: Cents } {
-  if (!Number.isInteger(totalCents) || totalCents <= 0) {
-    throw new DomainError("direct_total_invalid", "Informe o valor da conta, maior que zero.");
-  }
-  const describedCents = described.reduce((sum, item) => sum + item.totalCents, 0);
-  if (describedCents > totalCents) {
-    throw new DomainError("described_above_total", `O que foi descrito (${formatCents(describedCents)}) passa do total da nota (${formatCents(totalCents)}).`);
-  }
-  const undescribedCents = totalCents - describedCents;
-  return {
-    items: undescribedCents > 0 ? [...described, { description: UNDESCRIBED_LABEL, totalCents: undescribedCents, quantity: "1" }] : described,
-    describedCents,
-    undescribedCents,
   };
 }

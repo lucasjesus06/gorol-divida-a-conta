@@ -196,12 +196,4 @@ describe("despesa sem divisão", () => {
     const id = await server.registerExpense(lucas, alone, churrasco({ split: { method: "equal", personIds: [lucas] } }));
     expect((await server.getExpense(lucas, alone, id)).shares).toEqual([{ personId: lucas, name: "Lucas", amountCents: 10000 }]);
   });
-
-  it("a lista anota todas sem divisão, ou nenhuma se uma falhar", async () => {
-    expect(await server.registerExpenseList(lucas, outingId, [{ description: "Carne", totalCents: 12000 }, { description: "Gelo", totalCents: 3000 }], day)).toBe(2);
-    const listed = await server.listExpenses(lucas, outingId);
-    expect(listed.map((expense) => [expense.description, expense.splitMethod]).sort()).toEqual([["Carne", "pending"], ["Gelo", "pending"]]);
-    await expect(server.registerExpenseList(lucas, outingId, [{ description: "Certa", totalCents: 100 }, { description: "Errada", totalCents: 0 }], day)).rejects.toBeDefined();
-    expect(await server.listExpenses(lucas, outingId)).toHaveLength(2);
-  });
 });
