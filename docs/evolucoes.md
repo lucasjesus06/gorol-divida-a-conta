@@ -39,6 +39,7 @@ Ideias e capacidades combinadas para depois da primeira versão validada. Não f
 
 - **Compensação entre várias pessoas e vários rolês ao mesmo tempo**, com rota de menos Pix (na v1 a compensação é só entre duas pessoas).
 - **Visão consolidada** da posição financeira da pessoa em todos os grupos.
+- **Dependentes nas despesas compartilhadas** (adiado pelo Lucas): pessoas que dependem financeiramente de alguém nos rolês (não pagam junto, mas a parte delas iria para o responsável). A ideia discutida era marcar por rolê, na tela de participantes, funcionando com quem não tem conta; precisaria de migração.
 - **Estabilidade da rota inteligente:** manter as mesmas duplas de pagamento depois de pagamentos parciais, quando possível.
 
 ## Notificações e cobrança

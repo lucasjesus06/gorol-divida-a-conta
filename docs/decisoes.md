@@ -331,6 +331,10 @@ Há dois níveis de configuração, todos em telas do aplicativo:
   - **A animação só encena o que o servidor devolveu:** ela nunca calcula valor, saldo, rota nem permissão, e nada do protótipo que era simulação (agenda fictícia, pedidos que chegam sozinhos, desfechos escolhidos à mão) existe no app.
   - **"Reduzir movimento"** desliga laços, flutuação, órbita, mergulho e cenas; as entradas viram um fade curto e o resultado aparece direto. Os laços param com a aba oculta.
   - **Os tokens novos só entram com autorização.** Já autorizados: as 6 cores do ícone do rolê (`--outing-*`), o tom de atenção (`--attention`) e as cores de gráfico do Painel (`--graph-you`, `--graph-in`, `--graph-ctx` e `--graph-grid`; o prefixo `--chart-` foi trocado porque o Tailwind descarta variáveis com esse nome que não estão no tema). Os `--chart-1..5` não mudam.
+  - **Telas guardadas pelo roteador:** o Next mantém até 3 telas escondidas com o estado. Por isso **um modal aberto quando a tela foi para o fundo fecha ao voltar** (no `Overlay`), e o sheet de novo rolê é trocado por um novo assim que o rolê é criado, para voltar à lista nunca reabrir o rolê.
+  - **Voltar dentro do menu:** tocar num menu a partir do Início avança (voltar retorna ao Início); a partir de qualquer outra tela, o menu ocupa o lugar dela, então voltar sobe dentro do menu em que a pessoa estava até o Início.
+  - **Teclado do iPhone:** o sheet sobe pela parte da tela que o teclado cobre (lida da área visível do navegador) e o campo em foco é trazido para a vista.
+  - **Botão de despesa:** é a ação principal do rolê: 72 px, com o brilho do ícone do rolê sempre ligado na borda e uma luz que passa pela face de tempos em tempos (desligados em "Reduzir movimento").
   - **Ícone do rolê:** emoji de uma lista fechada (ou a inicial), uma de 6 cores e um brilho opcional, escolhidos ao criar o rolê e validados no domínio e no banco.
   - O CSS dos componentes é **global com prefixo por componente**, importado pelo próprio componente: a regra de `*.css` do turbopack no `next.config.ts` desliga os CSS Modules.
 
