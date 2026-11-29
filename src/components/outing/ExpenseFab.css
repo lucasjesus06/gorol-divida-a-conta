@@ -1,4 +1,4 @@
-/* .fab in roles.css: 64 px, radius 22, centered 28 px above the bottom (above the tab bar on the phone). */
+/* The main action of an outing: 72 px, radius 25, centered 28 px above the bottom (above the tab bar on the phone), always shining. */
 .fab-wrap {
   position: fixed;
   left: 0;
@@ -19,9 +19,9 @@
 }
 .fab {
   position: relative;
-  width: 64px;
-  height: 64px;
-  border-radius: 22px;
+  width: 72px;
+  height: 72px;
+  border-radius: 25px;
   border: 0;
   cursor: pointer;
   pointer-events: auto;
@@ -49,8 +49,9 @@
   outline-offset: 4px;
 }
 .fab svg {
-  width: 28px;
-  height: 28px;
+  position: relative;
+  width: 30px;
+  height: 30px;
   fill: none;
   stroke: currentColor;
   stroke-width: 2.6;
@@ -60,11 +61,49 @@
 .fab-open svg {
   transform: rotate(135deg);
 }
+/* The shine of the outing icon ("Brilho"), here for good: a light that runs around the edge. */
+.fab::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 28px;
+  padding: 2px;
+  pointer-events: none;
+  background: conic-gradient(from var(--ang), transparent 0 55%, #fff 70%, color-mix(in oklab, var(--primary-glow) 40%, #fff) 80%, transparent 95%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: spin 3.5s linear infinite;
+  filter: drop-shadow(0 0 4px #fff);
+}
+/* And a light that sweeps across the face now and then, like polished glass. */
+.fab-sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+.fab-sheen::before {
+  content: "";
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  width: 40%;
+  left: -60%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .55), transparent);
+  transform: skewX(-18deg);
+  animation: fab-sheen 4.2s var(--motion-out) 1.6s infinite;
+}
+@keyframes fab-sheen {
+  0% { left: -60%; }
+  30%, 100% { left: 130%; }
+}
 .fab::before {
   content: "";
   position: absolute;
   inset: -6px;
-  border-radius: 28px;
+  border-radius: 31px;
   border: 2px solid color-mix(in oklab, var(--primary-glow) 70%, transparent);
   opacity: 0;
   pointer-events: none;
@@ -81,11 +120,15 @@
   font-weight: 700;
   animation: motion-fade-in .4s ease .75s backwards;
 }
-:root[data-hidden] .fab {
+:root[data-hidden] .fab,
+:root[data-hidden] .fab::after,
+:root[data-hidden] .fab-sheen::before {
   animation-play-state: paused;
 }
 @media (prefers-reduced-motion: reduce) {
   .fab,
+  .fab::after,
+  .fab-sheen::before,
   .fab-label,
   .fab-attention .fab::before {
     animation: none;

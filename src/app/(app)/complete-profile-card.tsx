@@ -50,7 +50,7 @@ export function CompleteProfileCard({ missing }: { missing: ("foto" | "apelido")
       <h2 className="text-lg font-bold">Complete seu cadastro</h2>
       <p className="text-sm text-muted-foreground">
         {missing.includes("foto") && "Coloque uma foto para os amigos te reconhecerem nos rolês. "}
-        {missing.includes("apelido") && "Escolha um apelido para aparecer nas mensagens de cobrança. "}
+        {missing.includes("apelido") && "Se quiser, escolha um apelido para as mensagens de cobrança. "}
         Você também pode cadastrar novas chaves Pix.
       </p>
       <div className="flex flex-wrap gap-2">

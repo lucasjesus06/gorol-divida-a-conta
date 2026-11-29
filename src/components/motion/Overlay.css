@@ -37,10 +37,11 @@
   position: absolute;
   left: 8px;
   right: 8px;
-  bottom: calc(8px + env(safe-area-inset-bottom));
+  /* --keyboard and --visible-height follow the iPhone keyboard (Overlay.tsx): the sheet sits just above it. */
+  bottom: calc(8px + max(env(safe-area-inset-bottom), var(--keyboard, 0px)));
   margin: 0 auto;
   max-width: 28rem;
-  max-height: calc(100dvh - 24px);
+  max-height: calc(var(--visible-height, 100dvh) - 24px);
   overflow-y: auto;
   overscroll-behavior: contain;
   border-radius: 36px 36px 46px 46px;
@@ -52,11 +53,11 @@
   flex-direction: column;
   gap: 12px;
   transform: translateY(106%);
-  transition: transform .45s var(--motion-sheet-out);
+  transition: transform .45s var(--motion-sheet-out), bottom .25s var(--motion-out);
 }
 .ov-on .ov-sheet {
   transform: translateY(var(--drag));
-  transition: transform .6s var(--motion-sheet-in);
+  transition: transform .6s var(--motion-sheet-in), bottom .25s var(--motion-out);
 }
 .ov-on .ov-sheet.dragging {
   transition: none;

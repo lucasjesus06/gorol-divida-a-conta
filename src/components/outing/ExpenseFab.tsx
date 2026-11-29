@@ -37,6 +37,7 @@ export function ExpenseFab({ outingId, canRegister, attention }: { outingId: str
           setOpen(true);
         }}
       >
+        <span aria-hidden className="fab-sheen" />
         <svg viewBox="0 0 24 24" aria-hidden>
           <path d="M12 5v14M5 12h14" />
         </svg>

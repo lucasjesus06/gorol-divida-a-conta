@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { createSupabaseUploadClient } from "@/lib/supabase/browser";
 import { squarePhoto } from "@/lib/square-photo";
 
-const PATH = "/configuracoes/perfil";
+/** The photo shows in the menu and on the start screen (where it completes the registration): every screen is refreshed. */
+const EVERY_SCREEN = "/";
 
 export function PhotoEditor({ name, photo }: { name: string; photo: { id: string; url: string } | null }) {
   const router = useRouter();
@@ -33,7 +34,7 @@ export function PhotoEditor({ name, photo }: { name: string; photo: { id: string
           setError("Não foi possível enviar a foto. Tente de novo.");
           return;
         }
-        const result = await confirmUploadAction(ticket.fileId, PATH);
+        const result = await confirmUploadAction(ticket.fileId, EVERY_SCREEN, "layout");
         if (result.error) {
           setError(result.error);
           return;
@@ -51,7 +52,7 @@ export function PhotoEditor({ name, photo }: { name: string; photo: { id: string
     if (!photo) return;
     setError(null);
     startTransition(async () => {
-      const result = await removeFileAction(photo.id, PATH);
+      const result = await removeFileAction(photo.id, EVERY_SCREEN, "layout");
       if (result.error) {
         setError(result.error);
         return;

@@ -21,12 +21,16 @@ export function NavLink({
   variant: "side" | "tab";
   badge?: number;
 }) {
-  const active = isActivePath(usePathname(), href);
+  const pathname = usePathname();
+  const active = isActivePath(pathname, href);
   const Icon = icons[icon];
 
   return (
     <Link
       href={href}
+      // Switching menus does not pile up: from Início the menu is a step forward (back returns to Início); from any other
+      // screen it takes that screen's place, so back keeps going up inside the menu the person was in, down to Início.
+      replace={pathname !== "/"}
       aria-current={active ? "page" : undefined}
       className={cn(
         "flex items-center gap-3 text-sm font-semibold transition-colors",

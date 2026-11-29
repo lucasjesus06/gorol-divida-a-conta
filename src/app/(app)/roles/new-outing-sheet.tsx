@@ -20,8 +20,18 @@ const kinds: { value: OutingKind; label: string; hint: string }[] = [
 ];
 const colorNames = { violet: "Violeta", mint: "Menta", pink: "Rosa", blue: "Azul", amber: "Âmbar", orange: "Laranja" } as const;
 
-/** "Novo rolê": the sheet with the icon preview. Creating flies the icon to the header of the new outing. */
+/**
+ * "Novo rolê": the button and its sheet. Each creation is a fresh sheet: the one that created an outing is thrown away in the
+ * same step that goes to it, so coming back to this screen (back, the menu, a swipe) shows the list and never sends the person
+ * to that outing again.
+ */
 export function NewOutingSheet({ startOpen = false, closeHref }: { startOpen?: boolean; /** Where to go when the sheet was opened by its own address. */ closeHref?: string }) {
+  const [round, setRound] = useState(0);
+  return <NewOutingRound key={round} startOpen={startOpen && round === 0} closeHref={closeHref} onCreated={() => setRound((current) => current + 1)} />;
+}
+
+/** The sheet with the icon preview. Creating flies the icon to the header of the new outing. */
+function NewOutingRound({ startOpen, closeHref, onCreated }: { startOpen: boolean; closeHref?: string; onCreated: () => void }) {
   const router = useRouter();
   const [open, setOpen] = useState(startOpen);
   const [state, action, pending] = useActionState<CreateOutingState, FormData>(createOutingAction, {});
@@ -47,7 +57,12 @@ export function NewOutingSheet({ startOpen = false, closeHref }: { startOpen?: b
     if (!created) return;
     haptic(haptics.success);
     markArrival("created", created);
-    startTransition(() => router.push(`/roles/${created}`));
+    startTransition(() => {
+      onCreated();
+      router.push(`/roles/${created}`);
+    });
+    // Runs once per created outing; this sheet is replaced in the same step.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [created, router]);
 
   return (
