@@ -17,7 +17,7 @@ import { CompleteProfileCard } from "./complete-profile-card";
 import { outingBadge, outingMeta } from "./roles/outing-labels";
 import { InstallApp } from "./install-app";
 
-const RECENT_OUTINGS = 5;
+const RECENT_OUTINGS = 3;
 
 async function Dashboard() {
   const profile = await getRenderProfile();
@@ -106,7 +106,7 @@ async function Dashboard() {
 
       <section className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold">Seus rolês</h2>
+          <h2 className="text-xl font-bold">Rolês recentes em aberto</h2>
           {active.length > RECENT_OUTINGS && (
             <Link href="/roles" className="text-sm font-semibold text-primary-glow hover:underline">
               Ver todos
