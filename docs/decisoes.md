@@ -15,6 +15,7 @@ Um único repositório, `lucasjesus06/gorol-divida-a-conta`, na mesma stack e no
 
 - **Aplicação:** Next.js 16 (App Router, `cacheComponents` e `partialPrefetching`), React 19, TypeScript estrito, Tailwind CSS v4, shadcn/ui.
 - **Dados:** PostgreSQL do Supabase com Drizzle ORM, com isolamento por RLS. O Supabase Auth cuida da sessão.
+- **Driver do banco:** `postgres` (postgres.js) na **3.4.x**, não na 4. A 4.1.1 manda as consultas sem tipo declarado em duas etapas (descreve com `Flush`, executa com `Sync` depois) e, pelo pooler do Supabase em modo transação, deixou consultas penduradas em produção (`active`/`ClientRead` no banco e as páginas caindo em 300 s). A 3.4 manda tudo de uma vez. Só subir de versão depois de testar contra o pooler.
 - **Testes:** Vitest, com PGlite rodando as migrations reais.
 - **PWA instalável** (manifest, service worker e notificações push) no lugar do Capacitor/APK.
 - **Deploy:** Vercel.
