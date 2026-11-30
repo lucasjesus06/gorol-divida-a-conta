@@ -13,15 +13,15 @@ import { formatCents } from "@/domain/money";
 import { readDocumentText } from "@/lib/ocr/read-document";
 import { createSupabaseUploadClient } from "@/lib/supabase/browser";
 import { cn } from "@/lib/utils";
-import { sendReceiptAction } from "./actions";
+import { screenReceiptAction, sendReceiptAction } from "./actions";
 import "./receipt-sender.css";
 
 type Stage = "confirm" | "processing" | "ring" | "success" | "warn" | "error";
-type Step = "uploading" | "reading" | "checking";
+type Step = "reading" | "uploading" | "checking";
 
 const stepLabels: Record<Step, string> = {
-  uploading: "Enviando comprovante…",
   reading: "Lendo o comprovante…",
+  uploading: "Enviando comprovante…",
   checking: "Conferindo valor e destinatário…",
 };
 /** The process shows for at least this long, so a fast answer does not flicker. */
@@ -30,10 +30,11 @@ const MIN_PROCESSING_MS = 1200;
 const RING_MS = 1100;
 
 /**
- * Sends a Pix receipt: choose the file, check what will be sent and slide up to send. The file is saved, read on
- * this device and checked by the server; the screen shows each real step and the real outcome: confirmed,
- * waiting for the creditor (something differs) or refused before reading. A payment not declared yet is
- * declared only when the person slides to send, so giving up on the screen leaves nothing behind.
+ * Sends a Pix receipt: choose the file, check what will be sent and slide up to send. The file is read on this device
+ * and the server says whether it can be sent at all (a document that is not a Pix receipt, cannot be read or is a
+ * scheduled Pix is refused, leaving nothing behind); only then the payment is declared, the file saved and the
+ * reading checked. The screen shows each real step and the real outcome: confirmed, waiting for the creditor
+ * (something differs) or refused. A payment not declared yet is declared only when the person slides to send.
  */
 export function ReceiptSender({
   outingId,
@@ -61,7 +62,7 @@ export function ReceiptSender({
   const dialog = useRef<HTMLDialogElement>(null);
   const [file, setFile] = useState<File | null>(initialFile ?? null);
   const [stage, setStage] = useState<Stage>("confirm");
-  const [step, setStep] = useState<Step>("uploading");
+  const [step, setStep] = useState<Step>("reading");
   const [progress, setProgress] = useState(0);
   const [glow, setGlow] = useState(0);
   const [message, setMessage] = useState<{ title: string; text: string } | null>(null);
@@ -89,19 +90,30 @@ export function ReceiptSender({
     if (!file || stage !== "confirm") return;
     haptic(haptics.send);
     setStage("processing");
-    setStep("uploading");
+    setStep("reading");
     const started = Date.now();
     const atLeast = async () => {
       const left = MIN_PROCESSING_MS - (Date.now() - started);
       if (left > 0) await new Promise((resolve) => setTimeout(resolve, left));
     };
-    const refuse = async (text: string) => {
+    const refuse = async (title: string, text = "Envie o comprovante que o app do banco gera depois do Pix.") => {
       await atLeast();
-      setMessage({ title: text, text: "Envie o comprovante que o app do banco gera depois do Pix." });
+      setMessage({ title, text });
       setStage("error");
       haptic(haptics.error);
     };
     try {
+      let text = "";
+      try {
+        text = await readDocumentText(file, setProgress);
+      } catch {
+        // A file that cannot be read is refused by the server just below, like any other document it does not recognize.
+        text = "";
+      }
+      const screened = await screenReceiptAction({ text });
+      if (screened.error) return refuse("Comprovante recusado", screened.error);
+
+      setStep("uploading");
       let payment = paymentId;
       if (!payment) {
         const declared = await declare?.();
@@ -114,15 +126,6 @@ export function ReceiptSender({
       if (uploadError) return refuse("Não foi possível enviar o arquivo. Tente de novo.");
       const saved = await confirmUploadAction(ticket.fileId, `/roles/${outingId}`);
       if (saved.error) return refuse(saved.error);
-
-      setStep("reading");
-      let text = "";
-      try {
-        text = await readDocumentText(file, setProgress);
-      } catch {
-        // Not being able to read it is not the end: the creditor gets the receipt and sees that nothing was read.
-        text = "";
-      }
 
       setStep("checking");
       const outcome = await sendReceiptAction({ outingId, paymentId: payment, fileId: ticket.fileId, text });

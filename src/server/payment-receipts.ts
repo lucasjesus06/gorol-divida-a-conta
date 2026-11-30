@@ -5,7 +5,7 @@ import { files, paymentReceiptReadings, payments } from "@/db/schema";
 import { DomainError } from "@/domain/domain-error";
 import { paymentContested, paymentReceiptNeedsReview, paymentSettledByReceipt } from "@/domain/notification";
 import { attachProof, contestPayment as contestPaymentDomain, type Payment } from "@/domain/payment";
-import { compareReceipt, isPixReceiptText, readPixReceipt, type ReceiptIssue } from "@/domain/pix-receipt";
+import { compareReceipt, readPixReceipt, receiptRefusal, type ReceiptIssue } from "@/domain/pix-receipt";
 import { assertActiveOuting, outingContext } from "./expenses";
 import { notify } from "./push";
 import { getParameterValues } from "./system-parameters";
@@ -38,9 +38,24 @@ async function loadPayment(outingId: string, paymentId: string): Promise<Payment
 }
 
 /**
- * The payer sends the receipt they already attached. The device read its text; here it is read again
- * into fields and compared with the declared payment. If everything matches the payment is settled
- * and the creditor can still contest it; otherwise it stays waiting, with every difference listed for the creditor.
+ * Checks the text read from a document before anything is saved: what is not a Pix receipt, or is a scheduled Pix,
+ * is refused here, so no payment is declared and no file is kept for the creditor to approve.
+ */
+export function screenReceipt(text: string): void {
+  if (text.length > MAX_TEXT_LENGTH) {
+    throw new DomainError("receipt_text_too_long", "O texto lido do comprovante é grande demais.");
+  }
+  const refusal = receiptRefusal(text);
+  if (refusal) {
+    throw new DomainError(refusal.code, refusal.message);
+  }
+}
+
+/**
+ * The payer sends the receipt they already attached. The device read its text; a document refused by screenReceipt
+ * stops here, with nothing saved and nobody notified. Otherwise the text is read again into fields and compared with
+ * the declared payment. If everything matches the payment is settled and the creditor can still contest it; otherwise
+ * it stays waiting, with every difference listed for the creditor.
  */
 export async function sendReceipt(personId: string, outingId: string, paymentId: string, input: { fileId: string; text: string }): Promise<ReceiptOutcome> {
   const context = await outingContext(personId, outingId);
@@ -52,9 +67,7 @@ export async function sendReceipt(personId: string, outingId: string, paymentId:
   if (payment.status !== "declared") {
     throw new DomainError("payment_not_awaiting_proof", "O comprovante só pode ser enviado enquanto o pagamento aguarda confirmação.");
   }
-  if (input.text.length > MAX_TEXT_LENGTH) {
-    throw new DomainError("receipt_text_too_long", "O texto lido do comprovante é grande demais.");
-  }
+  screenReceipt(input.text);
 
   const [file] = await getDb()
     .select({ id: files.id })
@@ -85,7 +98,7 @@ export async function sendReceipt(personId: string, outingId: string, paymentId:
       const comparison = compareReceipt(
         reading,
         { amountCents: payment.amountCents, recipientName: creditorName, declaredAt: payment.declaredAt },
-        { isPixReceipt: isPixReceiptText(input.text), codeAlreadyUsed: Boolean(already) },
+        { codeAlreadyUsed: Boolean(already) },
       );
 
       try {

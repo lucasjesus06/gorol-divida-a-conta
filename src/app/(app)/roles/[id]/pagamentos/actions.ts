@@ -6,7 +6,7 @@ import { parseMoneyToCents } from "@/domain/money";
 import { isUuid } from "@/lib/uuid";
 import { getRenderProfile } from "@/server/auth";
 import { confirmPayment, declarePayment, rejectPayment } from "@/server/payments";
-import { contestReceiptPayment, sendReceipt } from "@/server/payment-receipts";
+import { contestReceiptPayment, screenReceipt, sendReceipt } from "@/server/payment-receipts";
 import { getPixPayment } from "@/server/pix";
 import { answerDebtTransfer, cancelDebtTransfer, requestDebtTransfer } from "@/server/debt-transfers";
 import type { ReceiptIssue } from "@/domain/pix-receipt";
@@ -86,6 +86,23 @@ export async function revealPixAction(_prevState: PixRevealState, formData: Form
 }
 
 export type ReceiptResult = { error?: string; outcome?: "settled" | "review"; issues?: ReceiptIssue[] };
+
+/**
+ * Before the payment is declared and the file sent: whether the text the device read can be sent as a Pix receipt.
+ * A refused document (not a Pix receipt, unreadable, or a scheduled Pix) leaves nothing behind.
+ */
+export async function screenReceiptAction(input: { text: string }): Promise<{ error?: string }> {
+  await getRenderProfile();
+  try {
+    screenReceipt(String(input.text ?? ""));
+    return {};
+  } catch (error) {
+    if (error instanceof DomainError) {
+      return { error: error.message };
+    }
+    throw error;
+  }
+}
 
 /** The device has read the receipt; here the text is checked against the declared payment. */
 export async function sendReceiptAction(input: { outingId: string; paymentId: string; fileId: string; text: string }): Promise<ReceiptResult> {

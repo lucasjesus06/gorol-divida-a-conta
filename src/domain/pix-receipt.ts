@@ -11,6 +11,7 @@ export type PixReceiptReading = {
 };
 
 export type ReceiptIssueCode =
+  /** Only in readings saved before a document that is not a Pix receipt began to be refused (see receiptRefusal). */
   | "not_a_pix_receipt"
   | "amount_unreadable"
   | "amount_differs"
@@ -121,6 +122,35 @@ export function isPixReceiptText(text: string): boolean {
   return /pix/i.test(text) && (TRANSACTION_ID.test(text.replace(/\s/g, "")) || /comprovante|transfer[eê]ncia|pagamento/i.test(text));
 }
 
+/**
+ * Whether the text is a Pix transfer, judged strictly: the unique code of the Pix, or the bank's own heading for it.
+ * A note that only says it was paid "com Pix" is not one.
+ */
+export function looksLikePixTransfer(text: string): boolean {
+  return TRANSACTION_ID.test(text.replace(/\s/g, "")) || /comprovante de (?:transfer[eê]ncia|pix)|pix (?:enviado|realizado|efetuado)/i.test(strip(text));
+}
+
+/** A Pix scheduled for later: the money has not moved yet, so the receipt does not prove a payment. */
+export function isScheduledPixText(text: string): boolean {
+  return /\bagendad[oa]s?\b|\bagendamento\b/i.test(strip(text));
+}
+
+export type ReceiptRefusal = { code: "not_a_pix_receipt" | "scheduled_pix"; message: string };
+
+/**
+ * Why a document cannot be sent as a Pix receipt, or null when it can. A refused document goes nowhere: no payment,
+ * no file and nothing for the creditor to approve. A file that could not be read is refused too.
+ */
+export function receiptRefusal(text: string): ReceiptRefusal | null {
+  if (!isPixReceiptText(text)) {
+    return { code: "not_a_pix_receipt", message: "Não reconhecemos um comprovante de Pix nesse arquivo. Envie o print ou o PDF do comprovante que o app do banco gera depois do Pix." };
+  }
+  if (isScheduledPixText(text)) {
+    return { code: "scheduled_pix", message: "Comprovante de Pix agendado não vale como pagamento. Envie o comprovante depois que o Pix for feito." };
+  }
+  return null;
+}
+
 /** Turns the text read from a receipt into fields; what could not be read stays null. */
 export function readPixReceipt(text: string): PixReceiptReading {
   // Optical reading leaves blank lines and stray spaces between the lines of the receipt.
@@ -148,20 +178,16 @@ const brDate = (iso: string) => iso.split("-").reverse().join("/");
 export type ReceiptComparison = { ok: boolean; issues: ReceiptIssue[] };
 
 /**
- * Compares what was read with what the payer declared. Every difference is listed with the
+ * Compares what was read from a Pix receipt (already past receiptRefusal) with what the payer declared. Every difference is listed with the
  * two values, so the creditor sees exactly why the receipt did not settle the payment by itself.
  */
 export function compareReceipt(
   reading: PixReceiptReading,
   declared: { amountCents: Cents; recipientName: string; declaredAt: Date },
-  context: { isPixReceipt: boolean; codeAlreadyUsed: boolean },
+  context: { codeAlreadyUsed: boolean },
 ): ReceiptComparison {
   const issues: ReceiptIssue[] = [];
   const add = (code: ReceiptIssueCode, message: string) => issues.push({ code, message });
-
-  if (!context.isPixReceipt) {
-    add("not_a_pix_receipt", "O arquivo não parece um comprovante de Pix.");
-  }
 
   if (reading.amountCents === null) {
     add("amount_unreadable", "Não foi possível ler o valor no comprovante.");
