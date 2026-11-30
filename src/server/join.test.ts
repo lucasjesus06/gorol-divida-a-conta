@@ -1,6 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { notifications, outingJoinAttempts, outingJoinLinks, outingParticipants, people } from "@/db/schema";
+import { notifications, outingJoinAttempts, outingJoinLinks, outingJoinRequests, outingParticipants, people } from "@/db/schema";
 import { MAX_FAILED_ATTEMPTS_PER_PARTICIPANT } from "@/domain/join";
 import { approveAccount, createTestDatabase } from "@/test/database";
 
@@ -82,85 +82,87 @@ describe("link do rolê", () => {
     const token = await join.createJoinLink(lucas.personId, outingId);
     const page = await join.getJoinPage(token);
     expect(page).toEqual({
+      outingId,
       outingName: "Churrasco",
       icon: { emoji: null, color: "violet", shine: false },
       participants: [
         { id: expect.any(String), displayName: "Bia" },
         { id: expect.any(String), displayName: "Caio" },
       ],
+      viewer: null,
     });
   });
 });
 
-describe("pedir para entrar", () => {
-  it("avisa o dono do rolê que alguém quer entrar, só quando o pedido vale", async () => {
+describe("entrar pelo link", () => {
+  it("convidado com o telefone certo entra direto, sem aprovação, e o dono é avisado", async () => {
     const token = await join.createJoinLink(lucas.personId, outingId);
-    await expect(join.requestJoin(token, await guest(), { participantId: biaParticipant, phone: "11999999999" })).rejects.toThrow();
+    await expect(join.confirmByLink(token, await guest(), { participantId: biaParticipant, phone: "11999999999" })).rejects.toThrow();
     expect(await db().$count(notifications)).toBe(0);
 
-    await join.requestJoin(token, await guest(), { participantId: biaParticipant, phone: "(11) 98888-0002" });
+    const session = await guest();
+    expect(await join.confirmByLink(token, session, { participantId: biaParticipant, phone: "(11) 98888-0002" })).toEqual({ kind: "guest", outingId, name: "Bia" });
+    const [bia] = await db().select().from(people).where(eq(people.phone, "+5511988880002"));
+    expect(bia.userId).toBe(session);
+    expect((await outings.getOuting(bia.id, outingId)).participants.find((participant) => participant.displayName === "Bia")?.joined).toBe(true);
+    expect((await join.getJoinPage(token))?.participants.map((participant) => participant.displayName)).toEqual(["Caio"]);
     const [notice] = await db().select().from(notifications);
-    expect(notice).toMatchObject({ personId: lucas.personId, kind: "join_requested", url: `/roles/${outingId}?visao=participantes` });
-    expect(notice.body).toBe("Bia quer entrar em Churrasco.");
+    expect(notice).toMatchObject({ personId: lucas.personId, kind: "invite_answered", body: "Bia entrou em Churrasco." });
   });
 
-  it("com o telefone certo, o pedido fica pendente e o nome some da lista", async () => {
+  it("depois de entrar, o convidado escolhe como quer ser chamado; o nome não pode repetir", async () => {
     const token = await join.createJoinLink(lucas.personId, outingId);
-    await join.requestJoin(token, await guest(), { participantId: biaParticipant, phone: "(11) 98888-0002" });
-
-    expect((await join.getJoinPage(token))?.participants.map((participant) => participant.displayName)).toEqual(["Caio"]);
-    expect((await join.listJoinRequests(lucas.personId, outingId)).map((request) => request.name)).toEqual(["Bia"]);
+    const session = await guest();
+    await join.confirmByLink(token, session, { participantId: biaParticipant, phone: "11988880002" });
+    await expect(join.chooseOutingName(session, outingId, "caio")).rejects.toMatchObject({ code: "participant_name_taken" });
+    await join.chooseOutingName(session, outingId, "  Beatriz  ");
+    const [row] = await db().select({ name: outingParticipants.displayName }).from(outingParticipants).where(eq(outingParticipants.id, biaParticipant));
+    expect(row?.name).toBe("Beatriz");
   });
 
   it("telefone errado não entra e a tentativa é registrada", async () => {
     const token = await join.createJoinLink(lucas.personId, outingId);
-    await expect(join.requestJoin(token, await guest(), { participantId: biaParticipant, phone: "11999999999" })).rejects.toMatchObject({
-      code: "phone_mismatch",
-    });
+    await expect(join.confirmByLink(token, await guest(), { participantId: biaParticipant, phone: "11999999999" })).rejects.toMatchObject({ code: "phone_mismatch" });
     expect(await db().$count(outingJoinAttempts, eq(outingJoinAttempts.succeeded, false))).toBe(1);
-    expect(await join.listJoinRequests(lucas.personId, outingId)).toEqual([]);
   });
 
   it("depois de errar demais, nem o telefone certo passa", async () => {
     const token = await join.createJoinLink(lucas.personId, outingId);
     for (let attempt = 0; attempt < MAX_FAILED_ATTEMPTS_PER_PARTICIPANT; attempt += 1) {
-      await expect(join.requestJoin(token, await guest(), { participantId: biaParticipant, phone: "11999999999" })).rejects.toMatchObject({
-        code: "phone_mismatch",
-      });
+      await expect(join.confirmByLink(token, await guest(), { participantId: biaParticipant, phone: "11999999999" })).rejects.toMatchObject({ code: "phone_mismatch" });
     }
-    await expect(join.requestJoin(token, await guest(), { participantId: biaParticipant, phone: "11988880002" })).rejects.toMatchObject({
-      code: "too_many_join_attempts",
-    });
+    await expect(join.confirmByLink(token, await guest(), { participantId: biaParticipant, phone: "11988880002" })).rejects.toMatchObject({ code: "too_many_join_attempts" });
   });
 
-  it("link inválido, nome de outro rolê ou nome já escolhido são recusados", async () => {
-    await expect(join.requestJoin("inventado", await guest(), { participantId: biaParticipant, phone: "11988880002" })).rejects.toMatchObject({
-      code: "link_unavailable",
-    });
-
+  it("link inválido, o dono ou um nome já escolhido são recusados", async () => {
+    await expect(join.confirmByLink("inventado", await guest(), { participantId: biaParticipant, phone: "11988880002" })).rejects.toMatchObject({ code: "link_unavailable" });
     const token = await join.createJoinLink(lucas.personId, outingId);
-    const lucasRowId = await participantByName("Lucas");
-    await expect(join.requestJoin(token, await guest(), { participantId: lucasRowId, phone: "11999990000" })).rejects.toMatchObject({
-      code: "participant_unavailable",
-    });
+    await expect(join.confirmByLink(token, await guest(), { participantId: await participantByName("Lucas"), phone: "11999990000" })).rejects.toMatchObject({ code: "participant_unavailable" });
   });
 
-  it("cada sessão faz um pedido por vez no rolê", async () => {
+  it("uma sessão já ligada a uma pessoa não vira outra", async () => {
     const token = await join.createJoinLink(lucas.personId, outingId);
     const session = await guest();
-    await join.requestJoin(token, session, { participantId: biaParticipant, phone: "11988880002" });
-    await expect(
-      join.requestJoin(token, session, { participantId: await participantByName("Caio"), phone: "11977770003" }),
-    ).rejects.toMatchObject({ code: "already_requested" });
+    await join.confirmByLink(token, session, { participantId: biaParticipant, phone: "11988880002" });
+    await expect(join.confirmByLink(token, session, { participantId: await participantByName("Caio"), phone: "11977770003" })).rejects.toMatchObject({ code: "guest_linked_elsewhere" });
+  });
+
+  it("liberar o nome devolve a vaga: o impostor perde o rolê e a pessoa de verdade retoma", async () => {
+    const token = await join.createJoinLink(lucas.personId, outingId);
+    await join.confirmByLink(token, await guest(), { participantId: biaParticipant, phone: "11988880002" });
+    await join.releaseParticipant(lucas.personId, outingId, biaParticipant);
+    const real = await guest();
+    await join.confirmByLink(token, real, { participantId: biaParticipant, phone: "11988880002" });
+    const [after] = await db().select().from(people).where(eq(people.phone, "+5511988880002"));
+    expect(after.userId).toBe(real);
   });
 });
 
-
 describe("decisão do dono", () => {
-  async function pedido(session: string) {
-    const token = await join.createJoinLink(lucas.personId, outingId);
-    await join.requestJoin(token, session, { participantId: biaParticipant, phone: "11988880002" });
-    return (await join.listJoinRequests(lucas.personId, outingId))[0].id;
+  // Requests made before the link stopped waiting for the owner can still be in the database.
+  async function pedido(session: string, participantId = biaParticipant) {
+    const [row] = await db().insert(outingJoinRequests).values({ outingId, participantId, guestUserId: session }).returning({ id: outingJoinRequests.id });
+    return row!.id;
   }
 
   it("aprovar vincula a sessão à pessoa e libera o rolê para ela", async () => {
@@ -195,35 +197,6 @@ describe("decisão do dono", () => {
     await expect(join.decideJoinRequest(lucas.personId, outingId, requestId, true)).rejects.toMatchObject({ code: "request_not_pending" });
   });
 
-  it("liberar o nome devolve a vaga: o impostor perde o rolê e a pessoa de verdade retoma", async () => {
-    const impostor = await guest();
-    await join.decideJoinRequest(lucas.personId, outingId, await pedido(impostor), true);
-
-    const participantId = biaParticipant;
-    await join.releaseParticipant(lucas.personId, outingId, participantId);
-    const [bia] = await db().select().from(people).where(eq(people.phone, "+5511988880002"));
-    await expect(outings.getOuting(bia.id, outingId)).rejects.toMatchObject({ code: "outing_not_found" });
-
-    const real = await guest();
-    const token = await join.createJoinLink(lucas.personId, outingId);
-    await join.requestJoin(token, real, { participantId, phone: "11988880002" });
-    await join.decideJoinRequest(lucas.personId, outingId, (await join.listJoinRequests(lucas.personId, outingId))[0].id, true);
-    const [after] = await db().select().from(people).where(eq(people.phone, "+5511988880002"));
-    expect(after.userId).toBe(real);
-  });
-
-  it("uma sessão já vinculada a uma pessoa não vira outra", async () => {
-    const session = await guest();
-    await join.decideJoinRequest(lucas.personId, outingId, await pedido(session), true);
-
-    const token = await join.createJoinLink(lucas.personId, outingId);
-    await join.requestJoin(token, session, { participantId: await participantByName("Caio"), phone: "11977770003" });
-    const [request] = await join.listJoinRequests(lucas.personId, outingId);
-    await expect(join.decideJoinRequest(lucas.personId, outingId, request.id, true)).rejects.toMatchObject({
-      code: "guest_linked_elsewhere",
-    });
-  });
-
   it("não libera o dono nem quem tem conta aprovada", async () => {
     const [lucasRow] = await db().select({ id: outingParticipants.id }).from(outingParticipants).where(eq(outingParticipants.displayName, "Lucas"));
     await expect(join.releaseParticipant(lucas.personId, outingId, lucasRow.id)).rejects.toMatchObject({ code: "participant_not_releasable" });
@@ -236,11 +209,14 @@ describe("decisão do dono", () => {
   });
 });
 
+async function pedidoAntigo(session: string, participantId: string) {
+  await db().insert(outingJoinRequests).values({ outingId, participantId, guestUserId: session });
+}
+
 describe("pedidos esperando o dono", () => {
   it("conta só os pedidos pendentes dos rolês de que a pessoa é dona", async () => {
-    const token = await join.createJoinLink(lucas.personId, outingId);
-    await join.requestJoin(token, await guest(), { participantId: biaParticipant, phone: "11988880002" });
-    await join.requestJoin(token, await guest(), { participantId: await participantByName("Caio"), phone: "11977770003" });
+    await pedidoAntigo(await guest(), biaParticipant);
+    await pedidoAntigo(await guest(), await participantByName("Caio"));
     expect(await join.countPendingJoinRequests(lucas.personId)).toBe(2);
 
     const [request] = await join.listJoinRequests(lucas.personId, outingId);
@@ -253,6 +229,34 @@ describe("pedidos esperando o dono", () => {
 });
 
 describe("pessoa que já tem conta", () => {
+  it("logada, o link acha a vaga pela conta e entra na hora, com o próprio nome", async () => {
+    const [dani] = await db().insert(people).values({ displayName: "Daniela Rocha", phone: "+5511966660004" }).returning();
+    await approveAccount(db(), dani.id);
+    await outings.addParticipant(lucas.personId, outingId, { name: "Dani", phone: "11966660004" });
+    const token = await join.createJoinLink(lucas.personId, outingId);
+    expect((await join.getJoinPage(token, dani.id))?.viewer).toEqual({ state: "invited", name: "Daniela Rocha" });
+    expect(await join.joinWithAccount(token, dani.id)).toEqual({ outingId });
+    expect((await join.getJoinPage(token, dani.id))?.viewer?.state).toBe("in");
+    expect((await outings.getOuting(dani.id, outingId)).participants.map((participant) => participant.displayName)).toContain("Daniela Rocha");
+
+    const [zé] = await db().insert(people).values({ displayName: "Zé", phone: "+5511966660005" }).returning();
+    await approveAccount(db(), zé.id);
+    expect((await join.getJoinPage(token, zé.id))?.viewer?.state).toBe("absent");
+    await expect(join.joinWithAccount(token, zé.id)).rejects.toMatchObject({ code: "not_on_list" });
+  });
+
+  it("sem login, confirmando o telefone de quem tem conta, a vaga é aceita mas a sessão não vira a conta", async () => {
+    const [dani] = await db().insert(people).values({ displayName: "Daniela Rocha", phone: "+5511966660004" }).returning();
+    const daniUser = await approveAccount(db(), dani.id);
+    await outings.addParticipant(lucas.personId, outingId, { name: "Dani", phone: "11966660004" });
+    const token = await join.createJoinLink(lucas.personId, outingId);
+    const session = await guest();
+    expect(await join.confirmByLink(token, session, { participantId: await participantByName("Dani"), phone: "11966660004" })).toEqual({ kind: "account", outingId });
+    const [after] = await db().select().from(people).where(eq(people.id, dani.id));
+    expect(after.userId).toBe(daniUser);
+    expect((await outings.getOuting(dani.id, outingId)).participants.find((participant) => participant.personId === dani.id)?.joined).toBe(true);
+  });
+
   it("recebe convite em vez de entrar direto; aceitando, entra com o próprio nome e sai da lista do link", async () => {
     const [dani] = await db().insert(people).values({ displayName: "Daniela Rocha", phone: "+5511966660004" }).returning();
     await approveAccount(db(), dani.id);

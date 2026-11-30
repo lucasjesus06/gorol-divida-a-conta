@@ -34,16 +34,6 @@ export function guestRequestedAccount(input: { guestName: string; outingId: stri
   );
 }
 
-/** To the outing owner: someone used the link and waits for approval. */
-export function joinRequested(input: { personName: string; outingId: string; outingName: string }) {
-  return draft(
-    "join_requested",
-    "Pedido para entrar no rolê",
-    `${input.personName} quer entrar em ${input.outingName}.`,
-    `/roles/${input.outingId}?visao=participantes`,
-  );
-}
-
 /** To the creditor: the debtor says the Pix was made and waits for confirmation. */
 export function paymentDeclared(input: { fromName: string; amountCents: Cents; outingId: string; outingName: string }) {
   return draft(
