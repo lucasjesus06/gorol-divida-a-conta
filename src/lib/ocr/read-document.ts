@@ -2,12 +2,18 @@
 
 import type { ImageLike } from "tesseract.js";
 import { joinRows } from "./lines";
-import { prepareForReading, toGray, toRgba, type Gray } from "./preprocess";
+import type { OcrReadingMeasure, OcrSource } from "@/domain/ocr-reading";
+import { looksDigital, prepareForReading, toGray, toRgba, type Gray } from "./preprocess";
 
 /** A PDF longer than this is not read: receipts and notes have a page or two. */
 export const MAX_PDF_PAGES = 5;
 
 export type OcrProgress = (percent: number) => void;
+
+/** The text read from a document, and how the reading went (kept to improve the reader; see ocr-reading.ts). */
+export type DocumentReading = { text: string; measure: OcrReadingMeasure };
+
+type Read = { text: string; source: OcrSource; width: number | null; height: number | null };
 
 /**
  * The reader is set for notes and receipts: only the neural network (no older engine), the page read as one block line
@@ -74,8 +80,10 @@ async function drawImage(file: File): Promise<HTMLCanvasElement> {
 }
 
 /** Cleans the picture (see preprocess.ts) and reads it. */
-async function readPicture(canvas: HTMLCanvasElement, onProgress?: OcrProgress): Promise<string> {
-  return readImage(canvasOf(prepareForReading(grayOf(canvas))), onProgress);
+async function readPicture(canvas: HTMLCanvasElement, onProgress?: OcrProgress): Promise<Read> {
+  const gray = grayOf(canvas);
+  const text = await readImage(canvasOf(prepareForReading(gray)), onProgress);
+  return { text, source: looksDigital(gray) ? "print" : "photo", width: canvas.width, height: canvas.height };
 }
 
 /** A scanned PDF is drawn at about 300 dpi (a PDF point is 1/72 of an inch), within MAX_INPUT_SIDE. */
@@ -85,7 +93,7 @@ const SCAN_DPI = 300;
  * The text of a PDF. A digital PDF (made by the store's system) already has its text, which is taken as it is, line by
  * line, without reading the image. A scanned PDF has none: its pages are drawn and read like a picture.
  */
-async function readPdf(file: File, onProgress?: OcrProgress): Promise<string> {
+async function readPdf(file: File, onProgress?: OcrProgress): Promise<Read> {
   const pdfjs = await import("pdfjs-dist");
   pdfjs.GlobalWorkerOptions.workerSrc = "/ocr/pdf.worker.min.mjs";
   const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
@@ -103,10 +111,11 @@ async function readPdf(file: File, onProgress?: OcrProgress): Promise<string> {
       text += "\n";
     }
     if (text.replace(/\s/g, "").length >= 20) {
-      return text;
+      return { text, source: "pdf_text", width: null, height: null };
     }
 
     let scanned = "";
+    let [width, height] = [0, 0];
     for (let number = 1; number <= pages; number += 1) {
       const page = await pdf.getPage(number);
       const natural = page.getViewport({ scale: 1 });
@@ -116,9 +125,10 @@ async function readPdf(file: File, onProgress?: OcrProgress): Promise<string> {
       canvas.width = Math.round(viewport.width);
       canvas.height = Math.round(viewport.height);
       await page.render({ canvas, viewport }).promise;
-      scanned += (await readPicture(canvas, (percent) => onProgress?.(Math.round(((number - 1) * 100 + percent) / pages)))) + "\n";
+      scanned += (await readPicture(canvas, (percent) => onProgress?.(Math.round(((number - 1) * 100 + percent) / pages)))).text + "\n";
+      [width, height] = [Math.max(width, canvas.width), Math.max(height, canvas.height)];
     }
-    return scanned;
+    return { text: scanned, source: "pdf_scan", width, height };
   } finally {
     await task.destroy();
   }
@@ -126,8 +136,13 @@ async function readPdf(file: File, onProgress?: OcrProgress): Promise<string> {
 
 /**
  * Reads the text of a photo, a print or a PDF, here on the device: the file is not sent anywhere to be read.
- * A picture is cleaned before it is read (see preprocess.ts).
+ * A picture is cleaned before it is read (see preprocess.ts). Besides the text, says how the reading went.
  */
-export async function readDocumentText(file: File, onProgress?: OcrProgress): Promise<string> {
-  return file.type === "application/pdf" ? readPdf(file, onProgress) : readPicture(await drawImage(file), onProgress);
+export async function readDocument(file: File, onProgress?: OcrProgress): Promise<DocumentReading> {
+  const started = performance.now();
+  const read = file.type === "application/pdf" ? await readPdf(file, onProgress) : await readPicture(await drawImage(file), onProgress);
+  return {
+    text: read.text,
+    measure: { source: read.source, width: read.width, height: read.height, sizeBytes: file.size, durationMs: Math.round(performance.now() - started), textLength: read.text.length },
+  };
 }

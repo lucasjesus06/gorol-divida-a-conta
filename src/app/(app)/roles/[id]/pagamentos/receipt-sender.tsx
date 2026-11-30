@@ -10,7 +10,8 @@ import { SwipeToConfirm } from "@/components/motion/SwipeToConfirm";
 import { haptics } from "@/components/motion/tokens";
 import { Button } from "@/components/ui/button";
 import { formatCents } from "@/domain/money";
-import { readDocumentText } from "@/lib/ocr/read-document";
+import { recordReceiptReadingAction } from "@/app/(app)/leituras/actions";
+import { readDocument, type DocumentReading } from "@/lib/ocr/read-document";
 import { createSupabaseUploadClient } from "@/lib/supabase/browser";
 import { cn } from "@/lib/utils";
 import { screenReceiptAction, sendReceiptAction } from "./actions";
@@ -104,14 +105,22 @@ export function ReceiptSender({
     };
     try {
       let text = "";
+      let measure: DocumentReading["measure"] | null = null;
       try {
-        text = await readDocumentText(file, setProgress);
+        ({ text, measure } = await readDocument(file, setProgress));
       } catch {
         // A file that cannot be read is refused by the server just below, like any other document it does not recognize.
         text = "";
       }
+      // How the reader did is kept (numbers and the outcome only), to improve it.
+      const record = (outcome: "settled" | "review" | "refused", issueCodes: string[]) => {
+        if (measure) void recordReceiptReadingAction({ measure, result: { outcome, issueCodes } });
+      };
       const screened = await screenReceiptAction({ text });
-      if (screened.error) return refuse("Comprovante recusado", screened.error);
+      if (screened.error) {
+        record("refused", screened.code ? [screened.code] : []);
+        return refuse("Comprovante recusado", screened.error);
+      }
 
       setStep("uploading");
       let payment = paymentId;
@@ -131,6 +140,7 @@ export function ReceiptSender({
       const outcome = await sendReceiptAction({ outingId, paymentId: payment, fileId: ticket.fileId, text });
       await atLeast();
       if (outcome.error) return refuse(outcome.error);
+      record(outcome.outcome === "settled" ? "settled" : "review", (outcome.issues ?? []).map((issue) => issue.code));
       if (outcome.outcome === "settled") {
         setStage("ring");
         setTimeout(() => {
