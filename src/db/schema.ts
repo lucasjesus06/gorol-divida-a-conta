@@ -18,6 +18,7 @@ import { inviteStatuses } from "../domain/invite";
 import { reminderChannels } from "../domain/reminder-channels";
 import { closingVoteDecisions, closingVoteStatuses } from "../domain/closing-vote-status";
 import { fileKinds, fileStatuses } from "../domain/file-kinds";
+import { ocrDocumentKinds, ocrNoteKinds, ocrRatings, ocrReceiptOutcomes, ocrSources } from "../domain/ocr-reading";
 import { pixKeyTypes } from "../domain/pix-key-types";
 
 const oneOf = (column: AnyPgColumn, values: readonly string[]) =>
@@ -1152,3 +1153,50 @@ export const debtTransferItems = pgTable(
   ],
 ).enableRLS();
 
+
+/**
+ * How the document reader did, one row per document read (a note or a Pix receipt). Only numbers and categories:
+ * no photo, no text read and no one's name or id. Written and read only by the server.
+ */
+export const ocrReadings = pgTable(
+  "ocr_readings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kind: text("kind", { enum: ocrDocumentKinds }).notNull(),
+    source: text("source", { enum: ocrSources }).notNull(),
+    imageWidth: integer("image_width"),
+    imageHeight: integer("image_height"),
+    sizeBytes: integer("size_bytes").notNull(),
+    durationMs: integer("duration_ms").notNull(),
+    textLength: integer("text_length").notNull(),
+    /** A note: refused as not a note, what the reader made of it, and the total and items it suggested. */
+    refused: boolean("refused").notNull().default(false),
+    noteKind: text("note_kind", { enum: ocrNoteKinds }),
+    suggestedTotalCents: bigint("suggested_total_cents", { mode: "number" }),
+    itemsCount: integer("items_count"),
+    warningsCount: integer("warnings_count"),
+    /** The amount the person saved in the expense after reading the note. */
+    savedTotalCents: bigint("saved_total_cents", { mode: "number" }),
+    savedAt: timestamp("saved_at", { withTimezone: true }),
+    /** A Pix receipt: what happened to it, and why. */
+    receiptOutcome: text("receipt_outcome", { enum: ocrReceiptOutcomes }),
+    issueCodes: text("issue_codes").array().notNull().default(sql`'{}'::text[]`),
+    /** The answer to "A leitura acertou?". */
+    rating: text("rating", { enum: ocrRatings }),
+    wrongParts: text("wrong_parts").array().notNull().default(sql`'{}'::text[]`),
+    ratedAt: timestamp("rated_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check("ocr_readings_kind_valid", oneOf(table.kind, ocrDocumentKinds)),
+    check("ocr_readings_source_valid", oneOf(table.source, ocrSources)),
+    check("ocr_readings_note_kind_valid", sql`${table.noteKind} is null or ${oneOf(table.noteKind, ocrNoteKinds)}`),
+    check("ocr_readings_outcome_valid", sql`${table.receiptOutcome} is null or ${oneOf(table.receiptOutcome, ocrReceiptOutcomes)}`),
+    check("ocr_readings_rating_valid", sql`${table.rating} is null or ${oneOf(table.rating, ocrRatings)}`),
+    check("ocr_readings_rated_matches", sql`(${table.rating} is null) = (${table.ratedAt} is null)`),
+    check("ocr_readings_saved_matches", sql`(${table.savedTotalCents} is null) = (${table.savedAt} is null)`),
+    check("ocr_readings_note_fields", sql`${table.kind} = 'note' or (${table.noteKind} is null and ${table.suggestedTotalCents} is null and ${table.savedTotalCents} is null and ${table.rating} is null)`),
+    check("ocr_readings_receipt_fields", sql`${table.kind} = 'receipt' or ${table.receiptOutcome} is null`),
+    index("ocr_readings_created_idx").on(table.createdAt),
+  ],
+).enableRLS();
