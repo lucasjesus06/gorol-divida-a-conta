@@ -6,12 +6,12 @@ import { DomainError } from "@/domain/domain-error";
 import { reviseExpense as reviseExpenseDomain } from "@/domain/expense";
 import { assertCanLeaveAsNotParticipant, notRecognizedBlocker, sharesWithout, type NotRecognizedInput } from "@/domain/not-recognized";
 import { outingClosed, participantLeft, participantNotRecognized, participantRemoved } from "@/domain/notification";
-import { assertCanClose, assertCanLeave, closeBlockers, leaveBlockers, type Blocker, type LeaveInput } from "@/domain/outing-closing";
+import { assertCanClose, assertCanLeave, closeBlockers, leaveBlockers, openAfterLeaving, type Blocker, type LeaveInput } from "@/domain/outing-closing";
 import { assertAdmin } from "@/domain/outing-access";
 import { computeOutingBalances } from "@/domain/outing-balance";
 import { pairStatement } from "@/domain/pair-statement";
 import { loadLedgerForOutings } from "./balances";
-import { assertActiveOuting, insertVersion, loadCurrent, outingContext } from "./expenses";
+import { assertActiveOuting, hasAccount, insertVersion, loadCurrent, outingContext } from "./expenses";
 import { notify } from "./push";
 
 export async function closeInput(outingId: string, names: Map<string, string>) {
@@ -102,6 +102,7 @@ async function leaveInput(outingId: string, targetId: string, context: Awaited<R
   ]);
   return {
     isOwner: context.participants.some((participant) => participant.personId === targetId && participant.role === "admin"),
+    hasAccount: await hasAccount(targetId),
     openWith,
     pendingPayments: pending.length,
     hasOpenBillClaims: claims.length > 0,
@@ -150,6 +151,19 @@ export async function removeParticipant(ownerId: string, outingId: string, targe
     throw new DomainError("owner_cannot_leave", "O dono não sai do rolê: encerre o rolê quando tudo estiver acertado.");
   }
   await leave(ownerId, outingId, targetId, false);
+}
+
+export type LeavePreview = {
+  blockers: Blocker[];
+  /** What stays open after leaving, from the person's point of view (negative: they owe). */
+  openWith: { name: string; netCents: number }[];
+};
+
+/** Before "Sair do rolê": what would stop the exit and what goes on between the people afterwards. */
+export async function getLeavePreview(personId: string, outingId: string): Promise<LeavePreview> {
+  const context = await outingContext(personId, outingId);
+  const input = await leaveInput(outingId, personId, context);
+  return { blockers: leaveBlockers(input), openWith: openAfterLeaving(input) };
 }
 
 /** Why this person cannot leave now, to show before they try. */

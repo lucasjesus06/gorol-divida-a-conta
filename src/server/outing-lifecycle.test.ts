@@ -126,23 +126,34 @@ describe("sair do rolê", () => {
     expect((await db().select().from(notifications))[0]).toMatchObject({ personId: lucas, kind: "participant_left" });
   });
 
-  it("quem deve ao dono não sai", async () => {
+  it("com conta, quem deve sai mesmo assim: a dívida continua com quem ela deve", async () => {
     await expense(lucas, 9000, [lucas, maria, caio]);
-    await expect(server.leaveOuting(maria, outingId)).rejects.toMatchObject({ code: "participant_cannot_leave" });
+    await server.leaveOuting(maria, outingId);
+    const [left] = await db().select({ leftAt: outingParticipants.leftAt }).from(outingParticipants).where(eq(outingParticipants.personId, maria));
+    expect(left?.leftAt).not.toBeNull();
+    const route = (await balancesServer.getOutingBalances(lucas, outingId)).smart;
+    expect(route).toEqual(expect.arrayContaining([expect.objectContaining({ fromId: maria, toId: lucas, amountCents: 3000 })]));
   });
 
-  it("quem deve a um terceiro, e não ao dono, também não sai: o terceiro seria prejudicado", async () => {
+  it("depois de sair, a dívida aparece no Resumo de quem saiu, pelo nome, e quem tinha a receber continua recebendo", async () => {
     await expensesServer.declarePayer(lucas, outingId, maria);
-    await expensesServer.registerExpense(maria, outingId, {
-      description: "Gelo",
-      totalCents: 3000,
-      payers: [{ personId: maria, amountCents: 3000 }],
-      split: { method: "equal", personIds: [maria, caio] },
-      occurredAt: new Date("2026-03-10T21:00:00Z"),
-    });
-    expect((await server.getLeaveBlockers(lucas, outingId, caio))[0].message).toContain("Maria");
-    await expect(server.removeParticipant(lucas, outingId, caio)).rejects.toMatchObject({ code: "participant_cannot_leave" });
-    await expect(server.leaveOuting(caio, outingId)).rejects.toMatchObject({ code: "participant_cannot_leave" });
+    await expense(maria, 9000, [lucas, maria, caio]);
+    await expense(lucas, 3000, [lucas, maria, caio]);
+    await server.leaveOuting(caio, outingId);
+    const caioRelations = await balancesServer.getRelations(caio);
+    expect(caioRelations.map((relation) => [relation.name, relation.netCents])).toEqual(expect.arrayContaining([["Maria", -3000], ["Lucas", -1000]]));
+    await server.leaveOuting(maria, outingId);
+    const paid = await paymentsServer.declarePayment(lucas, outingId, { toId: maria, amountCents: 2000 });
+    expect(paid).toBeTruthy();
+  });
+
+  it("convidado com dívida não sai, e o dono também não o remove mantendo as contas", async () => {
+    const [row] = await db().insert(people).values({ displayName: "Edu", phone: "+5511999990077" }).returning();
+    await db().insert(outingParticipants).values({ outingId, personId: row.id, displayName: "Edu", confirmedAt: new Date() });
+    await expense(lucas, 9000, [lucas, maria, row.id]);
+    expect((await server.getLeaveBlockers(row.id, outingId, row.id))[0]?.code).toBe("guest_open_balance");
+    await expect(server.leaveOuting(row.id, outingId)).rejects.toMatchObject({ code: "participant_cannot_leave" });
+    await expect(server.removeParticipant(lucas, outingId, row.id)).rejects.toMatchObject({ code: "participant_cannot_leave" });
   });
 
   it("o dono não sai, e não dá para sair de rolê encerrado", async () => {

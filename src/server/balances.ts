@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, ne, or } from "drizzle-orm";
 import { asService, getDb } from "@/db/client";
 import { amnestyItems, amnesties, debtTransferItems, debtTransfers, sharedFunds, expensePayers, expenseShares, expenses, outingParticipants, outings, payments, people } from "@/db/schema";
 import type { Amnesty } from "@/domain/amnesty";
@@ -55,12 +55,36 @@ export type Ledger = {
   transfers: DebtTransfer[];
 };
 
+/**
+ * Everything the person's balances need: the outings they are in and also the ones they left, because leaving does not
+ * take away what is still owed. The database only lets a person read the outings they are in, so the ones they left are
+ * read by the server, for this person's own balances.
+ */
 export async function loadLedger(personId: string, onlyOutingId?: string): Promise<Ledger> {
-  const mine = await getDb()
-    .select({ outingId: outingParticipants.outingId })
-    .from(outingParticipants)
-    .where(and(eq(outingParticipants.personId, personId), isNotNull(outingParticipants.confirmedAt), isNull(outingParticipants.leftAt)));
-  return loadLedgerForOutings(mine.map((row) => row.outingId).filter((id) => !onlyOutingId || id === onlyOutingId));
+  const rows = await asService(() =>
+    getDb()
+      .select({ outingId: outingParticipants.outingId, leftAt: outingParticipants.leftAt })
+      .from(outingParticipants)
+      .where(and(eq(outingParticipants.personId, personId), isNotNull(outingParticipants.confirmedAt))),
+  );
+  const wanted = rows.filter((row) => !onlyOutingId || row.outingId === onlyOutingId);
+  const current = wanted.filter((row) => row.leftAt === null).map((row) => row.outingId);
+  const left = wanted.filter((row) => row.leftAt !== null).map((row) => row.outingId);
+  const [inside, outside] = await Promise.all([loadLedgerForOutings(current), left.length > 0 ? asService(() => loadLedgerForOutings(left)) : loadLedgerForOutings([])]);
+  return mergeLedgers(inside, outside);
+}
+
+function mergeLedgers(a: Ledger, b: Ledger): Ledger {
+  const funds = new Map([...a.funds, ...b.funds].map((fund) => [fund.id, fund]));
+  return {
+    outingNames: new Map([...a.outingNames, ...b.outingNames]),
+    personNames: new Map([...b.personNames, ...a.personNames]),
+    expenses: [...a.expenses, ...b.expenses],
+    payments: [...a.payments, ...b.payments],
+    amnesties: [...a.amnesties, ...b.amnesties],
+    funds: [...funds.values()],
+    transfers: [...a.transfers, ...b.transfers],
+  };
 }
 
 /** Everything the balances need for these outings; the caller decides which ones the reader may see. */

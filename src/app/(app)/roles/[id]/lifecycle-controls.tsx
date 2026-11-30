@@ -102,12 +102,17 @@ export function RemoveParticipantButton({ outingId, personId, name }: { outingId
   );
 }
 
-export function LeaveOutingButton({ outingId }: { outingId: string }) {
+/** Leaving does not take away any responsibility: what is still open goes on between the people, and the question says so. */
+export function LeaveOutingButton({ outingId, staysOpen }: { outingId: string; /** "você deve R$ 30,00 a Maria", one per person. */ staysOpen: string[] }) {
   return (
     <ConfirmAction
       label="Sair do rolê"
       confirmLabel="Sim, sair"
-      question="Você deixa de ver este rolê. Só dá para sair quando não há nada em aberto com ninguém. Confirma?"
+      question={
+        staysOpen.length === 0
+          ? "Você deixa de participar deste rolê. Confirma?"
+          : `Sair não acerta as contas: ${staysOpen.join("; ")}. Isso continua entre vocês e aparece no seu Resumo. Confirma?`
+      }
       run={() => leaveOutingAction(outingId)}
     />
   );

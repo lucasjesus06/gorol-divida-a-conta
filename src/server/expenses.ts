@@ -73,6 +73,8 @@ export async function outingContext(personId: string, outingId: string) {
     participants,
     names: new Map(everyone.map((participant) => [participant.personId, participant.name])),
     participantIds: new Set(participants.map((participant) => participant.personId)),
+    /** Everyone who took part, including who left: a debt with someone who left goes on, so they can still pay or be paid. */
+    counterpartIds: new Set(everyone.map((participant) => participant.personId)),
     declaredIds,
     allowedPayers,
     allowedPayerIds: new Set(allowedPayers.map((participant) => participant.personId)),

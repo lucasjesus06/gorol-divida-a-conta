@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assertCanClose, assertCanLeave, closeBlockers, leaveBlockers } from "./outing-closing";
+import { GUEST_CANNOT_LEAVE, assertCanClose, assertCanLeave, closeBlockers, leaveBlockers, openAfterLeaving } from "./outing-closing";
 
 const clear = { balances: [{ name: "Lucas", netCents: 0 }, { name: "Maria", netCents: 0 }], pendingPayments: 0, guestsAwaitingAccount: [], openBills: 0, undividedExpenses: 0 };
 
@@ -30,7 +30,7 @@ describe("closeBlockers", () => {
 });
 
 describe("leaveBlockers", () => {
-  const free = { isOwner: false, openWith: [{ name: "Lucas", netCents: 0 }], pendingPayments: 0, hasOpenBillClaims: false };
+  const free = { isOwner: false, hasAccount: true, openWith: [{ name: "Lucas", netCents: 0 }], pendingPayments: 0, hasOpenBillClaims: false };
 
   it("quem não deve nem tem a receber de ninguém sai livre", () => {
     expect(leaveBlockers(free)).toEqual([]);
@@ -40,14 +40,16 @@ describe("leaveBlockers", () => {
     expect(leaveBlockers({ ...free, isOwner: true })[0].code).toBe("owner_cannot_leave");
   });
 
-  it("olha todas as pessoas, não só o dono: quem deve a um terceiro não sai", () => {
-    const blockers = leaveBlockers({ ...free, openWith: [{ name: "Lucas", netCents: 0 }, { name: "Caio", netCents: -1500 }] });
-    expect(blockers[0].code).toBe("open_balance");
-    expect(blockers[0].message).toContain("Caio (deve R$");
+  it("com conta, sair não tira a responsabilidade: a dívida continua entre as pessoas e não impede a saída", () => {
+    const input = { ...free, openWith: [{ name: "Lucas", netCents: 0 }, { name: "Caio", netCents: -1500 }] };
+    expect(leaveBlockers(input)).toEqual([]);
+    expect(openAfterLeaving(input)).toEqual([{ name: "Caio", netCents: -1500 }]);
   });
 
-  it("quem tem a receber de um terceiro também não sai, para não deixar o terceiro sem cobrança", () => {
-    expect(leaveBlockers({ ...free, openWith: [{ name: "Caio", netCents: 500 }] })[0].message).toContain("tem a receber");
+  it("convidado com saldo em aberto não sai: o acesso temporário não guarda dívida de longo prazo", () => {
+    expect(leaveBlockers({ ...free, hasAccount: false, openWith: [{ name: "Caio", netCents: -1500 }] })).toEqual([{ code: "guest_open_balance", message: GUEST_CANNOT_LEAVE }]);
+    expect(leaveBlockers({ ...free, hasAccount: false, openWith: [{ name: "Caio", netCents: 500 }] })[0].code).toBe("guest_open_balance");
+    expect(leaveBlockers({ ...free, hasAccount: false })).toEqual([]);
   });
 
   it("pagamento esperando e itens em conta aberta bloqueiam", () => {

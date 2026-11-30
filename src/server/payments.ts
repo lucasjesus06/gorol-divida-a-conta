@@ -55,7 +55,7 @@ export async function declarePayment(
   assertActiveOuting(context.outing.status);
 
   const involved = [input.toId, ...(input.onBehalfOfId ? [input.onBehalfOfId] : [])];
-  if (involved.some((id) => !context.participantIds.has(id))) {
+  if (involved.some((id) => !context.counterpartIds.has(id))) {
     throw new DomainError("person_not_in_outing", "Todas as pessoas da despesa precisam participar do rolê.");
   }
 
