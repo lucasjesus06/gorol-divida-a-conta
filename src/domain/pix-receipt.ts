@@ -11,6 +11,7 @@ export type PixReceiptReading = {
 };
 
 export type ReceiptIssueCode =
+  /** Only in readings saved before a document that is not a Pix receipt began to be refused (see receiptRefusal). */
   | "not_a_pix_receipt"
   | "amount_unreadable"
   | "amount_differs"
@@ -177,20 +178,16 @@ const brDate = (iso: string) => iso.split("-").reverse().join("/");
 export type ReceiptComparison = { ok: boolean; issues: ReceiptIssue[] };
 
 /**
- * Compares what was read with what the payer declared. Every difference is listed with the
+ * Compares what was read from a Pix receipt (already past receiptRefusal) with what the payer declared. Every difference is listed with the
  * two values, so the creditor sees exactly why the receipt did not settle the payment by itself.
  */
 export function compareReceipt(
   reading: PixReceiptReading,
   declared: { amountCents: Cents; recipientName: string; declaredAt: Date },
-  context: { isPixReceipt: boolean; codeAlreadyUsed: boolean },
+  context: { codeAlreadyUsed: boolean },
 ): ReceiptComparison {
   const issues: ReceiptIssue[] = [];
   const add = (code: ReceiptIssueCode, message: string) => issues.push({ code, message });
-
-  if (!context.isPixReceipt) {
-    add("not_a_pix_receipt", "O arquivo não parece um comprovante de Pix.");
-  }
 
   if (reading.amountCents === null) {
     add("amount_unreadable", "Não foi possível ler o valor no comprovante.");

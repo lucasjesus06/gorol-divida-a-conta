@@ -3,7 +3,7 @@ import { DomainError } from "@/domain/domain-error";
 
 const auth = vi.hoisted(() => ({ getRenderProfile: vi.fn() }));
 const pix = vi.hoisted(() => ({ getPixPayment: vi.fn() }));
-const receipts = vi.hoisted(() => ({ sendReceipt: vi.fn(), contestReceiptPayment: vi.fn() }));
+const receipts = vi.hoisted(() => ({ sendReceipt: vi.fn(), contestReceiptPayment: vi.fn(), screenReceipt: vi.fn() }));
 const payments = vi.hoisted(() => ({ declarePayment: vi.fn(), confirmPayment: vi.fn(), rejectPayment: vi.fn() }));
 const transfers = vi.hoisted(() => ({ requestDebtTransfer: vi.fn(), answerDebtTransfer: vi.fn(), cancelDebtTransfer: vi.fn() }));
 
@@ -82,6 +82,16 @@ describe("revealPixAction", () => {
 describe("sendReceiptAction e contestPaymentAction", () => {
   const paymentId = "22222222-2222-4222-8222-222222222222";
   const fileId = "33333333-3333-4333-8333-333333333333";
+
+  it("confere o texto lido antes de declarar, devolvendo o motivo da recusa", async () => {
+    expect(await actions.screenReceiptAction({ text: "texto" })).toEqual({});
+    expect(receipts.screenReceipt).toHaveBeenCalledWith("texto");
+    receipts.screenReceipt.mockImplementation(() => {
+      throw new DomainError("scheduled_pix", "Pix agendado não vale.");
+    });
+    expect(await actions.screenReceiptAction({ text: "agendado" })).toEqual({ error: "Pix agendado não vale." });
+    expect(auth.getRenderProfile).toHaveBeenCalled();
+  });
 
   it("manda o texto lido para conferência em nome de quem está logado", async () => {
     receipts.sendReceipt.mockResolvedValue({ outcome: "review", issues: [{ code: "amount_differs", message: "x" }] });

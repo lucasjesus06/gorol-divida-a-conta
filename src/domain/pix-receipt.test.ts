@@ -31,7 +31,7 @@ chave: maria@exemplo.com
 id da transação: ${E2E.slice(0, 12)} ${E2E.slice(12, 24)} ${E2E.slice(24)}`;
 
 const declared = { amountCents: 4500, recipientName: "Maria", declaredAt: new Date("2026-11-28T18:00:00Z") };
-const fine = { isPixReceipt: true, codeAlreadyUsed: false };
+const fine = { codeAlreadyUsed: false };
 
 describe("readPixReceipt", () => {
   it("lê valor, data, destinatário e código de um comprovante em linhas separadas", () => {
@@ -136,8 +136,8 @@ describe("compareReceipt", () => {
   });
 
   it("código já usado, outro documento e campos ilegíveis aparecem todos de uma vez", () => {
-    const result = compareReceipt(readPixReceipt("xxxx"), declared, { isPixReceipt: false, codeAlreadyUsed: false });
-    expect(result.issues.map((issue) => issue.code)).toEqual(["not_a_pix_receipt", "amount_unreadable", "recipient_unreadable", "date_unreadable", "code_unreadable"]);
+    const result = compareReceipt(readPixReceipt("xxxx"), declared, fine);
+    expect(result.issues.map((issue) => issue.code)).toEqual(["amount_unreadable", "recipient_unreadable", "date_unreadable", "code_unreadable"]);
     expect(compareReceipt(readPixReceipt(nubank), declared, { ...fine, codeAlreadyUsed: true }).issues.map((issue) => issue.code)).toEqual(["code_already_used"]);
   });
 });

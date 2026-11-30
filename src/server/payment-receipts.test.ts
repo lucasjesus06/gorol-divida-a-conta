@@ -86,13 +86,29 @@ describe("enviar o comprovante", () => {
     expect((await db().select().from(payments))[0]).toMatchObject({ status: "confirmed", confirmedBy: "creditor" });
   });
 
-  it("destinatário diferente e documento que não é Pix também vão para avaliação", async () => {
-    const first = await declared();
-    expect((await server.sendReceipt(maria, outingId, first.paymentId, { fileId: first.fileId, text: receiptText({ to: "Carlos Pereira" }) })).issues.map((issue) => issue.code)).toEqual(["recipient_differs"]);
-    const second = await declared();
-    const other = await server.sendReceipt(maria, outingId, second.paymentId, { fileId: second.fileId, text: "CUPOM FISCAL\nPizza 40,00\nTOTAL R$ 45,00" });
-    expect(other.outcome).toBe("review");
-    expect(other.issues[0]?.code).toBe("not_a_pix_receipt");
+  it("destinatário diferente vai para avaliação", async () => {
+    const { paymentId, fileId } = await declared();
+    expect((await server.sendReceipt(maria, outingId, paymentId, { fileId, text: receiptText({ to: "Carlos Pereira" }) })).issues.map((issue) => issue.code)).toEqual(["recipient_differs"]);
+  });
+
+  it("documento que não é comprovante de Pix, arquivo ilegível e Pix agendado são recusados: nada fica guardado e ninguém é avisado", async () => {
+    const { paymentId, fileId } = await declared();
+    const scheduled = receiptText().replace("Comprovante de transferência", "Comprovante de agendamento\nPix agendado");
+    await expect(server.sendReceipt(maria, outingId, paymentId, { fileId, text: "CUPOM FISCAL\nPizza 40,00\nTOTAL R$ 45,00" })).rejects.toMatchObject({ code: "not_a_pix_receipt" });
+    await expect(server.sendReceipt(maria, outingId, paymentId, { fileId, text: "" })).rejects.toMatchObject({ code: "not_a_pix_receipt" });
+    await expect(server.sendReceipt(maria, outingId, paymentId, { fileId, text: scheduled })).rejects.toMatchObject({ code: "scheduled_pix" });
+    expect(await db().select().from(paymentReceiptReadings)).toEqual([]);
+    expect((await db().select().from(payments))[0]).toMatchObject({ status: "declared", confirmedBy: null });
+    expect(await db().select().from(notifications).where(eq(notifications.kind, "payment_receipt_review"))).toEqual([]);
+    // Recusado o agendado, o comprovante do Pix feito ainda pode ser enviado.
+    expect((await server.sendReceipt(maria, outingId, paymentId, { fileId, text: receiptText() })).outcome).toBe("settled");
+  });
+
+  it("a conferência antes de declarar recusa pelo mesmo motivo, sem gravar nada", async () => {
+    expect(() => server.screenReceipt(receiptText())).not.toThrow();
+    expect(() => server.screenReceipt("foto borrada")).toThrow(expect.objectContaining({ code: "not_a_pix_receipt" }));
+    expect(() => server.screenReceipt(`${receiptText()}\nData agendada: 05/12/2026`)).toThrow(expect.objectContaining({ code: "scheduled_pix" }));
+    expect(() => server.screenReceipt("x".repeat(20001))).toThrow(expect.objectContaining({ code: "receipt_text_too_long" }));
   });
 
   it("o mesmo código não vale para dois pagamentos, mas volta a valer se o primeiro foi recusado", async () => {
@@ -116,13 +132,6 @@ describe("enviar o comprovante", () => {
     await server.sendReceipt(maria, outingId, paymentId, { fileId, text: receiptText({ amount: "1,00" }) });
     await expect(server.sendReceipt(maria, outingId, paymentId, { fileId, text: receiptText() })).rejects.toMatchObject({ code: "receipt_already_sent" });
     expect((await db().select().from(paymentReceiptReadings)).length).toBe(1);
-  });
-
-  it("texto lido vazio vai para avaliação, listando tudo o que não foi possível ler", async () => {
-    const { paymentId, fileId } = await declared();
-    const result = await server.sendReceipt(maria, outingId, paymentId, { fileId, text: "" });
-    expect(result.outcome).toBe("review");
-    expect(result.issues.map((issue) => issue.code)).toEqual(["not_a_pix_receipt", "amount_unreadable", "recipient_unreadable", "date_unreadable", "code_unreadable"]);
   });
 });
 
