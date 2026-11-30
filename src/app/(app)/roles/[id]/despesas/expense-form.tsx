@@ -12,7 +12,7 @@ import { haptics } from "@/components/motion/tokens";
 import { ItemInput } from "@/components/items/ItemInput";
 import { Button } from "@/components/ui/button";
 import { inputClass } from "@/components/ui/field-styles";
-import { readBillDocument, type BillDraft } from "@/domain/bill-document";
+import { noteRefusal, readBillDocument, type BillDraft } from "@/domain/bill-document";
 import { formatCents } from "@/domain/money";
 import { readDocumentText } from "@/lib/ocr/read-document";
 import { takePendingDocument } from "@/lib/pending-document";
@@ -126,6 +126,8 @@ export function ExpenseForm({
   const [note, setNote] = useState<File | null>(null);
   const [draft, setDraft] = useState<BillDraft | null>(null);
   const [reading, setReading] = useState<number | null>(null);
+  /** Why the last document read is not a note; it is not attached, and the fields stay as they were. */
+  const [noteError, setNoteError] = useState<string | null>(null);
   const [fieldsKey, setFieldsKey] = useState(0);
   const payers = people.filter((person) => person.isPayer);
   const initialPayers = Object.keys(defaults.payers);
@@ -173,13 +175,20 @@ export function ExpenseForm({
     try {
       text = await readDocumentText(file, setReading);
     } catch {
-      // Not being able to read it is not the end: the person types the fields and the photo still goes as evidence.
+      // A file that cannot be read is refused just below, like any other document that is not a note.
       text = "";
     }
-    setNote(file);
-    setDraft(readBillDocument(text));
-    setFieldsKey((current) => current + 1);
+    const drafted = readBillDocument(text);
+    const refusal = noteRefusal(text, drafted);
     setReading(null);
+    setNoteError(refusal);
+    if (refusal) {
+      haptic(haptics.error);
+      return;
+    }
+    setNote(file);
+    setDraft(drafted);
+    setFieldsKey((current) => current + 1);
   }
 
   const started = useRef(false);
@@ -250,6 +259,11 @@ export function ExpenseForm({
           <Button type="button" variant="secondary" className="self-start" disabled={reading !== null} onClick={() => picker.current?.click()}>
             {reading === null ? (note ? "📸 Ler outra notinha" : "📸 Ler notinha") : `Lendo a notinha…${reading > 0 ? ` ${reading}%` : ""}`}
           </Button>
+          {noteError && (
+            <p role="alert" className="text-sm text-destructive">
+              {noteError}
+            </p>
+          )}
           {draft && <NoteSummary draft={draft} />}
         </div>
       )}
