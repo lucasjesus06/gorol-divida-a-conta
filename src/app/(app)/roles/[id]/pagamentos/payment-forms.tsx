@@ -204,10 +204,13 @@ function PaySheet({
   people,
   me,
   partner,
+  canAttach,
   onAttach,
   onClose,
 }: {
   outingId: string;
+  /** Someone who left the outing cannot send files there: they declare the payment and the creditor confirms. */
+  canAttach: boolean;
   payee: Payee;
   idempotencyKey: string;
   people: Person[];
@@ -230,23 +233,27 @@ function PaySheet({
     <div className="flex flex-col gap-4">
       <p className="text-center text-4xl font-extrabold tracking-tight">{formatCents(payee.amountCents)}</p>
       <PixDetails outingId={outingId} toId={payee.toId} amountCents={payee.amountCents} />
-      <p className="text-center text-sm leading-[1.45] text-muted-foreground">Pagou pelo app do banco? Anexe o comprovante: conferimos e já fica confirmado.</p>
-      <input
-        ref={file}
-        type="file"
-        accept="image/jpeg,image/png,image/webp,application/pdf"
-        className="sr-only"
-        tabIndex={-1}
-        aria-label="Anexar comprovante"
-        onChange={(event) => {
-          const chosen = event.target.files?.[0];
-          event.target.value = "";
-          if (chosen) onAttach(chosen);
-        }}
-      />
-      <Button type="button" variant="hero" size="lg" onClick={() => file.current?.click()}>
-        Anexar comprovante
-      </Button>
+      {canAttach && (
+        <>
+          <p className="text-center text-sm leading-[1.45] text-muted-foreground">Pagou pelo app do banco? Anexe o comprovante: conferimos e já fica confirmado.</p>
+          <input
+            ref={file}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,application/pdf"
+            className="sr-only"
+            tabIndex={-1}
+            aria-label="Anexar comprovante"
+            onChange={(event) => {
+              const chosen = event.target.files?.[0];
+              event.target.value = "";
+              if (chosen) onAttach(chosen);
+            }}
+          />
+          <Button type="button" variant="hero" size="lg" onClick={() => file.current?.click()}>
+            Anexar comprovante
+          </Button>
+        </>
+      )}
       <form action={declare} className="contents">
         <input type="hidden" name="outingId" value={outingId} />
         <input type="hidden" name="toId" value={payee.toId} />
@@ -284,11 +291,14 @@ export function TransferList({
   people,
   partner,
   initialPayee,
+  canAttach = true,
 }: {
   outingId: string;
   outingName: string;
   me: string;
   transfers: Transfer[];
+  /** False for someone who left the outing: they cannot send files there. */
+  canAttach?: boolean;
   /** Payments are declared only while the outing is open. */
   canPay: boolean;
   /** What the person declared to each creditor and is still waiting for confirmation, in cents. */
@@ -377,6 +387,7 @@ export function TransferList({
             people={people}
             me={me}
             partner={partner}
+            canAttach={canAttach}
             onClose={() => setOpen(false)}
             onAttach={(file) => {
               setOpen(false);

@@ -1,6 +1,6 @@
 import "server-only";
 import { and, desc, eq, inArray, notExists } from "drizzle-orm";
-import { getDb } from "@/db/client";
+import { asService, getDb } from "@/db/client";
 import { outingParticipants, outings, paymentReceiptReadings, payments } from "@/db/schema";
 import { DomainError } from "@/domain/domain-error";
 import {
@@ -13,7 +13,7 @@ import {
 } from "@/domain/payment";
 import { paymentDeclared } from "@/domain/notification";
 import type { ReceiptIssue } from "@/domain/pix-receipt";
-import { assertActiveOuting, outingContext, readOutingContext } from "./expenses";
+import { assertActiveOuting, paymentContext, readOutingContext } from "./expenses";
 import { notify } from "./push";
 import { areSharingNow } from "./shared-funds";
 
@@ -51,9 +51,19 @@ export async function declarePayment(
   outingId: string,
   input: { toId: string; amountCents: number; onBehalfOfId?: string; idempotencyKey?: string },
 ): Promise<string> {
-  const context = await outingContext(personId, outingId);
+  const context = await paymentContext(personId, outingId);
   assertActiveOuting(context.outing.status);
+  // Someone who left no longer sees the outing in the database: what they do here is read and written by the server.
+  const run = context.left ? asService : <T,>(work: () => Promise<T>) => work();
+  return run(() => declareIn(context, personId, outingId, input));
+}
 
+async function declareIn(
+  context: Awaited<ReturnType<typeof paymentContext>>,
+  personId: string,
+  outingId: string,
+  input: { toId: string; amountCents: number; onBehalfOfId?: string; idempotencyKey?: string },
+): Promise<string> {
   const involved = [input.toId, ...(input.onBehalfOfId ? [input.onBehalfOfId] : [])];
   if (involved.some((id) => !context.counterpartIds.has(id))) {
     throw new DomainError("person_not_in_outing", "Todas as pessoas da despesa precisam participar do rolê.");
@@ -162,31 +172,37 @@ async function loadPayment(outingId: string, paymentId: string): Promise<Payment
 }
 
 export async function confirmPayment(personId: string, outingId: string, paymentId: string) {
-  const context = await outingContext(personId, outingId);
+  const context = await paymentContext(personId, outingId);
   assertActiveOuting(context.outing.status);
-  const confirmed = confirmPaymentDomain(await loadPayment(outingId, paymentId), personId, new Date());
-  const changed = await getDb()
-    .update(payments)
-    .set({ status: "confirmed", confirmedBy: "creditor", resolvedAt: confirmed.resolvedAt, contestableUntil: null, contestReason: null })
-    .where(and(eq(payments.id, paymentId), inArray(payments.status, ["declared", "contested"])))
-    .returning({ id: payments.id });
-  if (changed.length === 0) {
-    throw new DomainError("payment_already_resolved", "Este pagamento já foi confirmado ou recusado.");
-  }
+  const run = context.left ? asService : <T,>(work: () => Promise<T>) => work();
+  await run(async () => {
+    const confirmed = confirmPaymentDomain(await loadPayment(outingId, paymentId), personId, new Date());
+    const changed = await getDb()
+      .update(payments)
+      .set({ status: "confirmed", confirmedBy: "creditor", resolvedAt: confirmed.resolvedAt, contestableUntil: null, contestReason: null })
+      .where(and(eq(payments.id, paymentId), inArray(payments.status, ["declared", "contested"])))
+      .returning({ id: payments.id });
+    if (changed.length === 0) {
+      throw new DomainError("payment_already_resolved", "Este pagamento já foi confirmado ou recusado.");
+    }
+  });
 }
 
 export async function rejectPayment(personId: string, outingId: string, paymentId: string) {
-  const context = await outingContext(personId, outingId);
+  const context = await paymentContext(personId, outingId);
   assertActiveOuting(context.outing.status);
-  const rejected = rejectPaymentDomain(await loadPayment(outingId, paymentId), personId, new Date());
-  const changed = await getDb()
-    .update(payments)
-    .set({ status: "rejected", resolvedAt: rejected.resolvedAt, contestableUntil: null, contestReason: null })
-    .where(and(eq(payments.id, paymentId), inArray(payments.status, ["declared", "contested"])))
-    .returning({ id: payments.id });
-  if (changed.length === 0) {
-    throw new DomainError("payment_already_resolved", "Este pagamento já foi confirmado ou recusado.");
-  }
+  const run = context.left ? asService : <T,>(work: () => Promise<T>) => work();
+  await run(async () => {
+    const rejected = rejectPaymentDomain(await loadPayment(outingId, paymentId), personId, new Date());
+    const changed = await getDb()
+      .update(payments)
+      .set({ status: "rejected", resolvedAt: rejected.resolvedAt, contestableUntil: null, contestReason: null })
+      .where(and(eq(payments.id, paymentId), inArray(payments.status, ["declared", "contested"])))
+      .returning({ id: payments.id });
+    if (changed.length === 0) {
+      throw new DomainError("payment_already_resolved", "Este pagamento já foi confirmado ou recusado.");
+    }
+  });
 }
 
 export type AwaitingPayment = { id: string; outingId: string; outingName: string; toName: string; amountCents: number; declaredAt: Date };

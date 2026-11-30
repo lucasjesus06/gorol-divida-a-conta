@@ -102,6 +102,19 @@ export type PixPayment = { display: string; payload: string; receiverName: strin
  * handed to someone who has to pay that person, either because they owe them
  * directly or because a route of this outing tells them to, and never above that amount.
  */
+/** What the outing's routes tell the requester to pay the creditor. Someone who left has no route: what they owe is the direct debt. */
+async function routedAmount(requesterId: string, outingId: string, creditorId: string): Promise<number> {
+  try {
+    const balances = await getOutingBalances(requesterId, outingId);
+    return [...balances.smart, ...balances.manual]
+      .filter((transfer) => transfer.fromId === requesterId && transfer.toId === creditorId)
+      .reduce((max, transfer) => Math.max(max, transfer.amountCents), 0);
+  } catch (error) {
+    if (error instanceof DomainError && error.code === "outing_not_found") return 0;
+    throw error;
+  }
+}
+
 export async function getPixPayment(
   requesterId: string,
   outingId: string,
@@ -110,10 +123,7 @@ export async function getPixPayment(
 ): Promise<PixPayment> {
   const relation = await getRelationDetail(requesterId, creditorId);
   const owedDirectly = Math.max(-relationNet(relation), 0);
-  const balances = await getOutingBalances(requesterId, outingId);
-  const routed = [...balances.smart, ...balances.manual]
-    .filter((transfer) => transfer.fromId === requesterId && transfer.toId === creditorId)
-    .reduce((max, transfer) => Math.max(max, transfer.amountCents), 0);
+  const routed = await routedAmount(requesterId, outingId, creditorId);
 
   if (amountCents <= 0 || amountCents > Math.max(owedDirectly, routed)) {
     throw new DomainError("pix_not_allowed", "Você só vê a chave Pix de quem você precisa pagar, até o valor devido.");

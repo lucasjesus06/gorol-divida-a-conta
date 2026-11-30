@@ -147,6 +147,27 @@ describe("sair do rolê", () => {
     expect(paid).toBeTruthy();
   });
 
+  it("quem saiu vê o rolê só para ler: a quem deve, paga, e confirma o que recebe", async () => {
+    await expensesServer.declarePayer(lucas, outingId, maria);
+    await expense(maria, 9000, [lucas, maria, caio]);
+    await server.leaveOuting(caio, outingId);
+    await server.leaveOuting(maria, outingId);
+
+    const view = await server.getLeftOutingView(caio, outingId);
+    expect(view?.debts).toEqual([{ personId: maria, name: "Maria", netCents: -3000 }]);
+    const paymentId = await paymentsServer.declarePayment(caio, outingId, { toId: maria, amountCents: 3000 });
+    expect((await server.getLeftOutingView(maria, outingId))?.toConfirm).toEqual([{ id: paymentId, fromName: "Caio", amountCents: 3000 }]);
+    await paymentsServer.confirmPayment(maria, outingId, paymentId);
+    expect((await server.getLeftOutingView(caio, outingId))?.debts).toEqual([]);
+    expect((await balancesServer.getOutingBalances(lucas, outingId)).balances.find((balance) => balance.personId === caio)?.netCents).toBe(0);
+  });
+
+  it("quem nunca participou, ou ainda está no rolê, não usa a visão de quem saiu", async () => {
+    const [stranger] = await db().insert(people).values({ displayName: "Zé", phone: "+5511999990099" }).returning();
+    expect(await server.getLeftOutingView(stranger.id, outingId)).toBeNull();
+    expect(await server.getLeftOutingView(maria, outingId)).toBeNull();
+  });
+
   it("convidado com dívida não sai, e o dono também não o remove mantendo as contas", async () => {
     const [row] = await db().insert(people).values({ displayName: "Edu", phone: "+5511999990077" }).returning();
     await db().insert(outingParticipants).values({ outingId, personId: row.id, displayName: "Edu", confirmedAt: new Date() });

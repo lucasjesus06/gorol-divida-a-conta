@@ -19,7 +19,7 @@ import { hasAccount, listExpenses, listPayers, type ExpenseView } from "@/server
 import { listPayerRequests, type PayerRequestView } from "@/server/payer-requests";
 import { listPayments, type PaymentView } from "@/server/payments";
 import { getActivePartnerId } from "@/server/shared-funds";
-import { getCloseBlockers, getLeavePreview, getNotRecognizedPreview, type LeavePreview } from "@/server/outing-lifecycle";
+import { getCloseBlockers, getLeavePreview, getLeftOutingView, getNotRecognizedPreview, type LeavePreview, type LeftOutingView } from "@/server/outing-lifecycle";
 import { GUEST_CANNOT_LEAVE, type Blocker } from "@/domain/outing-closing";
 import { getClosingVote, type ClosingVoteView } from "@/server/closing-votes";
 import { CLOSING_VOTE_DAYS } from "@/domain/closing-vote";
@@ -686,6 +686,69 @@ function Participants({
   );
 }
 
+/** An outing the person left, read-only: leaving does not settle anything, so what is open stays here to pay or confirm. */
+function LeftOutingScreen({ view, me }: { view: LeftOutingView; me: string }) {
+  const owes = view.debts.filter((debt) => debt.netCents < 0);
+  const owed = view.debts.filter((debt) => debt.netCents > 0);
+  return (
+    <>
+      <OutingHeader id={view.id} name={view.name} icon={view.icon} backHref="/roles" subtitle="Você saiu deste rolê" />
+      <div className="flex flex-col gap-6">
+        <p className="card-surface p-5 text-sm leading-[1.45]">
+          Você saiu deste rolê. Sair não acerta as contas: o que estava em aberto continua entre vocês e aparece também no seu Resumo.
+        </p>
+        {owes.length > 0 && (
+          <section className="flex flex-col gap-3">
+            <h2 className="text-xl font-bold">Você deve</h2>
+            <TransferList
+              outingId={view.id}
+              outingName={view.name}
+              me={me}
+              transfers={owes.map((debt) => ({ fromId: me, from: "Você", toId: debt.personId, to: debt.name, amountCents: -debt.netCents }))}
+              canPay={view.status === "active"}
+              declaredTo={{}}
+              people={view.debts.map((debt) => ({ personId: debt.personId, name: debt.name }))}
+              initialPayee={null}
+              canAttach={false}
+            />
+          </section>
+        )}
+        {owed.length > 0 && (
+          <section className="flex flex-col gap-2">
+            <h2 className="text-xl font-bold">Devem a você</h2>
+            <ul className="flex flex-col gap-2">
+              {owed.map((debt) => (
+                <li key={debt.personId} className="card-surface flex items-center justify-between gap-3 p-4 text-sm">
+                  <span>
+                    <b>{debt.name}</b> deve a você
+                  </span>
+                  <strong className="text-[15px] font-extrabold">{formatCents(debt.netCents)}</strong>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {view.toConfirm.length > 0 && (
+          <section className="flex flex-col gap-3">
+            <h2 className="text-xl font-bold">Pagamentos para confirmar</h2>
+            <ul className="flex flex-col gap-3">
+              {view.toConfirm.map((payment) => (
+                <li key={payment.id} className="card-surface flex flex-col gap-3 border-primary-glow/70 p-4">
+                  <p className="text-sm">
+                    <b>{payment.fromName}</b> pagou <b>{formatCents(payment.amountCents)}</b> a você. O dinheiro chegou?
+                  </p>
+                  <ResolvePayment outingId={view.id} paymentId={payment.id} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {view.debts.length === 0 && view.toConfirm.length === 0 && <p className="card-surface p-5 text-sm text-muted-foreground">Tudo acertado com todo mundo deste rolê.</p>}
+      </div>
+    </>
+  );
+}
+
 async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[id]">, "params" | "searchParams">) {
   const { id } = await params;
   if (!isUuid(id)) {
@@ -698,6 +761,9 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
     outing = await getOuting(profile.personId, id);
   } catch (error) {
     if (error instanceof DomainError && error.code === "outing_not_found") {
+      // Someone who left still sees what is open there; anyone else gets "not found".
+      const left = await getLeftOutingView(profile.personId, id);
+      if (left) return <LeftOutingScreen view={left} me={profile.personId} />;
       notFound();
     }
     throw error;

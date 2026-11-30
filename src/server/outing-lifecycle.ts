@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, or } from "drizzle-orm";
 import { asService, getDb } from "@/db/client";
 import { accessRequests, billClaims, billItems, consumptionBills, debtTransfers, expenses, outingParticipants, outings, payments, people } from "@/db/schema";
 import { DomainError } from "@/domain/domain-error";
@@ -8,6 +8,7 @@ import { assertCanLeaveAsNotParticipant, notRecognizedBlocker, sharesWithout, ty
 import { outingClosed, participantLeft, participantNotRecognized, participantRemoved } from "@/domain/notification";
 import { assertCanClose, assertCanLeave, closeBlockers, leaveBlockers, openAfterLeaving, type Blocker, type LeaveInput } from "@/domain/outing-closing";
 import { assertAdmin } from "@/domain/outing-access";
+import type { OutingIcon } from "@/domain/outing";
 import { computeOutingBalances } from "@/domain/outing-balance";
 import { pairStatement } from "@/domain/pair-statement";
 import { loadLedgerForOutings } from "./balances";
@@ -258,5 +259,59 @@ export async function leaveAsNotParticipant(personId: string, outingId: string):
 
   const notice = participantNotRecognized({ personName: context.names.get(personId) ?? "Alguém", outingId, outingName: context.outing.name });
   await Promise.all(context.participants.filter((participant) => participant.personId !== personId).map((participant) => notify(participant.personId, notice)));
+}
+
+export type LeftOutingView = {
+  id: string;
+  name: string;
+  icon: OutingIcon;
+  status: "active" | "closed";
+  /** What is still open with each person, from the viewer's point of view: negative, the viewer owes. */
+  debts: { personId: string; name: string; netCents: number }[];
+  /** Payments made to the viewer that wait for their answer. */
+  toConfirm: { id: string; fromName: string; amountCents: number }[];
+};
+
+/**
+ * An outing the person left, seen read-only: leaving does not take away what is open, so they still see whom they owe
+ * (and who owes them), pay and confirm what they receive. Null when the person never took part or is still in it.
+ */
+export async function getLeftOutingView(personId: string, outingId: string): Promise<LeftOutingView | null> {
+  return asService(async () => {
+    const [membership] = await getDb()
+      .select({ leftAt: outingParticipants.leftAt })
+      .from(outingParticipants)
+      .where(and(eq(outingParticipants.outingId, outingId), eq(outingParticipants.personId, personId), isNotNull(outingParticipants.confirmedAt)));
+    if (!membership?.leftAt) return null;
+    const [outing] = await getDb()
+      .select({ id: outings.id, name: outings.name, status: outings.status, emoji: outings.iconEmoji, color: outings.iconColor, shine: outings.iconShine })
+      .from(outings)
+      .where(eq(outings.id, outingId));
+    if (!outing) return null;
+    const [ledger, received] = await Promise.all([
+      loadLedgerForOutings([outingId]),
+      getDb()
+        .select({ id: payments.id, fromId: payments.fromId, amountCents: payments.amountCents })
+        .from(payments)
+        .where(and(eq(payments.outingId, outingId), eq(payments.toId, personId), eq(payments.status, "declared"))),
+    ]);
+    const name = (id: string) => ledger.personNames.get(id) ?? "Pessoa";
+    const debts = [...ledger.personNames.keys()]
+      .filter((otherId) => otherId !== personId)
+      .map((otherId) => ({
+        personId: otherId,
+        name: name(otherId),
+        netCents: pairStatement(personId, otherId, ledger.expenses, ledger.payments, ledger.amnesties, ledger.funds, ledger.transfers).projectedNetByOutingCents.get(outingId) ?? 0,
+      }))
+      .filter((debt) => debt.netCents !== 0);
+    return {
+      id: outing.id,
+      name: outing.name,
+      icon: { emoji: outing.emoji, color: outing.color, shine: outing.shine },
+      status: outing.status,
+      debts,
+      toConfirm: received.map((row) => ({ id: row.id, fromName: name(row.fromId), amountCents: row.amountCents })),
+    };
+  });
 }
 

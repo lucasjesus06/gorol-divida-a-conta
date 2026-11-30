@@ -53,6 +53,24 @@ export type ExpenseDetail = ExpenseView & { history: ExpenseView[]; canChange: b
  * may pay. The membership of the person comes from the same list, instead of a separate query.
  */
 export async function outingContext(personId: string, outingId: string) {
+  return buildContext(personId, outingId, false);
+}
+
+/**
+ * For paying and being paid: someone who left the outing still settles what is open there, because leaving does not
+ * take away the debt. The database only shows a person the outings they are in, so for someone who left the outing is
+ * read by the server, after checking they took part in it. `left` tells the callers to keep reading that way.
+ */
+export async function paymentContext(personId: string, outingId: string) {
+  try {
+    return { ...(await buildContext(personId, outingId, false)), left: false };
+  } catch (error) {
+    if (!(error instanceof DomainError) || error.code !== "outing_not_found") throw error;
+    return { ...(await asService(() => buildContext(personId, outingId, true))), left: true };
+  }
+}
+
+async function buildContext(personId: string, outingId: string, allowLeft: boolean) {
   const [[outingRow], everyone, declared] = await Promise.all([
     getDb().select({ id: outings.id, name: outings.name, kind: outings.kind, status: outings.status }).from(outings).where(eq(outings.id, outingId)),
     getDb()
@@ -61,7 +79,7 @@ export async function outingContext(personId: string, outingId: string) {
       .where(and(eq(outingParticipants.outingId, outingId), isNotNull(outingParticipants.confirmedAt))),
     getDb().select({ personId: outingPayers.personId }).from(outingPayers).where(eq(outingPayers.outingId, outingId)),
   ]);
-  const mine = everyone.find((participant) => participant.personId === personId && participant.leftAt === null);
+  const mine = everyone.find((participant) => participant.personId === personId && (allowLeft || participant.leftAt === null));
   assertParticipant(outingRow && mine ? { role: mine.role, status: "active" } : null);
   const outing = { ...outingRow, role: mine!.role };
   // Whoever left stays in `names`, so past expenses still show their name, but cannot take part in anything new.
