@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { debtTransfers, notifications, payments, people } from "@/db/schema";
 import { approveAccount, createTestDatabase, insertExpense } from "@/test/database";
+import { addAndJoin } from "@/test/join-outing";
 
 const state = vi.hoisted(() => ({ db: undefined as unknown }));
 vi.mock("@/db/client", () => ({
@@ -37,7 +38,7 @@ beforeEach(async () => {
   eva = await account("Eva", "+5511999990004");
   outingId = await outingsServer.createOuting({ personId: rafa, displayName: "Rafa" }, { name: "Churrasco", kind: "event" });
   for (const [name, phone] of [["Sara", "11999990002"], ["Davi", "11999990003"], ["Eva", "11999990004"]]) {
-    await outingsServer.addParticipant(rafa, outingId, { name: name as string, phone: phone as string });
+    await addAndJoin(rafa, outingId, { name: name as string, phone: phone as string });
   }
   await expensesServer.declarePayer(rafa, outingId, sara);
   // Davi deve 30 ao Rafa e 20 à Sara; Eva não tem nada.

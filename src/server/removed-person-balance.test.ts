@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { people, superAdmins } from "@/db/schema";
 import { approveAccount, createTestDatabase, insertExpense } from "@/test/database";
+import { addAndJoin } from "@/test/join-outing";
 
 const state = vi.hoisted(() => ({ db: undefined as unknown }));
 vi.mock("@/db/client", () => ({
@@ -43,8 +44,8 @@ beforeEach(async () => {
   sara = (await account("Sara", "+5511999990002")).id;
   davi = (await account("Davi", "+5511999990003")).id;
   outingId = await outingsServer.createOuting({ personId: rafa, displayName: "Rafa" }, { name: "Churrasco", kind: "event" });
-  await outingsServer.addParticipant(rafa, outingId, { name: "Sara", phone: "11999990002" });
-  await outingsServer.addParticipant(rafa, outingId, { name: "Davi", phone: "11999990003" });
+  await addAndJoin(rafa, outingId, { name: "Sara", phone: "11999990002" });
+  await addAndJoin(rafa, outingId, { name: "Davi", phone: "11999990003" });
   await expensesServer.declarePayer(rafa, outingId, sara);
   // Rafa (dono) pagou 90 por igual; Sara pagou 60 por igual. Rafa recebe 40, Sara recebe 10, Davi deve 50.
   await insertExpense(db(), { outingId, registeredBy: rafa, totalCents: 9000, payers: { [rafa]: 9000 }, shares: { [rafa]: 3000, [sara]: 3000, [davi]: 3000 } });

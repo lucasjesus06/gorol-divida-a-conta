@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { notifications, payments, people } from "@/db/schema";
 import { approveAccount, createTestDatabase } from "@/test/database";
+import { addAndJoin } from "@/test/join-outing";
 
 const state = vi.hoisted(() => ({ db: undefined as unknown }));
 vi.mock("@/db/client", () => ({
@@ -23,7 +24,7 @@ let outingId: string;
 async function confirmedPerson(name: string, phone: string) {
   const [row] = await db().insert(people).values({ displayName: name, phone: `+55${phone}` }).returning({ id: people.id });
   await approveAccount(db(), row.id);
-  await outingsServer.addParticipant(lucas, outingId, { name, phone });
+  await addAndJoin(lucas, outingId, { name, phone });
   return row.id;
 }
 

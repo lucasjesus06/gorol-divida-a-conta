@@ -14,6 +14,7 @@ import { outingIconColors, outingIconEmojis, outingKinds, outingRoles, outingSta
 import { notificationKinds } from "../domain/notification-kinds";
 import { ownershipTransferStatuses } from "../domain/ownership-transfer";
 import { debtTransferStatuses } from "../domain/debt-transfer";
+import { inviteStatuses } from "../domain/invite";
 import { reminderChannels } from "../domain/reminder-channels";
 import { closingVoteDecisions, closingVoteStatuses } from "../domain/closing-vote-status";
 import { fileKinds, fileStatuses } from "../domain/file-kinds";
@@ -174,8 +175,11 @@ export const outingParticipants = pgTable(
     /** Set when the person left or was removed; the row stays so names in past expenses still resolve. */
     leftAt: timestamp("left_at", { withTimezone: true }),
     leftBy: uuid("left_by").references(() => people.id, { onDelete: "restrict" }),
+    /** For someone who already had an account when added: the invite they answer. Empty for guests (they use the link). */
+    inviteStatus: text("invite_status", { enum: inviteStatuses }),
   },
   (table) => [
+    check("outing_participants_invite_status_valid", sql`${table.inviteStatus} is null or ${oneOf(table.inviteStatus, inviteStatuses)}`),
     check("outing_participants_left_matches", sql`(${table.leftAt} is null) = (${table.leftBy} is null)`),
     check("outing_participants_owner_stays", sql`${table.leftAt} is null or ${table.role} <> 'admin'`),
     check("outing_participants_role_valid", oneOf(table.role, outingRoles)),

@@ -2,6 +2,7 @@ import { eq, isNull, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { accessBans, accessInvites, accessRequests, notifications, outingParticipants, outings, people } from "@/db/schema";
 import { approveAccount, createTestDatabase } from "@/test/database";
+import { addAndJoin } from "@/test/join-outing";
 
 const state = vi.hoisted(() => ({
   db: undefined as unknown,
@@ -311,7 +312,7 @@ describe("convidado que cria cadastro", () => {
     const [dono] = await db().insert(people).values({ displayName: "Dono", phone: "+5511999990100" }).returning();
     await approveAccount(db(), dono.id);
     const outingId = await outingsServer.createOuting({ personId: dono.id, displayName: "Dono" }, { name: "Churrasco", kind: "event" });
-    await outingsServer.addParticipant(dono.id, outingId, { name: "Bia", phone: "11988880002" });
+    await addAndJoin(dono.id, outingId, { name: "Bia", phone: "11988880002" });
     const guestUser = crypto.randomUUID();
     await db().execute(sql`insert into auth.users (id, email) values (${guestUser}, ${`${guestUser}@convidado.local`})`);
     const [bia] = await db().select().from(people).where(eq(people.phone, "+5511988880002"));

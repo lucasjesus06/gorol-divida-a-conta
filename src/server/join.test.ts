@@ -13,6 +13,7 @@ vi.mock("@/db/client", () => ({
 
 const outings = await import("./outings");
 const join = await import("./join");
+const invites = await import("./invites");
 
 type TestDb = Awaited<ReturnType<typeof createTestDatabase>>;
 const db = () => state.db as TestDb;
@@ -247,13 +248,18 @@ describe("pedidos esperando o dono", () => {
 });
 
 describe("pessoa que já tem conta", () => {
-  it("entra no rolê direto, sem aprovação do dono, e fica fora da lista do link", async () => {
-    const [dani] = await db().insert(people).values({ displayName: "Dani", phone: "+5511966660004" }).returning();
+  it("recebe convite em vez de entrar direto; aceitando, entra com o próprio nome e sai da lista do link", async () => {
+    const [dani] = await db().insert(people).values({ displayName: "Daniela Rocha", phone: "+5511966660004" }).returning();
     await approveAccount(db(), dani.id);
-    await outings.addParticipant(lucas.personId, outingId, { name: "Dani", phone: "11966660004" });
+    await outings.addParticipant(lucas.personId, outingId, { name: "Fulana Qualquer", phone: "11966660004" });
 
-    expect((await outings.getOuting(dani.id, outingId)).name).toBe("Churrasco");
+    await expect(outings.getOuting(dani.id, outingId)).rejects.toMatchObject({ code: "outing_not_found" });
+    expect((await db().select().from(notifications)).some((row) => row.personId === dani.id && row.kind === "outing_invited")).toBe(true);
     const token = await join.createJoinLink(lucas.personId, outingId);
+    expect((await join.getJoinPage(token))?.participants.map((participant) => participant.displayName)).toContain("Fulana Qualquer");
+
+    await invites.acceptInvite(dani.id, outingId);
+    expect((await outings.getOuting(dani.id, outingId)).participants.map((participant) => participant.displayName)).toContain("Daniela Rocha");
     expect((await join.getJoinPage(token))?.participants.map((participant) => participant.displayName)).toEqual(["Bia", "Caio"]);
   });
 });

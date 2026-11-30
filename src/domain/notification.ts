@@ -238,3 +238,18 @@ export function debtTransferAnswered(input: { toName: string; accepted: boolean;
   );
 }
 
+/** To someone with an account who was added to an outing: they accept or decline. */
+export function outingInvited(input: { inviterName: string; outingName: string }) {
+  return draft("outing_invited", "Convite para um rolê", `${input.inviterName} chamou você para ${input.outingName}. Aceita?`, "/");
+}
+
+/** To the owner: the person answered the invite. */
+export function inviteAnswered(input: { name: string; accepted: boolean; outingId: string; outingName: string }) {
+  return draft(
+    "invite_answered",
+    input.accepted ? "Convite aceito" : "Convite recusado",
+    input.accepted ? `${input.name} entrou em ${input.outingName}.` : `${input.name} não aceitou o convite para ${input.outingName}.`,
+    `/roles/${input.outingId}?visao=participantes`,
+  );
+}
+

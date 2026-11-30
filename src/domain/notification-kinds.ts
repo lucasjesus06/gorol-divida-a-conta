@@ -21,6 +21,8 @@ export const notificationKinds = [
   "ownership_received",
   "debt_transfer_requested",
   "debt_transfer_answered",
+  "outing_invited",
+  "invite_answered",
 ] as const;
 
 export type NotificationKind = (typeof notificationKinds)[number];
