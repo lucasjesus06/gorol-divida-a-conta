@@ -161,6 +161,13 @@ BRINDE PROMOCIONAL 0,01`);
     expect(draft.warnings).toEqual([]);
   });
 
+  it("tira o código de barras mesmo quando os zeros foram lidos como letras", () => {
+    const draft = readBillDocument(`MERCADO
+003 78900000NPPNA17 AGUA SEM GAS 3 UN 5,00 15,00
+TOTAL R$ 15,00`);
+    expect(draft.items).toEqual([{ description: "AGUA SEM GAS", totalCents: 1500, quantity: "3" }]);
+  });
+
   it("junta o produto impresso em duas linhas, o nome em cima e a quantidade e os preços embaixo", () => {
     const draft = readBillDocument(`PADARIA CENTRAL
 001 PAO FRANCES KG

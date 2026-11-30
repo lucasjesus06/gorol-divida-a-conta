@@ -105,8 +105,13 @@ type ReadItem = { item: DraftItem; alternativeCents: Cents | null };
 /** One line of a note: "2 x CERVEJA 10,00 20,00", "001 PIZZA 1 UN 40,00 40,00", "1x Pizza R$ 40,00" or "PIZZA 40,00". */
 function readItem(line: string): ReadItem | null {
   if (NOT_AN_ITEM.test(line)) return null;
-  // The item number and the bar code (EAN) at the start are not part of the name.
-  let rest = line.replace(/^\d{1,3}\s+(?=\d{8,14}\s)/, "").replace(/^\d{8,14}\s+/, "");
+  // The item number and the bar code (EAN) at the start are not part of the name. Long runs of zeros in the code are
+  // often read as letters ("78900000NPPNA17"), so a long code is told by having mostly digits.
+  const isCode = (token: string) => /^[0-9A-Z]{8,16}$/.test(token) && (token.match(/\d/g) ?? []).length >= 6;
+  const tokens = line.split(" ");
+  if (/^\d{1,3}$/.test(tokens[0] ?? "") && isCode(tokens[1] ?? "")) tokens.splice(0, 2);
+  else if (isCode(tokens[0] ?? "")) tokens.splice(0, 1);
+  let rest = tokens.join(" ");
 
   let totalCents = lastMoney(rest);
   let lostComma = false;
@@ -182,7 +187,8 @@ const CARD_SLIP_MARKS = /(autoriza[cç][aã]o|nsu|aprovad|via (?:do )?(?:cliente
 export function readBillDocument(text: string): BillDraft {
   const lines = text
     .split(/\r?\n/)
-    .map((line) => fixDigits(line.replace(/\s+/g, " ").trim()))
+    // Marks read from the edge of the paper ("—", "»", "|") come before the first letter or digit.
+    .map((line) => fixDigits(line.replace(/\s+/g, " ").trim().replace(/^[^\p{L}\p{N}]+/u, "")))
     .filter((line) => line !== "");
   const read = joinTwoLineItems(productZone(lines)).flatMap((line) => {
     const found = readItem(line);
