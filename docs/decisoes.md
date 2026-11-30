@@ -213,6 +213,14 @@ Há dois níveis de configuração, todos em telas do aplicativo:
 - O app distingue **nota com itens** (cupom, NFC-e/DANFE, print de delivery), **comprovante de maquininha** (só o total) e **o que só traz o total**. **O que não é nota não é usado:** documento sem total nem itens legíveis, arquivo que não dá para ler e **comprovante de Pix** (que vai no pagamento) mostram o motivo, **não preenchem a despesa e não são anexados**; a pessoa pode ler outro documento ou preencher à mão. Se a soma dos itens com a taxa e o desconto **não bate com o total da nota**, o aviso mostra os dois valores.
 - As contas abertas antes da mudança continuam com a foto da nota anexada a elas (`bill_document`).
 
+### Medir a leitura de documentos com quem usa o app
+
+- **Cada leitura** de notinha e de comprovante de Pix grava uma linha em `ocr_readings`, **só com números e categorias**: origem (foto, print, PDF com texto, PDF escaneado), tamanho da imagem e do arquivo, tempo de leitura e tamanho do texto lido; na nota, se foi recusada, o tipo reconhecido, o total sugerido e quantos itens e avisos; no comprovante, o resultado (aceito sozinho, para o credor avaliar ou recusado) e os motivos. **Não guarda foto, texto lido nem quem leu** (a nota pode ter CPF e nome).
+- **Sinal automático:** quando a despesa é salva logo depois de ler a nota, o **valor salvo** fica ao lado do total sugerido; a diferença mostra se o leitor acertou sem perguntar nada. Só a despesa nova conta (a correção não), uma vez, até 24 horas depois da leitura.
+- **Pergunta opcional:** depois da leitura da nota, uma linha discreta pergunta **"A leitura acertou?"** (👍/👎); no 👎, a pessoa marca o que errou (total, itens, nome do lugar). Uma resposta por leitura, até 24 horas depois. O comprovante não pergunta (o resultado já diz).
+- **Medir nunca atrapalha:** dado inválido é ignorado e nada volta como erro para a pessoa. A tabela tem RLS ligado e **o cliente comum não lê nem grava**; só o servidor.
+- **Resumo** em Configurações → Administração (só super administrador): últimos 30 dias, notas lidas e recusadas, total mantido ao salvar (no geral e por origem), respostas e o que errou, resultado e motivos dos comprovantes e o tempo mediano.
+
 ### Enviar documento: compartilhar, botão e arrastar (GOR-18)
 
 - **Android:** o app instalado aparece na **lista de compartilhar** (Web Share Target, só imagem e PDF). O **service worker** recebe o arquivo, guarda no próprio aparelho e abre **/compartilhar**; o arquivo **é apagado ao ser usado ou depois de 10 minutos**.
