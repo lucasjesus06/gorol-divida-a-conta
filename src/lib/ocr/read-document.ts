@@ -1,26 +1,41 @@
 "use client";
 
+import type { ImageLike } from "tesseract.js";
+import { joinRows } from "./lines";
+
 /** A PDF longer than this is not read: receipts and notes have a page or two. */
 export const MAX_PDF_PAGES = 5;
 
 export type OcrProgress = (percent: number) => void;
 
-async function readImage(file: File, onProgress?: OcrProgress): Promise<string> {
-  const { createWorker } = await import("tesseract.js");
-  const worker = await createWorker("por", 1, {
-    workerPath: "/ocr/worker.min.js",
-    corePath: "/ocr/core",
-    langPath: "/ocr/lang",
-    gzip: true,
-    logger: (message) => {
-      if (message.status === "recognizing text") {
-        onProgress?.(Math.round(message.progress * 100));
-      }
+/**
+ * The reader is set for notes and receipts: only the neural network (no older engine), the page read as one block line
+ * by line, no dictionary "fixing" abbreviations like REFRIG PET, and the spaces between columns kept. The rows are
+ * rebuilt from where each line was found, so a price split from its product goes back next to it.
+ */
+async function readImage(image: ImageLike, onProgress?: OcrProgress): Promise<string> {
+  const { createWorker, OEM, PSM } = await import("tesseract.js");
+  const worker = await createWorker(
+    "por",
+    OEM.LSTM_ONLY,
+    {
+      workerPath: "/ocr/worker.min.js",
+      corePath: "/ocr/core",
+      langPath: "/ocr/lang",
+      gzip: true,
+      logger: (message) => {
+        if (message.status === "recognizing text") {
+          onProgress?.(Math.round(message.progress * 100));
+        }
+      },
     },
-  });
+    { load_system_dawg: "0", load_freq_dawg: "0" },
+  );
   try {
-    const { data } = await worker.recognize(file);
-    return data.text;
+    await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK, preserve_interword_spaces: "1" });
+    const { data } = await worker.recognize(image, {}, { text: true, blocks: true });
+    const lines = (data.blocks ?? []).flatMap((block) => block.paragraphs.flatMap((paragraph) => paragraph.lines));
+    return lines.length > 0 ? joinRows(lines) : data.text;
   } finally {
     await worker.terminate();
   }
