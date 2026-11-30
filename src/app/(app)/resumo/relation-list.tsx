@@ -5,7 +5,7 @@ import { Avatar } from "@/components/common/Avatar";
 import { GrowInView } from "@/components/dashboard/charts";
 import { formatCents } from "@/domain/money";
 
-type Row = { otherId: string; name: string; net: number; insideOuting: boolean };
+type Row = { otherId: string; name: string; net: number; insideOuting: boolean; /** "Pessoa removida": nothing to pay through the app. */ removed: boolean };
 
 /** Person by person, with one bar around zero: you owe to the left, owed to you to the right. */
 export function RelationList({ rows }: { rows: Row[] }) {
@@ -22,7 +22,7 @@ export function RelationList({ rows }: { rows: Row[] }) {
                   <span className="truncate font-semibold">{row.name}</span>
                   <span className="text-xs text-muted-foreground">
                     {row.net < 0 ? "Você deve" : row.net > 0 ? "Deve a você" : "Em dia"}
-                    {row.insideOuting ? " · dentro do rolê" : ""}
+                    {row.removed ? " · não dá para pagar pelo app" : row.insideOuting ? " · dentro do rolê" : ""}
                   </span>
                 </span>
                 <span className="font-bold tabular-nums">{formatCents(Math.abs(row.net))}</span>

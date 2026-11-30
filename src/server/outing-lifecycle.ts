@@ -11,7 +11,8 @@ import { assertAdmin } from "@/domain/outing-access";
 import type { OutingIcon } from "@/domain/outing";
 import { computeOutingBalances } from "@/domain/outing-balance";
 import { pairStatement } from "@/domain/pair-statement";
-import { loadLedgerForOutings } from "./balances";
+import { netsFromTransfers, splitPayable, summarizeRoutes } from "@/domain/settlement-routes";
+import { loadLedgerForOutings, removedIds } from "./balances";
 import { assertActiveOuting, hasAccount, insertVersion, loadCurrent, outingContext } from "./expenses";
 import { notify } from "./push";
 
@@ -35,9 +36,19 @@ export async function closeInput(outingId: string, names: Map<string, string>) {
   const pendingGuests = new Set(requests.map((request) => request.guestUserId));
   const awaiting = participants.filter((participant) => participant.accountApprovedAt === null && participant.userId !== null && pendingGuests.has(participant.userId));
 
+  // What is open with a "Pessoa removida" cannot be settled through the app, so it does not hold the outing open.
+  const removed = await removedIds([...balances.keys()]);
+  const nets =
+    removed.size === 0
+      ? new Map([...balances.values()].map((balance) => [balance.participantId, balance.netCents]))
+      : netsFromTransfers(
+          splitPayable(summarizeRoutes(outingId, balances.values(), ledger.expenses, ledger.payments, ledger.amnesties, ledger.funds, new Date(), ledger.transfers).smartTransfers, removed).payable,
+        );
+  const open = [...balances.keys()].filter((personId) => !removed.has(personId)).map((personId) => ({ personId, netCents: nets.get(personId) ?? 0 }));
+
   return {
-    people: [...balances.values()].map((balance) => ({ personId: balance.participantId, netCents: balance.netCents })),
-    balances: [...balances.values()].map((balance) => ({ name: names.get(balance.participantId) ?? "Pessoa", netCents: balance.netCents })),
+    people: open,
+    balances: open.map((entry) => ({ name: names.get(entry.personId) ?? "Pessoa", netCents: entry.netCents })),
     pendingPayments: pendingPayments.length,
     guestsAwaitingAccount: awaiting.map((participant) => names.get(participant.personId) ?? "Pessoa"),
     openBills: bills.length,

@@ -17,6 +17,7 @@ const outingsServer = await import("./outings");
 const expensesServer = await import("./expenses");
 const removal = await import("./access-removal");
 const balances = await import("./balances");
+const lifecycle = await import("./outing-lifecycle");
 
 type TestDb = Awaited<ReturnType<typeof createTestDatabase>>;
 const db = () => state.db as TestDb;
@@ -69,3 +70,29 @@ describe("saldo depois de limpar os dados de quem tinha a receber", () => {
     expect((await pairWith(sara, rafa))?.byOuting.map((item) => item.netCents)).toEqual([-1000]);
   });
 });
+
+describe("Pessoa removida na divisão, no Resumo e no encerramento", () => {
+  it("as transferências com ela saem da rota e ficam à parte; as outras continuam", async () => {
+    await removal.eraseData(admin, rafa, "LIMPAR");
+    const view = await balances.getOutingBalances(sara, outingId);
+    expect(view.smart.some((transfer) => transfer.toId === rafa || transfer.fromId === rafa)).toBe(false);
+    expect(view.unpayable.smart).toEqual([expect.objectContaining({ fromId: davi, toId: rafa, amountCents: 4000, to: "Pessoa removida" })]);
+    expect(view.smart).toEqual([expect.objectContaining({ fromId: davi, toId: sara, amountCents: 1000 })]);
+  });
+
+  it("no Resumo ela aparece marcada e fica fora dos totais", async () => {
+    await removal.eraseData(admin, rafa, "LIMPAR");
+    const relations = await balances.getRelations(sara);
+    expect(relations.find((relation) => relation.otherId === rafa)?.removed).toBe(true);
+    expect(balances.relationTotals(relations)).toEqual({ owe: 0, receive: 2000 });
+  });
+
+  it("o encerramento só espera o que dá para acertar pelo app", async () => {
+    await removal.eraseData(admin, rafa, "LIMPAR");
+    const blockers = await lifecycle.getCloseBlockers(sara, outingId);
+    const open = blockers.find((blocker) => blocker.code === "open_balance");
+    expect(open?.message).not.toContain("Pessoa removida");
+    expect(open?.message).toContain("Davi");
+  });
+});
+

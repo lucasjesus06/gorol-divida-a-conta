@@ -38,7 +38,7 @@ async function Summary() {
         {relations.length === 0 ? (
           <p className="rounded-[26px] border border-dashed border-primary-glow/40 bg-primary/8 p-5 text-sm text-muted-foreground">Nenhuma dívida em aberto. Quando houver despesas, elas aparecem aqui.</p>
         ) : (
-          <RelationList rows={relations.map((relation) => ({ otherId: relation.otherId, name: relation.name, net: relationNet(relation), insideOuting: !relation.isAccount }))} />
+          <RelationList rows={relations.map((relation) => ({ otherId: relation.otherId, name: relation.name, net: relationNet(relation), insideOuting: !relation.isAccount, removed: relation.removed }))} />
         )}
       </div>
     </>

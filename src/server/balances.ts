@@ -12,6 +12,7 @@ import type { Payment } from "@/domain/payment";
 import {
   otherOutingsWithDebt,
   projectedNet,
+  splitPayable,
   summarizeRoutes,
   type Transfer,
 } from "@/domain/settlement-routes";
@@ -210,6 +211,8 @@ export type OutingBalancesView = {
   smart: { fromId: string; from: string; toId: string; to: string; amountCents: number }[];
   manual: { fromId: string; from: string; toId: string; to: string; amountCents: number }[];
   transfersSaved: number;
+  /** Transfers with a "Pessoa removida", left out of the routes: there is nobody to pay or be paid through the app. */
+  unpayable: { smart: { fromId: string; from: string; toId: string; to: string; amountCents: number }[]; manual: { fromId: string; from: string; toId: string; to: string; amountCents: number }[] };
   /** Pairs who share the same money and so were left out of the route as payer and receiver of each other. */
   sharedFundNotices: { aId: string; a: string; bId: string; b: string }[];
   otherOutingsWithDebt: { outingId: string; name: string; owedCents: number }[];
@@ -243,6 +246,9 @@ export async function getOutingBalances(personId: string, outingId: string): Pro
     byOuting.set(id, computeOutingBalances(id, ledger.expenses, ledger.payments, ledger.amnesties, ledger.funds, ledger.transfers));
   }
   const mineBalance = outingBalances.get(personId);
+  const removed = await removedIds([...outingBalances.keys()]);
+  const smart = splitPayable(summary.smartTransfers, removed);
+  const manual = splitPayable(summary.manualTransfers, removed);
 
   return {
     balances: [...outingBalances.values()].map((balance) => ({
@@ -257,8 +263,9 @@ export async function getOutingBalances(personId: string, outingId: string): Pro
     mine: mineBalance
       ? { ...debtSummary(mineBalance), netCents: projectedNet(mineBalance) }
       : { originalDebtCents: 0, paidCents: 0, pendingCents: 0, netCents: 0 },
-    smart: summary.smartTransfers.map(named),
-    manual: summary.manualTransfers.map(named),
+    smart: smart.payable.map(named),
+    manual: manual.payable.map(named),
+    unpayable: { smart: smart.unpayable.map(named), manual: manual.unpayable.map(named) },
     transfersSaved: summary.transfersSaved,
     sharedFundNotices: summary.sharedFundNotices.map(([aId, bId]) => ({ aId, a: name(aId), bId, b: name(bId) })),
     otherOutingsWithDebt: otherOutingsWithDebt(personId, outingId, byOuting).map((item) => ({
@@ -273,10 +280,19 @@ export type RelationView = {
   otherId: string;
   name: string;
   isAccount: boolean;
+  /** A "Pessoa removida": what is open with them cannot be paid through the app and stays out of the totals. */
+  removed: boolean;
   /** Positive: the other person owes me. Null for people without an account, whose debts stay inside each outing. */
   netCents: number | null;
   byOuting: { outingId: string; outingName: string; netCents: number }[];
 };
+
+/** People whose data was erased ("Pessoa removida"): they can no longer pay or be paid through the app. */
+export async function removedIds(ids: string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const rows = await asService(() => getDb().select({ id: people.id }).from(people).where(and(inArray(people.id, ids), isNotNull(people.anonymizedAt))));
+  return new Set(rows.map((row) => row.id));
+}
 
 export async function accountIds(ids: string[]): Promise<Set<string>> {
   if (ids.length === 0) {
@@ -288,13 +304,14 @@ export async function accountIds(ids: string[]): Promise<Set<string>> {
   return new Set(rows.map((row) => row.id));
 }
 
-function relationOf(personId: string, otherId: string, ledger: Ledger, accounts: Set<string>): RelationView {
+function relationOf(personId: string, otherId: string, ledger: Ledger, accounts: Set<string>, removed: Set<string>): RelationView {
   const statement = pairStatement(personId, otherId, ledger.expenses, ledger.payments, ledger.amnesties, ledger.funds, ledger.transfers);
   const isAccount = accounts.has(otherId) && accounts.has(personId);
   return {
     otherId,
     name: ledger.personNames.get(otherId) ?? "Pessoa",
     isAccount,
+    removed: removed.has(otherId),
     netCents: isAccount ? statement.projectedNetCents : null,
     byOuting: [...statement.projectedNetByOutingCents]
       .filter(([, cents]) => cents !== 0)
@@ -305,9 +322,9 @@ function relationOf(personId: string, otherId: string, ledger: Ledger, accounts:
 export async function getRelations(personId: string): Promise<RelationView[]> {
   const ledger = await loadLedger(personId);
   const others = [...ledger.personNames.keys()].filter((id) => id !== personId);
-  const accounts = await accountIds([personId, ...others]);
+  const [accounts, removed] = await Promise.all([accountIds([personId, ...others]), removedIds(others)]);
   return others
-    .map((otherId) => relationOf(personId, otherId, ledger, accounts))
+    .map((otherId) => relationOf(personId, otherId, ledger, accounts, removed))
     .filter((relation) => relation.byOuting.length > 0)
     .sort((a, b) => Math.abs(b.netCents ?? 0) - Math.abs(a.netCents ?? 0));
 }
@@ -321,8 +338,8 @@ export async function getRelationDetail(personId: string, otherId: string): Prom
   if (!ledger.personNames.has(otherId) || otherId === personId) {
     throw new DomainError("person_not_found", "Pessoa não encontrada.");
   }
-  const accounts = await accountIds([personId, otherId]);
-  const relation = relationOf(personId, otherId, ledger, accounts);
+  const [accounts, removed] = await Promise.all([accountIds([personId, otherId]), removedIds([otherId])]);
+  const relation = relationOf(personId, otherId, ledger, accounts, removed);
   const statement = pairStatement(personId, otherId, ledger.expenses, ledger.payments, ledger.amnesties, ledger.funds, ledger.transfers);
   return {
     ...relation,
@@ -339,8 +356,9 @@ export function relationNet(relation: RelationView): number {
   return relation.netCents ?? relation.byOuting.reduce((sum, item) => sum + item.netCents, 0);
 }
 
+/** What the person owes and has to receive in total; a "Pessoa removida" is left out, since nobody can settle it. */
 export function relationTotals(relations: RelationView[]): { owe: number; receive: number } {
-  return relations.reduce(
+  return relations.filter((relation) => !relation.removed).reduce(
     (totals, relation) => {
       const net = relationNet(relation);
       return net < 0 ? { ...totals, owe: totals.owe - net } : { ...totals, receive: totals.receive + net };

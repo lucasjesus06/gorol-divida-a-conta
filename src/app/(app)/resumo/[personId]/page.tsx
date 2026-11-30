@@ -67,12 +67,15 @@ async function Detail({ params }: Pick<PageProps<"/resumo/[personId]">, "params"
               <p className="text-sm text-muted-foreground">A soma de todos os rolês que vocês dividem: o que um deve num rolê abate o que o outro deve em outro.</p>
             </>
           )}
-          {total !== null && total > 0 && (
+          {!detail.removed && total !== null && total > 0 && (
             <Button asChild variant="secondary" className="self-start">
               <Link href={`/resumo/${detail.otherId}/perdoar`}>Perdoar dívida</Link>
             </Button>
           )}
-          {total !== null && total < 0 && iOwe[0] && (
+          {detail.removed && (
+            <p className="text-sm text-muted-foreground">Esta pessoa apagou os dados do app: o que está em aberto com ela não dá para pagar nem receber por aqui, e fica fora dos seus totais.</p>
+          )}
+          {!detail.removed && total !== null && total < 0 && iOwe[0] && (
             <Button asChild className="self-start">
               <Link href={payLink(iOwe[0].outingId, detail.otherId, total)}>Pagar o total</Link>
             </Button>
@@ -93,7 +96,7 @@ async function Detail({ params }: Pick<PageProps<"/resumo/[personId]">, "params"
                 </span>
                 <span className="flex items-center gap-3">
                   <span className={cn("font-bold", item.netCents < 0 ? "text-destructive" : "text-primary-glow")}>{formatCents(Math.abs(item.netCents))}</span>
-                  {item.netCents < 0 && (
+                  {item.netCents < 0 && !detail.removed && (
                     <Button asChild size="sm" variant="secondary">
                       <Link href={payLink(item.outingId, detail.otherId, item.netCents)}>Pagar este rolê</Link>
                     </Button>

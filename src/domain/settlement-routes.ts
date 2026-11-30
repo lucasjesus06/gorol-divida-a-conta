@@ -282,3 +282,27 @@ export function smartRouteWithFunds(
   }
   return { transfers, avoided };
 }
+
+/**
+ * A person whose data was erased ("Pessoa removida") cannot pay or be paid through the app: the transfers with them
+ * come out of the route, to be shown apart, and the rest of the route stands.
+ */
+export function splitPayable(transfers: Transfer[], removed: Set<string>): { payable: Transfer[]; unpayable: Transfer[] } {
+  const payable: Transfer[] = [];
+  const unpayable: Transfer[] = [];
+  for (const transfer of transfers) {
+    (removed.has(transfer.fromId) || removed.has(transfer.toId) ? unpayable : payable).push(transfer);
+  }
+  return { payable, unpayable };
+}
+
+/** What each person still pays (negative) or receives (positive) by these transfers. */
+export function netsFromTransfers(transfers: Transfer[]): Map<string, Cents> {
+  const nets = new Map<string, Cents>();
+  for (const { fromId, toId, amountCents } of transfers) {
+    nets.set(fromId, (nets.get(fromId) ?? 0) - amountCents);
+    nets.set(toId, (nets.get(toId) ?? 0) + amountCents);
+  }
+  return nets;
+}
+

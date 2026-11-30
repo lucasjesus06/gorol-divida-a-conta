@@ -541,6 +541,23 @@ function DivisionView({
         />
       </section>
 
+      {(route === "manual" ? balances.unpayable.manual : balances.unpayable.smart).length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-[13px] font-bold uppercase tracking-[.06em] text-muted-foreground">Não dá para pagar pelo app</h2>
+          <p className="text-sm text-muted-foreground">Quem apagou os dados do app não recebe nem paga por aqui. Esses valores ficam fora da divisão e não impedem encerrar o rolê.</p>
+          <ul className="flex flex-col gap-2">
+            {(route === "manual" ? balances.unpayable.manual : balances.unpayable.smart).map((transfer) => (
+              <li key={`${transfer.fromId}-${transfer.toId}`} className="flex items-center justify-between gap-3 rounded-[20px] border border-dashed border-border p-4 text-sm text-muted-foreground">
+                <span>
+                  {transfer.fromId === me ? "Você" : transfer.from} → {transfer.toId === me ? "você" : transfer.to}
+                </span>
+                <span className="font-bold">{formatCents(transfer.amountCents)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {(pendingTransfers.length > 0 || (outing.status === "active" && net < 0)) && (
         <section className="flex flex-col gap-3">
           <h2 className="text-xl font-bold">Transferir minha parte</h2>
