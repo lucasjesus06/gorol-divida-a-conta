@@ -66,4 +66,14 @@ describe("sair dizendo que não participou", () => {
     expect((await lifecycle.getNotRecognizedPreview(davi, outingId)).blocker).toContain("pagamentos");
     await expect(lifecycle.leaveAsNotParticipant(rafa, outingId)).rejects.toMatchObject({ code: "not_recognized_not_allowed" });
   });
+
+  it("o dono tira quem foi adicionado por engano: a parte vai para os outros e a pessoa é avisada", async () => {
+    const preview = await lifecycle.getRemovalPreview(rafa, outingId, davi);
+    expect(preview.mistake).toEqual({ blocker: null, shareCents: 3400 });
+    await lifecycle.removeAsNotParticipant(rafa, outingId, davi);
+    expect(await nets()).toEqual({ [rafa]: 3500, [sara]: -3500 });
+    expect((await db().select({ personId: notifications.personId, kind: notifications.kind }).from(notifications)).map((row) => `${row.personId === davi ? "davi" : row.personId === sara ? "sara" : "rafa"}:${row.kind}`).sort()).toEqual(["davi:participant_removed", "sara:participant_left"]);
+    await expect(lifecycle.removeAsNotParticipant(sara, outingId, rafa)).rejects.toMatchObject({ code: "only_admin_manages_outing" });
+  });
 });
+

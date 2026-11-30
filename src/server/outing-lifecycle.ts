@@ -228,11 +228,31 @@ export async function getNotRecognizedPreview(personId: string, outingId: string
 export async function leaveAsNotParticipant(personId: string, outingId: string): Promise<void> {
   const context = await outingContext(personId, outingId);
   assertActiveOuting(context.outing.status);
-  const { input } = await notRecognizedInput(outingId, personId, context);
+  await redistributeAndLeave(personId, outingId, personId, context);
+  const notice = participantNotRecognized({ personName: context.names.get(personId) ?? "Alguém", outingId, outingName: context.outing.name });
+  await Promise.all(context.participants.filter((participant) => participant.personId !== personId).map((participant) => notify(participant.personId, notice)));
+}
+
+/** The owner takes out someone added by mistake: the same as that person saying they did not take part. */
+export async function removeAsNotParticipant(ownerId: string, outingId: string, targetId: string): Promise<void> {
+  const context = await outingContext(ownerId, outingId);
+  assertAdmin({ role: context.outing.role, status: "active" });
+  assertActiveOuting(context.outing.status);
+  if (!context.participantIds.has(targetId)) {
+    throw new DomainError("participant_not_found", "Esta pessoa não está mais no rolê.");
+  }
+  await redistributeAndLeave(ownerId, outingId, targetId, context);
+  await notify(targetId, participantRemoved({ outingName: context.outing.name }));
+  const notice = participantNotRecognized({ personName: context.names.get(targetId) ?? "Alguém", outingId, outingName: context.outing.name });
+  await Promise.all(context.participants.filter((participant) => participant.personId !== targetId && participant.personId !== ownerId).map((participant) => notify(participant.personId, notice)));
+}
+
+async function redistributeAndLeave(actorId: string, outingId: string, targetId: string, context: Context): Promise<void> {
+  const { input } = await notRecognizedInput(outingId, targetId, context);
   assertCanLeaveAsNotParticipant(input);
 
   const ledger = await loadLedgerForOutings([outingId]);
-  const involved = ledger.expenses.filter((expense) => expense.status === "active" && expense.outingId === outingId && (expense.shares.get(personId) ?? 0) > 0);
+  const involved = ledger.expenses.filter((expense) => expense.status === "active" && expense.outingId === outingId && (expense.shares.get(targetId) ?? 0) > 0);
   const revisions = await Promise.all(
     involved.map(async (expense) => {
       const current = await loadCurrent(outingId, expense.id, context.names);
@@ -241,7 +261,7 @@ export async function leaveAsNotParticipant(personId: string, outingId: string):
         description: current.description,
         totalCents: current.totalCents,
         payers: current.payers,
-        split: { method: "exact", shares: sharesWithout(current, personId) },
+        split: { method: "exact", shares: sharesWithout(current, targetId) },
         // The new version keeps who registered it: the person who left never registered expenses here.
         registeredBy: current.registeredBy,
         occurredAt: current.occurredAt,
@@ -259,17 +279,22 @@ export async function leaveAsNotParticipant(personId: string, outingId: string):
       }
       const left = await tx
         .update(outingParticipants)
-        .set({ leftAt: new Date(), leftBy: personId })
-        .where(and(eq(outingParticipants.outingId, outingId), eq(outingParticipants.personId, personId), isNull(outingParticipants.leftAt)))
+        .set({ leftAt: new Date(), leftBy: actorId })
+        .where(and(eq(outingParticipants.outingId, outingId), eq(outingParticipants.personId, targetId), isNull(outingParticipants.leftAt)))
         .returning({ id: outingParticipants.id });
       if (left.length === 0) {
-        throw new DomainError("participant_not_found", "Você não está mais neste rolê.");
+        throw new DomainError("participant_not_found", "Esta pessoa não está mais no rolê.");
       }
     }),
   );
+}
 
-  const notice = participantNotRecognized({ personName: context.names.get(personId) ?? "Alguém", outingId, outingName: context.outing.name });
-  await Promise.all(context.participants.filter((participant) => participant.personId !== personId).map((participant) => notify(participant.personId, notice)));
+/** For the owner, before removing someone: whether "adicionado por engano" applies and what the others would take on. */
+export async function getRemovalPreview(ownerId: string, outingId: string, targetId: string): Promise<{ mistake: { blocker: string | null; shareCents: number }; keepingAccounts: LeavePreview }> {
+  const context = await outingContext(ownerId, outingId);
+  assertAdmin({ role: context.outing.role, status: "active" });
+  const [{ input, shareCents }, leave] = await Promise.all([notRecognizedInput(outingId, targetId, context), leaveInput(outingId, targetId, context)]);
+  return { mistake: { blocker: notRecognizedBlocker(input), shareCents }, keepingAccounts: { blockers: leaveBlockers(leave), openWith: openAfterLeaving(leave) } };
 }
 
 export type LeftOutingView = {

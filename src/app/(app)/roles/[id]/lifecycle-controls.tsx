@@ -13,9 +13,12 @@ import {
   leaveAsNotParticipantAction,
   leaveOutingAction,
   offerOwnershipAction,
+  removalChoicesAction,
+  removeAsNotParticipantAction,
   removeParticipantAction,
   requestClosingAction,
   type LifecycleState,
+  type RemovalChoices,
 } from "./lifecycle-actions";
 
 /** A button that asks "are you sure?" in a dialog before running the action, and shows the rule's message when it refuses. */
@@ -89,16 +92,91 @@ export function CloseOutingButton({ outingId, blocked }: { outingId: string; blo
   );
 }
 
+/**
+ * Taking someone out, like removing a member of a group: the owner chooses between "adicionado por engano" (their part
+ * goes to the others) and "remover mantendo as contas" (what is open goes on between the people). The choices are read
+ * when the dialog opens.
+ */
 export function RemoveParticipantButton({ outingId, personId, name }: { outingId: string; personId: string; name: string }) {
+  const [open, setOpen] = useState(false);
+  const [choices, setChoices] = useState<RemovalChoices | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  function ask() {
+    haptic(haptics.touch);
+    setOpen(true);
+    setChoices(null);
+    setError(null);
+    startTransition(async () => setChoices(await removalChoicesAction(outingId, personId)));
+  }
+
+  function remove(run: () => Promise<LifecycleState>) {
+    setError(null);
+    startTransition(async () => {
+      const result = await run();
+      if (result.error) {
+        setError(result.error);
+        haptic(haptics.error);
+        return;
+      }
+      setOpen(false);
+    });
+  }
+
+  const mistake = choices?.mistake;
+  const keeping = choices?.keeping;
   return (
-    <ConfirmAction
-      label="Remover"
-      confirmLabel="Sim, remover"
-      question={`Tirar ${name} do rolê? Ele deixa de ver o rolê, mas o nome continua nas despesas antigas.`}
-      variant="ghost"
-      size="sm"
-      run={() => removeParticipantAction(outingId, personId)}
-    />
+    <div className="flex flex-col gap-2">
+      <Button type="button" size="sm" variant="ghost" aria-haspopup="dialog" onClick={ask}>
+        Remover
+      </Button>
+      <Dialog open={open} onClose={() => !pending && setOpen(false)} title={`Tirar ${name} do rolê?`} destructive>
+        {!choices ? (
+          <p className="text-sm text-muted-foreground">Carregando…</p>
+        ) : choices.error ? (
+          <p role="alert" className="text-sm text-destructive">
+            {choices.error}
+          </p>
+        ) : (
+          <div className="flex w-full flex-col gap-3 text-left">
+            {mistake?.allowed && (
+              <div className="flex flex-col gap-2 rounded-2xl border border-border p-3">
+                <p className="text-sm leading-[1.45] text-muted-foreground">
+                  <b className="text-foreground">Foi adicionado por engano.</b> A parte dele ({mistake.shareText}) é dividida entre os outros, e todos são avisados.
+                </p>
+                <Button type="button" variant="secondary" disabled={pending} onClick={() => remove(() => removeAsNotParticipantAction(outingId, personId))}>
+                  Remover por engano
+                </Button>
+              </div>
+            )}
+            <div className="flex flex-col gap-2 rounded-2xl border border-border p-3">
+              <p className="text-sm leading-[1.45] text-muted-foreground">
+                <b className="text-foreground">Remover mantendo as contas.</b>{" "}
+                {keeping?.allowed
+                  ? keeping.staysOpen.length > 0
+                    ? `O que está em aberto continua entre as pessoas: ${keeping.staysOpen.join("; ")}.`
+                    : "Não há nada em aberto com esta pessoa."
+                  : keeping?.reason}
+              </p>
+              {keeping?.allowed && (
+                <Button type="button" variant="hero" loading={pending} onClick={() => remove(() => removeParticipantAction(outingId, personId))}>
+                  Remover
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        <Button type="button" variant="ghost" className="h-11 w-full" disabled={pending} onClick={() => setOpen(false)}>
+          Cancelar
+        </Button>
+      </Dialog>
+    </div>
   );
 }
 
