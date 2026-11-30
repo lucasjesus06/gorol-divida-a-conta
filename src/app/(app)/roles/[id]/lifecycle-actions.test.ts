@@ -4,11 +4,13 @@ import { DomainError } from "@/domain/domain-error";
 const auth = vi.hoisted(() => ({ getRenderProfile: vi.fn() }));
 const lifecycle = vi.hoisted(() => ({ closeOuting: vi.fn(), leaveOuting: vi.fn(), leaveAsNotParticipant: vi.fn(), removeParticipant: vi.fn(), removeAsNotParticipant: vi.fn(), getRemovalPreview: vi.fn() }));
 const ownership = vi.hoisted(() => ({ offerOwnership: vi.fn(), cancelOwnershipOffer: vi.fn(), answerOwnership: vi.fn() }));
+const invites = vi.hoisted(() => ({ cancelInvite: vi.fn() }));
 const votes = vi.hoisted(() => ({ requestClosing: vi.fn(), answerClosing: vi.fn() }));
 vi.mock("@/server/auth", () => auth);
 vi.mock("@/server/outing-lifecycle", () => lifecycle);
 vi.mock("@/server/closing-votes", () => votes);
 vi.mock("@/server/ownership", () => ownership);
+vi.mock("@/server/invites", () => invites);
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({
   redirect: (path: string) => {
@@ -120,6 +122,15 @@ describe("remover alguém do rolê", () => {
     expect(choices.keeping).toMatchObject({ allowed: false, reason: expect.stringContaining("criar uma conta") });
     await actions.removeAsNotParticipantAction(outingId, targetId);
     expect(lifecycle.removeAsNotParticipant).toHaveBeenCalledWith("p1", outingId, targetId);
+  });
+});
+
+describe("cancelInviteAction", () => {
+  it("o dono cancela o convite de quem ainda não entrou", async () => {
+    const participantId = "33333333-3333-4333-8333-333333333333";
+    expect(await actions.cancelInviteAction(outingId, participantId)).toEqual({});
+    expect(invites.cancelInvite).toHaveBeenCalledWith("p1", outingId, participantId);
+    expect(await actions.cancelInviteAction(outingId, "x")).toHaveProperty("error");
   });
 });
 

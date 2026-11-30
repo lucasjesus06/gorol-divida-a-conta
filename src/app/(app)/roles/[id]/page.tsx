@@ -24,7 +24,7 @@ import { GUEST_CANNOT_LEAVE, type Blocker } from "@/domain/outing-closing";
 import { getClosingVote, type ClosingVoteView } from "@/server/closing-votes";
 import { CLOSING_VOTE_DAYS } from "@/domain/closing-vote";
 import { getEffectiveSettings } from "@/server/outing-settings";
-import { ClosingVoteAnswer, CloseOutingButton, LeaveOutingButton, NotRecognizedButton, OfferOwnershipButton, OwnershipOffer, RemoveParticipantButton, RequestClosingButton } from "./lifecycle-controls";
+import { CancelInviteButton, ClosingVoteAnswer, CloseOutingButton, LeaveOutingButton, NotRecognizedButton, OfferOwnershipButton, OwnershipOffer, RemoveParticipantButton, RequestClosingButton } from "./lifecycle-controls";
 import { getOwnershipState } from "@/server/ownership";
 import { getPhotoUrls, listFiles, type FileView } from "@/server/files";
 import { FileList } from "@/components/files/FileList";
@@ -632,7 +632,7 @@ function Participants({
         </h2>
         <ul className="flex flex-col gap-2">
           {outing.participants.map((participant) => (
-            <li key={participant.id} className="card-surface flex flex-col gap-2 p-3">
+            <li key={participant.id} className={cn("card-surface flex flex-col gap-2 p-3", participant.invite === "declined" && "border-destructive/60")}>
               <div className="flex items-center gap-3">
                 <Avatar name={participant.displayName} size="sm" src={photos.get(participant.personId)} />
                 <div className="flex min-w-0 flex-col">
@@ -642,7 +642,9 @@ function Participants({
                     {participant.role !== "admin" && payerIds.has(participant.personId) && (
                       <span className="ml-2 text-xs font-normal text-muted-foreground">pagante</span>
                     )}
-                    {!participant.joined && <span className="ml-2 text-xs font-normal text-muted-foreground">ainda não entrou</span>}
+                    {participant.invite === "pending" && <span className="ml-2 text-xs font-semibold text-primary-glow">convite enviado</span>}
+                    {participant.invite === "declined" && <span className="ml-2 text-xs font-semibold text-destructive">recusou</span>}
+                    {!participant.joined && participant.invite === null && <span className="ml-2 text-xs font-normal text-muted-foreground">ainda não entrou</span>}
                     {isAdmin && participant.joined && !participant.hasAccount && participant.role !== "admin" && (
                       <span className="ml-2 text-xs font-normal text-muted-foreground">convidado, sem conta</span>
                     )}
@@ -659,6 +661,9 @@ function Participants({
                 {candidates.has(participant.personId) && <OfferOwnershipButton outingId={outing.id} personId={participant.personId} name={participant.displayName} />}
                 {isAdmin && open && participant.joined && participant.role !== "admin" && (
                   <RemoveParticipantButton outingId={outing.id} personId={participant.personId} name={participant.displayName} />
+                )}
+                {isAdmin && open && !participant.joined && participant.role !== "admin" && (
+                  <CancelInviteButton outingId={outing.id} participantId={participant.id} name={participant.displayName} invited={participant.invite !== null} />
                 )}
               </div>
             </li>

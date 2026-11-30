@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import {
   answerClosingAction,
   answerOwnershipAction,
+  cancelInviteAction,
   cancelOwnershipAction,
   closeOutingAction,
   leaveAsNotParticipantAction,
@@ -177,6 +178,20 @@ export function RemoveParticipantButton({ outingId, personId, name }: { outingId
         </Button>
       </Dialog>
     </div>
+  );
+}
+
+/** Takes out someone who has not come in yet: an invite waiting or declined, or a guest who never used the link. */
+export function CancelInviteButton({ outingId, participantId, name, invited }: { outingId: string; participantId: string; name: string; invited: boolean }) {
+  return (
+    <ConfirmAction
+      label={invited ? "Cancelar convite" : "Remover"}
+      confirmLabel={invited ? "Sim, cancelar" : "Sim, remover"}
+      question={invited ? `Cancelar o convite de ${name}? Se a pessoa tentar aceitar depois, verá que foi cancelado.` : `Tirar ${name} da lista? O nome some do link do rolê.`}
+      variant="ghost"
+      size="sm"
+      run={() => cancelInviteAction(outingId, participantId)}
+    />
   );
 }
 

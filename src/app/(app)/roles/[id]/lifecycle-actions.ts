@@ -9,6 +9,7 @@ import { answerClosing, requestClosing } from "@/server/closing-votes";
 import { closeOuting, getRemovalPreview, leaveAsNotParticipant, leaveOuting, removeAsNotParticipant, removeParticipant } from "@/server/outing-lifecycle";
 import { formatCents } from "@/domain/money";
 import { answerOwnership, cancelOwnershipOffer, offerOwnership } from "@/server/ownership";
+import { cancelInvite } from "@/server/invites";
 
 export type LifecycleState = { error?: string };
 
@@ -79,6 +80,16 @@ export async function removalChoicesAction(outingId: string, targetId: string): 
     if (error instanceof DomainError) return { error: error.message };
     throw error;
   }
+}
+
+/** The owner takes out someone who has not come in yet: the invite (or the free name) goes away. */
+export async function cancelInviteAction(outingId: string, participantId: string): Promise<LifecycleState> {
+  return guarded(outingId, async (personId) => {
+    if (!isUuid(participantId)) {
+      throw new DomainError("participant_not_found", "Esta pessoa não está mais no rolê.");
+    }
+    await cancelInvite(personId, outingId, participantId);
+  });
 }
 
 export async function leaveOutingAction(outingId: string): Promise<LifecycleState> {
