@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareReceipt, isPixReceiptText, namesMatch, readPixReceipt } from "./pix-receipt";
+import { compareReceipt, isPixReceiptText, isScheduledPixText, looksLikePixTransfer, namesMatch, readPixReceipt, receiptRefusal } from "./pix-receipt";
 
 const E2E = "E60701190202611281432AbC9dEf3Gh1";
 
@@ -139,5 +139,65 @@ describe("compareReceipt", () => {
     const result = compareReceipt(readPixReceipt("xxxx"), declared, { isPixReceipt: false, codeAlreadyUsed: false });
     expect(result.issues.map((issue) => issue.code)).toEqual(["not_a_pix_receipt", "amount_unreadable", "recipient_unreadable", "date_unreadable", "code_unreadable"]);
     expect(compareReceipt(readPixReceipt(nubank), declared, { ...fine, codeAlreadyUsed: true }).issues.map((issue) => issue.code)).toEqual(["code_already_used"]);
+  });
+});
+
+// Comprovantes de agendamento escritos à mão no formato que os bancos costumam usar; não são documentos reais.
+const agendadoNubank = `Pix agendado
+Comprovante de agendamento
+Data agendada
+05 DEZ 2026
+Valor
+R$ 45,00
+Destino
+Nome
+Maria Silva Santos`;
+
+const agendadoItau = `comprovante de pagamento pix
+agendamento efetuado com sucesso
+data do pagamento: 05/12/2026
+valor: R$ 45,00
+para: MARIA SILVA SANTOS`;
+
+describe("isScheduledPixText", () => {
+  it("reconhece o comprovante de um Pix agendado, com ou sem acento e em qualquer caixa", () => {
+    expect(isScheduledPixText(agendadoNubank)).toBe(true);
+    expect(isScheduledPixText(agendadoItau)).toBe(true);
+    expect(isScheduledPixText("PIX AGENDADA PARA 05/12")).toBe(true);
+  });
+
+  it("não confunde o comprovante de um Pix feito, nem o convite do banco para agendar", () => {
+    expect(isScheduledPixText(nubank)).toBe(false);
+    expect(isScheduledPixText(itau)).toBe(false);
+    expect(isScheduledPixText(`${nubank}\nVocê também pode agendar seus Pix pelo app.`)).toBe(false);
+  });
+});
+
+describe("receiptRefusal", () => {
+  it("deixa passar o comprovante de um Pix feito", () => {
+    expect(receiptRefusal(nubank)).toBeNull();
+    expect(receiptRefusal(lido)).toBeNull();
+  });
+
+  it("recusa o que não é comprovante de Pix e o arquivo que não deu para ler", () => {
+    expect(receiptRefusal("CUPOM FISCAL\nPizza 40,00\nTOTAL R$ 40,00")?.code).toBe("not_a_pix_receipt");
+    expect(receiptRefusal("")?.code).toBe("not_a_pix_receipt");
+  });
+
+  it("recusa o Pix agendado, dizendo para mandar quando o Pix for feito", () => {
+    const refusal = receiptRefusal(agendadoItau);
+    expect(refusal?.code).toBe("scheduled_pix");
+    expect(refusal?.message).toContain("depois que o Pix for feito");
+  });
+});
+
+describe("looksLikePixTransfer", () => {
+  it("reconhece o comprovante pelo código do Pix ou pelo título do banco", () => {
+    expect(looksLikePixTransfer(nubank)).toBe(true);
+    expect(looksLikePixTransfer(`Pix enviado\nValor R$ 12,50\n${E2E}`)).toBe(true);
+  });
+
+  it("não acha que uma nota paga com Pix seja um comprovante", () => {
+    expect(looksLikePixTransfer("CUPOM FISCAL\nPizza 40,00\nTOTAL R$ 40,00\nFORMA DE PAGAMENTO PIX 40,00")).toBe(false);
   });
 });

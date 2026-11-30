@@ -121,6 +121,35 @@ export function isPixReceiptText(text: string): boolean {
   return /pix/i.test(text) && (TRANSACTION_ID.test(text.replace(/\s/g, "")) || /comprovante|transfer[eê]ncia|pagamento/i.test(text));
 }
 
+/**
+ * Whether the text is a Pix transfer, judged strictly: the unique code of the Pix, or the bank's own heading for it.
+ * A note that only says it was paid "com Pix" is not one.
+ */
+export function looksLikePixTransfer(text: string): boolean {
+  return TRANSACTION_ID.test(text.replace(/\s/g, "")) || /comprovante de (?:transfer[eê]ncia|pix)|pix (?:enviado|realizado|efetuado)/i.test(strip(text));
+}
+
+/** A Pix scheduled for later: the money has not moved yet, so the receipt does not prove a payment. */
+export function isScheduledPixText(text: string): boolean {
+  return /\bagendad[oa]s?\b|\bagendamento\b/i.test(strip(text));
+}
+
+export type ReceiptRefusal = { code: "not_a_pix_receipt" | "scheduled_pix"; message: string };
+
+/**
+ * Why a document cannot be sent as a Pix receipt, or null when it can. A refused document goes nowhere: no payment,
+ * no file and nothing for the creditor to approve. A file that could not be read is refused too.
+ */
+export function receiptRefusal(text: string): ReceiptRefusal | null {
+  if (!isPixReceiptText(text)) {
+    return { code: "not_a_pix_receipt", message: "Não reconhecemos um comprovante de Pix nesse arquivo. Envie o print ou o PDF do comprovante que o app do banco gera depois do Pix." };
+  }
+  if (isScheduledPixText(text)) {
+    return { code: "scheduled_pix", message: "Comprovante de Pix agendado não vale como pagamento. Envie o comprovante depois que o Pix for feito." };
+  }
+  return null;
+}
+
 /** Turns the text read from a receipt into fields; what could not be read stays null. */
 export function readPixReceipt(text: string): PixReceiptReading {
   // Optical reading leaves blank lines and stray spaces between the lines of the receipt.

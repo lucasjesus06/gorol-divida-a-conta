@@ -1,4 +1,5 @@
 import { formatCents, type Cents } from "./money";
+import { looksLikePixTransfer } from "./pix-receipt";
 
 export type DocumentKind = "invoice" | "card_slip" | "unknown";
 
@@ -134,4 +135,18 @@ export function readBillDocument(text: string): BillDraft {
     totalCents,
     warnings,
   };
+}
+
+/**
+ * Why a document cannot be used as the note of an expense, or null when it can: it needs a total or items that could
+ * be read, and a Pix receipt belongs to a payment. A refused document is not attached; the expense can still be typed.
+ */
+export function noteRefusal(text: string, draft: BillDraft): string | null {
+  if (looksLikePixTransfer(text)) {
+    return "Isso parece um comprovante de Pix, não uma nota. O comprovante vai no pagamento, na divisão do rolê.";
+  }
+  if (draft.totalCents === null && draft.items.length === 0) {
+    return "Isso não parece uma nota. Envie a foto, o print ou o PDF de uma nota, cupom ou comprovante da maquininha, ou preencha a despesa à mão.";
+  }
+  return null;
 }

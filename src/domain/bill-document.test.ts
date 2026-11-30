@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatCents } from "./money";
-import { readBillDocument } from "./bill-document";
+import { noteRefusal, readBillDocument } from "./bill-document";
 
 // Textos de exemplo escritos à mão no formato que notas e maquininhas costumam ter; não são documentos reais.
 const cupom = `BAR DO ZÉ LTDA
@@ -106,5 +106,30 @@ describe("readBillDocument: maquininha e o que não se reconhece", () => {
     const draft = readBillDocument("foto tremida\nxxxx\n--");
     expect(draft).toMatchObject({ kind: "unknown", items: [], totalCents: null });
     expect(draft.warnings[0]).toContain("Preencha");
+  });
+});
+
+describe("noteRefusal", () => {
+  const check = (text: string) => noteRefusal(text, readBillDocument(text));
+
+  it("aceita nota com itens, NFC-e, pedido de delivery e maquininha", () => {
+    expect(check(cupom)).toBeNull();
+    expect(check(nfce)).toBeNull();
+    expect(check(delivery)).toBeNull();
+    expect(check(maquininha)).toBeNull();
+  });
+
+  it("aceita a nota paga com Pix", () => {
+    expect(check(`${cupom}\nFORMA DE PAGAMENTO PIX 92,35`)).toBeNull();
+  });
+
+  it("recusa o que não tem total nem itens, e o arquivo que não deu para ler", () => {
+    expect(check("foto tremida\nxxxx\n--")).toContain("não parece uma nota");
+    expect(check("")).toContain("não parece uma nota");
+  });
+
+  it("recusa o comprovante de Pix, que vai no pagamento", () => {
+    const pix = "Comprovante de transferência\n28 NOV 2026\nValor\nR$ 45,00\nPix\nID da transação\nE60701190202611281432AbC9dEf3Gh1";
+    expect(check(pix)).toContain("comprovante de Pix");
   });
 });
