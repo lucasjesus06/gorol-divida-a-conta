@@ -5,6 +5,7 @@ const auth = vi.hoisted(() => ({ getRenderProfile: vi.fn() }));
 const requests = vi.hoisted(() => ({ createPayerRequest: vi.fn(), decidePayerRequest: vi.fn() }));
 const disputes = vi.hoisted(() => ({ openDispute: vi.fn(), decideDispute: vi.fn() }));
 const expensesServer = vi.hoisted(() => ({ declarePayer: vi.fn(), registerExpense: vi.fn(), reviseExpense: vi.fn(), voidExpense: vi.fn() }));
+const readings = vi.hoisted(() => ({ markNoteSaved: vi.fn() }));
 const navigation = vi.hoisted(() => ({
   redirect: vi.fn((path: string) => {
     throw new Error(`REDIRECT:${path}`);
@@ -15,6 +16,7 @@ vi.mock("@/server/auth", () => auth);
 vi.mock("@/server/payer-requests", () => requests);
 vi.mock("@/server/disputes", () => disputes);
 vi.mock("@/server/expenses", () => expensesServer);
+vi.mock("@/server/ocr-readings", () => readings);
 vi.mock("next/navigation", () => navigation);
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
@@ -49,6 +51,17 @@ describe("saveExpenseAction", () => {
     expensesServer.registerExpense.mockResolvedValue("e9");
     expect(await actions.saveExpenseAction({}, form({ ...valid, keepOpen: "1" }))).toEqual({ expenseId: "e9" });
     expect(navigation.redirect).not.toHaveBeenCalled();
+  });
+
+  it("despesa lida de uma notinha guarda o valor salvo junto da leitura; a correção não", async () => {
+    const readingId = "22222222-2222-4222-8222-222222222222";
+    expensesServer.registerExpense.mockResolvedValue("e9");
+    await actions.saveExpenseAction({}, form({ ...valid, keepOpen: "1", ocrReadingId: readingId }));
+    expect(readings.markNoteSaved).toHaveBeenCalledWith(readingId, 6000);
+    readings.markNoteSaved.mockClear();
+    expensesServer.reviseExpense.mockResolvedValue("e2");
+    await expect(actions.saveExpenseAction({}, form({ ...valid, expenseId: "e1", ocrReadingId: readingId }))).rejects.toThrow();
+    expect(readings.markNoteSaved).not.toHaveBeenCalled();
   });
 
   it("a correção volta para a despesa corrigida", async () => {

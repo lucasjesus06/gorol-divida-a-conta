@@ -91,14 +91,14 @@ export type ReceiptResult = { error?: string; outcome?: "settled" | "review"; is
  * Before the payment is declared and the file sent: whether the text the device read can be sent as a Pix receipt.
  * A refused document (not a Pix receipt, unreadable, or a scheduled Pix) leaves nothing behind.
  */
-export async function screenReceiptAction(input: { text: string }): Promise<{ error?: string }> {
+export async function screenReceiptAction(input: { text: string }): Promise<{ error?: string; code?: string }> {
   await getRenderProfile();
   try {
     screenReceipt(String(input.text ?? ""));
     return {};
   } catch (error) {
     if (error instanceof DomainError) {
-      return { error: error.message };
+      return { error: error.message, code: error.code };
     }
     throw error;
   }

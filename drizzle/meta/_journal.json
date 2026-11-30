@@ -498,6 +498,13 @@
       "when": 1795999754753,
       "tag": "0070_convites_do_role",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1796071392511,
+      "tag": "0071_leituras_de_documentos",
+      "breakpoints": true
     }
   ]
 }

@@ -8,6 +8,7 @@ import { getRenderProfile } from "@/server/auth";
 import { declarePayer, registerExpense, reviseExpense, voidExpense } from "@/server/expenses";
 import { decideDispute, openDispute } from "@/server/disputes";
 import { createPayerRequest, decidePayerRequest } from "@/server/payer-requests";
+import { markNoteSaved } from "@/server/ocr-readings";
 import { disputeSubjects } from "@/domain/dispute-status";
 import { parseExpenseForm } from "./parse-expense-form";
 
@@ -39,15 +40,22 @@ export async function saveExpenseAction(_prevState: ExpenseFormState, formData: 
   let expenseId: string | null = null;
   const previous = String(formData.get("expenseId") ?? "");
 
+  let savedTotalCents = 0;
   const failure = await guarded(async () => {
     outingId = outingIdFrom(formData);
     const input = parseExpenseForm(formData);
+    savedTotalCents = input.totalCents;
     expenseId = previous
       ? await reviseExpense(profile.personId, outingId, previous, input)
       : await registerExpense(profile.personId, outingId, input);
   });
   if (failure.error || !expenseId) {
     return failure;
+  }
+  // The expense came from reading a note: the amount saved is kept next to what the reader suggested.
+  const readingId = String(formData.get("ocrReadingId") ?? "");
+  if (!previous && isUuid(readingId)) {
+    await markNoteSaved(readingId, savedTotalCents);
   }
 
   revalidatePath(`/roles/${outingId}`);

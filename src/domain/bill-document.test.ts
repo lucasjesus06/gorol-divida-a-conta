@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatCents } from "./money";
-import { fixDigits, noteRefusal, readBillDocument } from "./bill-document";
+import { fixDigits, normalizeAmounts, noteRefusal, readBillDocument } from "./bill-document";
 
 // Textos de exemplo escritos à mão no formato que notas e maquininhas costumam ter; não são documentos reais.
 const cupom = `BAR DO ZÉ LTDA
@@ -217,5 +217,105 @@ FILE A PARMEGIANA 1 UN 54,90 54,90
 TOTAL R$ 99,00`);
     expect(draft.items.map((item) => item.totalCents)).toEqual([1300, 5490]);
     expect(draft.warnings[0]).toContain("não bate com o total");
+  });
+});
+
+// Linhas como o leitor devolveu de fotos reais de notas (valores e nomes trocados por exemplos).
+describe("readBillDocument: o que o leitor devolve em fotos reais", () => {
+  it("devolve a vírgula ao valor lido com ponto ou espaço, e tira o que veio depois dele", () => {
+    expect(normalizeAmounts("VALOR TOTAL R$ 65.34")).toBe("VALOR TOTAL R$ 65,34");
+    expect(normalizeAmounts("Dinheiro 34 BO")).toBe("Dinheiro 34,80");
+    expect(normalizeAmounts("VALOR TOTAL R$ 2,00 PESTE Ra")).toBe("VALOR TOTAL R$ 2,00");
+    expect(normalizeAmounts("SALADA 1.250.90")).toBe("SALADA 1.250,90");
+  });
+
+  it("não mexe no que não é valor no fim da linha", () => {
+    expect(normalizeAmounts("001 30 CAIPIRA UNIDADE")).toBe("001 30 CAIPIRA UNIDADE");
+    expect(normalizeAmounts("1.000 UN")).toBe("1.000 UN");
+    expect(normalizeAmounts("NFC-e 000133 Serie 001 30/10/2018 18:49:26")).toBe("NFC-e 000133 Serie 001 30/10/2018 18:49:26");
+  });
+
+  it("tira o código de imposto da impressora fiscal entre o unitário e o total", () => {
+    const draft = readBillDocument(`LOJA
+ITEM CODIGO DESCRICAO QTD UN VL UNIT ST VL ITEM
+001 7891497693324 TOALHA ROSTO
+1,000 PC X 9,90 01T18,00% 9,90
+TOTAL R$ 9,90`);
+    expect(draft.items).toEqual([{ description: "TOALHA ROSTO", totalCents: 990, quantity: "1" }]);
+  });
+
+  it("lê o item que só traz quantidade vezes unitário, sem o total da linha", () => {
+    const draft = readBillDocument(`RESTAURANTE
+# Codigo Descricao Qtde Un Valor unit Valor total
+001 188 MARMITEX GRD 1 UN X 15,00
+002 243 REFEICAO ENTREGADOR 1 GR X 9,9O
+VALOR TOTAL R$ 24,90`);
+    expect(draft.items).toEqual([
+      { description: "MARMITEX GRD", totalCents: 1500, quantity: "1" },
+      { description: "REFEICAO ENTREGADOR", totalCents: 990, quantity: "1" },
+    ]);
+    expect(draft.warnings).toEqual([]);
+  });
+
+  it("lê quantidade com ponto e três casas, valores com ponto e códigos com letras", () => {
+    const draft = readBillDocument(`MERCADO
+#|COD|DESC|QTDE|UN|VL UN $|VL ITEM $
+001 2364 SIRVA-SE UMA VEZ
+1.000 UN x 36.99 36.99
+AR062021 REF.TISS GUARANA PET 1X2L 12 UND9 3,89 46,68
+TOTAL A PAGAR R$ 83.67`);
+    expect(draft.items).toEqual([
+      { description: "SIRVA-SE UMA VEZ", totalCents: 3699, quantity: "1" },
+      { description: "REF.TISS GUARANA PET 1X2L", totalCents: 4668, quantity: "12" },
+    ]);
+    expect(draft.totalCents).toBe(8367);
+  });
+
+  it("aceita quantidade grande quando o unitário e o total a provam", () => {
+    const draft = readBillDocument(`DROGARIA
+Codigo Descricao Un Qtd Vl.Unit Vl.Total
+0000000022034 MASCARA DES UN 100 1,50 150,00
+Total R$ 150,00`);
+    expect(draft.items).toEqual([{ description: "MASCARA DES UN", totalCents: 15000, quantity: "100" }]);
+  });
+});
+
+describe("readBillDocument: dígitos trocados no papel térmico", () => {
+  it("corrige o 9 lido como 8 num item quando só essa troca fecha a soma da nota", () => {
+    const draft = readBillDocument(`LOJA
+ITEM CODIGO DESCRICAO TOT ITEM
+001 7898279790417 BALA GELATINA DENTADURA PC 4,18
+002 7798135738488 BALDE DE PRAIA PC 29,99
+VALOR TOTAL R$ 34,18`);
+    expect(draft.items.map((item) => item.totalCents)).toEqual([419, 2999]);
+    expect(draft.warnings).toEqual([]);
+  });
+
+  it("corrige o total lido errado quando cada item é provado pela própria linha", () => {
+    const draft = readBillDocument(`MERCADO
+001 2364 SIRVA-SE UMA VEZ 1.000 UN x 36.99 36.99
+002 4 REFRI LATA 1.000 UND x 8.50 8.50
+TOTAL A PAGAR R$ 45.48`);
+    expect(draft.totalCents).toBe(4549);
+    expect(draft.warnings).toEqual([]);
+  });
+
+  it("não mexe no total quando os itens não são provados, e avisa", () => {
+    const draft = readBillDocument(`BAR
+PIZZA 30,00
+CERVEJA 20,00
+TOTAL R$ 60,00`);
+    expect(draft.items.map((item) => item.totalCents)).toEqual([3000, 2000]);
+    expect(draft.totalCents).toBe(6000);
+    expect(draft.warnings[0]).toContain("não bate");
+  });
+
+  it("não escolhe quando duas correções diferentes fecham a soma", () => {
+    const draft = readBillDocument(`BAR
+SUCO 8,00
+AGUA 8,00
+TOTAL R$ 17,00`);
+    expect(draft.items.map((item) => item.totalCents)).toEqual([800, 800]);
+    expect(draft.warnings[0]).toContain("não bate");
   });
 });

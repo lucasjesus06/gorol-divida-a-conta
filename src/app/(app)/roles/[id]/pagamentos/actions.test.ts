@@ -89,7 +89,7 @@ describe("sendReceiptAction e contestPaymentAction", () => {
     receipts.screenReceipt.mockImplementation(() => {
       throw new DomainError("scheduled_pix", "Pix agendado não vale.");
     });
-    expect(await actions.screenReceiptAction({ text: "agendado" })).toEqual({ error: "Pix agendado não vale." });
+    expect(await actions.screenReceiptAction({ text: "agendado" })).toEqual({ error: "Pix agendado não vale.", code: "scheduled_pix" });
     expect(auth.getRenderProfile).toHaveBeenCalled();
   });
 

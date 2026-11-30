@@ -14,7 +14,9 @@ import { Button } from "@/components/ui/button";
 import { inputClass } from "@/components/ui/field-styles";
 import { noteRefusal, readBillDocument, type BillDraft } from "@/domain/bill-document";
 import { formatCents } from "@/domain/money";
-import { readDocumentText } from "@/lib/ocr/read-document";
+import { readDocument } from "@/lib/ocr/read-document";
+import { recordNoteReadingAction } from "@/app/(app)/leituras/actions";
+import { ReadingFeedback } from "@/app/(app)/leituras/reading-feedback";
 import { takePendingDocument } from "@/lib/pending-document";
 import { createSupabaseUploadClient } from "@/lib/supabase/browser";
 import { useClearOnLeave } from "@/lib/use-clear-on-leave";
@@ -128,6 +130,9 @@ export function ExpenseForm({
   const [reading, setReading] = useState<number | null>(null);
   /** Why the last document read is not a note; it is not attached, and the fields stay as they were. */
   const [noteError, setNoteError] = useState<string | null>(null);
+  /** The stored reading of the note in use, to keep the amount saved next to it and ask whether it was right. */
+  const [readingId, setReadingId] = useState<string | null>(null);
+  const readAttempt = useRef(0);
   const [fieldsKey, setFieldsKey] = useState(0);
   const payers = people.filter((person) => person.isPayer);
   const initialPayers = Object.keys(defaults.payers);
@@ -170,10 +175,13 @@ export function ExpenseForm({
   const [state, action, pending] = useActionState<ExpenseFormState, FormData>(track(intent === "request" ? requestPayerAction : save), {});
 
   async function readNote(file: File) {
+    const attempt = ++readAttempt.current;
     setReading(0);
+    setReadingId(null);
     let text = "";
+    let measure: Awaited<ReturnType<typeof readDocument>>["measure"] | null = null;
     try {
-      text = await readDocumentText(file, setReading);
+      ({ text, measure } = await readDocument(file, setReading));
     } catch {
       // A file that cannot be read is refused just below, like any other document that is not a note.
       text = "";
@@ -182,6 +190,16 @@ export function ExpenseForm({
     const refusal = noteRefusal(text, drafted);
     setReading(null);
     setNoteError(refusal);
+    if (measure) {
+      // How the reader did is kept (numbers only), so the amount saved and the answer below can be compared with it.
+      void recordNoteReadingAction({
+        measure,
+        result: { refused: refusal !== null, noteKind: drafted.kind, suggestedTotalCents: draftTotal(drafted), itemsCount: drafted.items.length, warningsCount: drafted.warnings.length },
+      }).then((recorded) => {
+        // Another note may have been read meanwhile: only the latest one is followed.
+        if (!refusal && recorded.readingId && attempt === readAttempt.current) setReadingId(recorded.readingId);
+      });
+    }
     if (refusal) {
       haptic(haptics.error);
       return;
@@ -265,6 +283,12 @@ export function ExpenseForm({
             </p>
           )}
           {draft && <NoteSummary draft={draft} />}
+          {draft && readingId && (
+            <>
+              <input type="hidden" name="ocrReadingId" value={readingId} />
+              <ReadingFeedback key={readingId} readingId={readingId} />
+            </>
+          )}
         </div>
       )}
       <label className="flex flex-col gap-2 text-sm font-medium">

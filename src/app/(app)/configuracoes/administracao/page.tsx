@@ -5,6 +5,8 @@ import { inviteState } from "@/domain/access";
 import { listAccessRequests, listAccounts, listInvites } from "@/server/access";
 import { requireSuperAdmin } from "@/server/auth";
 import { listBannedPeople } from "@/server/bans";
+import { getReadingSummary } from "@/server/ocr-readings";
+import type { OcrSource, OcrSummary } from "@/domain/ocr-reading";
 import { AccountActions, DismissInviteButton, InviteCreator, LiftBanButton, RequestCard, RevokeInviteButton } from "./admin-panel";
 
 export const metadata: Metadata = {
@@ -16,7 +18,7 @@ const dateFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeSt
 
 async function AdminContent() {
   const me = await requireSuperAdmin();
-  const [requests, invites, accounts, banned] = await Promise.all([listAccessRequests(), listInvites(), listAccounts(), listBannedPeople()]);
+  const [requests, invites, accounts, banned, readings] = await Promise.all([listAccessRequests(), listInvites(), listAccounts(), listBannedPeople(), getReadingSummary()]);
   const pending = requests.filter((request) => request.status === "pending");
   const now = new Date();
 
@@ -80,6 +82,8 @@ async function AdminContent() {
         </ul>
       </section>
 
+      <ReadingSummary summary={readings} />
+
       {banned.length > 0 && (
         <section className="flex flex-col gap-3">
           <h2 className="text-xl font-bold">Banidos</h2>
@@ -101,12 +105,76 @@ async function AdminContent() {
   );
 }
 
+const sourceLabels: Record<OcrSource, string> = { photo: "Foto", print: "Print", pdf_text: "PDF com texto", pdf_scan: "PDF escaneado" };
+const issueLabels: Record<string, string> = {
+  not_a_pix_receipt: "Não é comprovante de Pix",
+  scheduled_pix: "Pix agendado",
+  amount_unreadable: "Valor ilegível",
+  amount_differs: "Valor diferente",
+  recipient_unreadable: "Destinatário ilegível",
+  recipient_differs: "Destinatário diferente",
+  date_unreadable: "Data ilegível",
+  date_after_payment: "Data depois do pagamento",
+  date_too_old: "Data antiga demais",
+  code_unreadable: "Código ilegível",
+  code_already_used: "Código já usado",
+};
+const share = (part: number, whole: number) => (whole === 0 ? "—" : `${Math.round((part / whole) * 100)}%`);
+
+/** How the document reader did in the last 30 days: numbers only, nothing about who read what. */
+function ReadingSummary({ summary }: { summary: OcrSummary }) {
+  const { notes, receipts } = summary;
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="text-xl font-bold">Leitura de documentos</h2>
+      <p className="text-sm text-muted-foreground">Últimos 30 dias. Só números: nenhuma foto, texto lido ou nome é guardado.</p>
+      <div className="card-surface flex flex-col gap-2 p-3 text-sm">
+        <p className="font-semibold">Notinhas: {notes.read} lidas</p>
+        <p>
+          Recusadas por não parecer nota: {notes.refused} ({share(notes.refused, notes.read)})
+        </p>
+        <p>
+          Total sugerido mantido ao salvar: {notes.totalKept} de {notes.saved} ({share(notes.totalKept, notes.saved)})
+        </p>
+        <p>
+          &quot;A leitura acertou?&quot;: {notes.good} sim de {notes.rated} respostas ({share(notes.good, notes.rated)}) · erraram total {notes.wrong.total}, itens {notes.wrong.items}, nome do lugar {notes.wrong.place}
+        </p>
+        <ul className="text-muted-foreground">
+          {(Object.keys(sourceLabels) as OcrSource[])
+            .filter((source) => notes.bySource[source].read > 0)
+            .map((source) => (
+              <li key={source}>
+                {sourceLabels[source]}: {notes.bySource[source].read} lidas · total mantido em {notes.bySource[source].totalKept} de {notes.bySource[source].saved}
+              </li>
+            ))}
+        </ul>
+      </div>
+      <div className="card-surface flex flex-col gap-2 p-3 text-sm">
+        <p className="font-semibold">Comprovantes de Pix: {receipts.read} lidos</p>
+        <p>
+          Aceitos sozinhos {receipts.outcomes.settled} · para o credor avaliar {receipts.outcomes.review} · recusados {receipts.outcomes.refused}
+        </p>
+        {receipts.issues.length > 0 && (
+          <ul className="text-muted-foreground">
+            {receipts.issues.map((issue) => (
+              <li key={issue.code}>
+                {issueLabels[issue.code] ?? issue.code}: {issue.count}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <p className="text-sm text-muted-foreground">Tempo de leitura (mediana): {summary.medianMs === null ? "—" : `${(summary.medianMs / 1000).toFixed(1)} s`}</p>
+    </section>
+  );
+}
+
 export default function AdminPage() {
   return (
     <>
       <PageHeader
         title="Administração"
-        description="Pedidos de acesso, convites e contas. Só o super administrador derruba o acesso, bane ou limpa os dados de alguém."
+        description="Pedidos de acesso, convites, contas e a leitura de documentos. Só o super administrador derruba o acesso, bane ou limpa os dados de alguém."
         backHref="/configuracoes"
       />
       <Suspense fallback={null}>

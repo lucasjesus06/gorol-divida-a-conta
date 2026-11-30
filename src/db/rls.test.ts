@@ -196,6 +196,13 @@ describe("criar um rolê", () => {
     ).rejects.toThrow();
   });
 
+  it("ninguém lê nem grava as leituras de documentos pelo cliente comum: só o servidor", async () => {
+    await expect(as(lucas, (tx) => tx.execute(sql`select * from ocr_readings`))).rejects.toThrow();
+    await expect(
+      as(lucas, (tx) => tx.execute(sql`insert into ocr_readings (kind, source, size_bytes, duration_ms, text_length) values ('note', 'photo', 1, 1, 1)`)),
+    ).rejects.toThrow();
+  });
+
   it("não cria rolê em nome de outra pessoa", async () => {
     await expect(
       as(bruno, (tx) => tx.insert(outings).values({ name: "Golpe", kind: "event", createdBy: ana })),
