@@ -15,6 +15,7 @@ export const releaseNotes: readonly ReleaseNote[] = [
       "Sair do rolê não apaga a dívida: ela continua entre vocês, no Resumo, e dá para pagar depois.",
       "Não participou? Saia dizendo que não reconhece o rolê, e os outros assumem sua parte.",
       "O dono escolhe se tira alguém por engano ou mantendo as contas.",
+      "Convites: quem tem conta aceita no app e entra com o próprio nome; o link vem depois de adicionar as pessoas.",
     ],
   },
   {
