@@ -45,6 +45,11 @@ beforeEach(async () => {
 });
 
 describe("link do rolê", () => {
+  it("sem ninguém além do dono não há link: primeiro se adicionam as pessoas", async () => {
+    const empty = await outings.createOuting(lucas, { name: "Vazio", kind: "event" });
+    await expect(join.createJoinLink(lucas.personId, empty)).rejects.toMatchObject({ code: "join_link_needs_people" });
+  });
+
   it("só o dono gera o link, e o banco guarda só o resumo dele", async () => {
     const token = await join.createJoinLink(lucas.personId, outingId);
     const [row] = await db().select().from(outingJoinLinks);

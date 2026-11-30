@@ -138,14 +138,14 @@ export function OutingSetup({
         <ActionRow
           icon="🔗"
           title="Gerar link do rolê"
-          description={linkActiveUntil ? "Link ativo · vale 3 dias" : "Vale 3 dias, com QR code"}
+          description={others.length === 0 ? "Adicione as pessoas antes de compartilhar" : linkActiveUntil ? "Link ativo · vale 3 dias" : "Vale 3 dias, com QR code"}
           next={others.length > 0 && !linkActiveUntil}
           onClick={() => open("link")}
         />
       )}
       <ParticipantsSheet outingId={outingId} names={people.map((person) => person.displayName)} open={sheet === "people"} onClose={() => setSheet(null)} />
       <Sheet open={sheet === "link"} onClose={() => setSheet(null)} title="Link do rolê">
-        <JoinLinkPanel outingId={outingId} activeUntil={linkActiveUntil} />
+        <JoinLinkPanel outingId={outingId} activeUntil={linkActiveUntil} hasPeople={others.length > 0} onAddPeople={() => open("people")} />
       </Sheet>
     </div>
   );
@@ -162,10 +162,15 @@ export function InviteRows({ outingId, names, linkActiveUntil }: { outingId: str
   return (
     <div className="flex flex-col gap-2.5">
       <ActionRow icon="👥" title="Adicionar participantes" description="Nome e telefone de cada um" onClick={() => open("people")} />
-      <ActionRow icon="🔗" title="Link do rolê" description={linkActiveUntil ? `Link ativo até ${linkActiveUntil}` : "Vale 3 dias, com QR code"} onClick={() => open("link")} />
+      <ActionRow
+        icon="🔗"
+        title="Link do rolê"
+        description={names.length <= 1 ? "Adicione as pessoas antes de compartilhar" : linkActiveUntil ? `Link ativo até ${linkActiveUntil}` : "Vale 3 dias, com QR code"}
+        onClick={() => open("link")}
+      />
       <ParticipantsSheet outingId={outingId} names={names} open={sheet === "people"} onClose={() => setSheet(null)} />
       <Sheet open={sheet === "link"} onClose={() => setSheet(null)} title="Link do rolê">
-        <JoinLinkPanel outingId={outingId} activeUntil={linkActiveUntil} />
+        <JoinLinkPanel outingId={outingId} activeUntil={linkActiveUntil} hasPeople={names.length > 1} onAddPeople={() => open("people")} />
       </Sheet>
     </div>
   );

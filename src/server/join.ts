@@ -24,6 +24,16 @@ export async function createJoinLink(personId: string, outingId: string) {
   if (outing.status !== "active") {
     throw new DomainError("outing_closed", "Este rolê já foi encerrado.");
   }
+  // The link only confirms who the owner already added: without anybody else there is nothing to share.
+  const [others] = await asService(() =>
+    getDb()
+      .select({ total: count() })
+      .from(outingParticipants)
+      .where(and(eq(outingParticipants.outingId, outingId), eq(outingParticipants.role, "member"), isNull(outingParticipants.leftAt))),
+  );
+  if (!others || others.total === 0) {
+    throw new DomainError("join_link_needs_people", "Adicione as pessoas do rolê antes de compartilhar o link.");
+  }
   const token = newToken();
   await asService(() =>
     getDb().transaction(async (tx) => {
