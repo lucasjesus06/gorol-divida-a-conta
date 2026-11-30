@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { billPartTransferred, closingVoteRequested, outingReopened, closingVoteResolved, guestRequestedAccount, joinRequested, outingClosed, participantLeft, participantRemoved, paymentDeclared, paymentReminder } from "./notification";
+import { billPartTransferred, closingVoteRequested, outingReopened, closingVoteResolved, guestRequestedAccount, inviteAnswered, outingClosed, participantLeft, participantRemoved, paymentDeclared, paymentReminder } from "./notification";
 
 const outingId = "11111111-1111-4111-8111-111111111111";
 
@@ -12,9 +12,9 @@ describe("avisos", () => {
     expect(notice.url).toBe(`/roles/${outingId}?visao=divisao`);
   });
 
-  it("leva o dono à lista de participantes nos pedidos de cadastro e de entrada", () => {
+  it("leva o dono à lista de participantes nos pedidos de cadastro e quando alguém entra", () => {
     expect(guestRequestedAccount({ guestName: "Edu", outingId, outingName: "Churrasco" }).url).toBe(`/roles/${outingId}?visao=participantes`);
-    expect(joinRequested({ personName: "Edu", outingId, outingName: "Churrasco" }).body).toBe("Edu quer entrar em Churrasco.");
+    expect(inviteAnswered({ name: "Edu", accepted: true, outingId, outingName: "Churrasco" }).body).toBe("Edu entrou em Churrasco.");
   });
 
   it("leva direto à conta quando uma parte é transferida", () => {
@@ -24,7 +24,7 @@ describe("avisos", () => {
   });
 
   it("encurta nomes enormes e nunca deixa quebra de linha no texto", () => {
-    const notice = joinRequested({ personName: `${"A".repeat(300)}\nB`, outingId, outingName: "X" });
+    const notice = inviteAnswered({ name: `${"A".repeat(300)}\nB`, accepted: true, outingId, outingName: "X" });
     expect(notice.body.length).toBeLessThanOrEqual(200);
     expect(notice.body).not.toContain("\n");
   });

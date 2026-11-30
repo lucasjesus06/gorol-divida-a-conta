@@ -34,16 +34,6 @@ export function guestRequestedAccount(input: { guestName: string; outingId: stri
   );
 }
 
-/** To the outing owner: someone used the link and waits for approval. */
-export function joinRequested(input: { personName: string; outingId: string; outingName: string }) {
-  return draft(
-    "join_requested",
-    "Pedido para entrar no rolê",
-    `${input.personName} quer entrar em ${input.outingName}.`,
-    `/roles/${input.outingId}?visao=participantes`,
-  );
-}
-
 /** To the creditor: the debtor says the Pix was made and waits for confirmation. */
 export function paymentDeclared(input: { fromName: string; amountCents: Cents; outingId: string; outingName: string }) {
   return draft(
@@ -87,6 +77,16 @@ export function participantRemoved(input: { outingName: string }) {
 /** To the owner: someone left the outing on their own. */
 export function participantLeft(input: { personName: string; outingId: string; outingName: string }) {
   return draft("participant_left", "Alguém saiu do rolê", `${input.personName} saiu de ${input.outingName}.`, `/roles/${input.outingId}?visao=participantes`);
+}
+
+/** To everyone who stays: someone left saying they did not take part, and their share went to the others. */
+export function participantNotRecognized(input: { personName: string; outingId: string; outingName: string }) {
+  return draft(
+    "participant_left",
+    "Alguém saiu do rolê",
+    `${input.personName} saiu de ${input.outingName} dizendo que não participou. As despesas foram recalculadas sem essa pessoa.`,
+    `/roles/${input.outingId}`,
+  );
 }
 
 /** To whoever is owed money: the owner wants to close the outing and they have a say. */
@@ -205,3 +205,41 @@ export function ownershipChanged(input: { newOwnerName: string; outingId: string
 export function ownershipReceived(input: { outingId: string; outingName: string }) {
   return draft("ownership_received", "Você agora é dono do rolê", `O dono anterior saiu e ${input.outingName} passou para você.`, `/roles/${input.outingId}`);
 }
+
+/** To the person asked to take over part of someone's debt in an outing. */
+export function debtTransferRequested(input: { fromName: string; amountCents: number; outingId: string; outingName: string }) {
+  return draft(
+    "debt_transfer_requested",
+    "Pedido para assumir uma parte",
+    `${input.fromName} pediu para você assumir ${formatCents(input.amountCents)} da parte dele em ${input.outingName}. Aceita?`,
+    `/roles/${input.outingId}?visao=divisao`,
+  );
+}
+
+/** To the person who asked: the other one took the debt over, or not. */
+export function debtTransferAnswered(input: { toName: string; accepted: boolean; amountCents: number; outingId: string; outingName: string }) {
+  return draft(
+    "debt_transfer_answered",
+    input.accepted ? "Parte transferida" : "Transferência recusada",
+    input.accepted
+      ? `${input.toName} assumiu ${formatCents(input.amountCents)} da sua parte em ${input.outingName}.`
+      : `${input.toName} não aceitou assumir ${formatCents(input.amountCents)} da sua parte em ${input.outingName}.`,
+    `/roles/${input.outingId}?visao=divisao`,
+  );
+}
+
+/** To someone with an account who was added to an outing: they accept or decline. */
+export function outingInvited(input: { inviterName: string; outingName: string }) {
+  return draft("outing_invited", "Convite para um rolê", `${input.inviterName} chamou você para ${input.outingName}. Aceita?`, "/");
+}
+
+/** To the owner: the person answered the invite. */
+export function inviteAnswered(input: { name: string; accepted: boolean; outingId: string; outingName: string }) {
+  return draft(
+    "invite_answered",
+    input.accepted ? "Convite aceito" : "Convite recusado",
+    input.accepted ? `${input.name} entrou em ${input.outingName}.` : `${input.name} não aceitou o convite para ${input.outingName}.`,
+    `/roles/${input.outingId}?visao=participantes`,
+  );
+}
+

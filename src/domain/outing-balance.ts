@@ -1,5 +1,6 @@
 import { activeExpenses, type Expense } from "./expense";
 import type { Amnesty } from "./amnesty";
+import { transferTotal, type DebtTransfer } from "./debt-transfer";
 import type { Cents } from "./money";
 import { expenseObligations } from "./obligations";
 import type { Payment } from "./payment";
@@ -19,6 +20,9 @@ export type ParticipantBalance = {
   /** Amnesties: what this person forgave to others / was forgiven by others. */
   amnestyGivenCents: Cents;
   amnestyReceivedCents: Cents;
+  /** "Transferir minha parte": debt this person handed over to someone else / took over from someone else. */
+  transferredCents: Cents;
+  assumedCents: Cents;
   /** What shared money between two people takes out of what one owes the other (and out of what the other is owed). */
   fundAdjustmentCents: Cents;
   /** Positive: has money to receive. Negative: has money to pay. */
@@ -38,6 +42,7 @@ export function computeOutingBalances(
   payments: Payment[],
   amnesties: Amnesty[] = [],
   funds: SharedFund[] = [],
+  transfers: DebtTransfer[] = [],
 ): Map<string, ParticipantBalance> {
   const balances = new Map<string, ParticipantBalance>();
   const of = (participantId: string): ParticipantBalance => {
@@ -52,6 +57,8 @@ export function computeOutingBalances(
         receivedCents: 0,
         amnestyGivenCents: 0,
         amnestyReceivedCents: 0,
+        transferredCents: 0,
+        assumedCents: 0,
         fundAdjustmentCents: 0,
         netCents: 0,
         awaitingConfirmationSentCents: 0,
@@ -100,9 +107,16 @@ export function computeOutingBalances(
     }
   }
 
+  for (const transfer of transfers) {
+    if (transfer.outingId !== outingId) continue;
+    of(transfer.fromId).transferredCents += transferTotal(transfer);
+    of(transfer.toId).assumedCents += transferTotal(transfer);
+  }
+
   for (const balance of balances.values()) {
     balance.advancedCents = balance.paidCents - balance.owedCents + balance.fundAdjustmentCents;
-    balance.netCents = balance.advancedCents + balance.sentCents - balance.receivedCents + balance.amnestyReceivedCents - balance.amnestyGivenCents;
+    balance.netCents =
+      balance.advancedCents + balance.sentCents - balance.receivedCents + balance.amnestyReceivedCents - balance.amnestyGivenCents + balance.transferredCents - balance.assumedCents;
   }
   return balances;
 }

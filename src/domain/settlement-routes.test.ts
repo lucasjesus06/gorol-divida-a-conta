@@ -7,7 +7,9 @@ import { anExpense } from "@/test/expense-fixtures";
 import { aDeclaredPayment } from "@/test/payment-fixtures";
 import {
   manualRoute,
+  netsFromTransfers,
   otherOutingsWithDebt,
+  splitPayable,
   smartRoute,
   summarizeRoutes,
   type Transfer,
@@ -27,6 +29,8 @@ function balancesWithNets(nets: Record<string, number>): ParticipantBalance[] {
     amnestyGivenCents: 0,
     amnestyReceivedCents: 0,
     fundAdjustmentCents: 0,
+    transferredCents: 0,
+    assumedCents: 0,
   }));
 }
 
@@ -148,3 +152,20 @@ describe("otherOutingsWithDebt", () => {
     expect(otherOutingsWithDebt("maria", "ubatuba", byOuting)).toEqual([]);
   });
 });
+
+describe("Pessoa removida na rota", () => {
+  const route: Transfer[] = [
+    { fromId: "davi", toId: "removida", amountCents: 4000 },
+    { fromId: "davi", toId: "sara", amountCents: 1000 },
+  ];
+
+  it("as transferências com quem foi removido saem da rota e o resto continua valendo", () => {
+    expect(splitPayable(route, new Set(["removida"]))).toEqual({ payable: [route[1]], unpayable: [route[0]] });
+    expect(splitPayable(route, new Set())).toEqual({ payable: route, unpayable: [] });
+  });
+
+  it("o saldo que ainda dá para acertar sai das transferências que ficaram", () => {
+    expect(Object.fromEntries(netsFromTransfers([route[1] as Transfer]))).toEqual({ davi: -1000, sara: 1000 });
+  });
+});
+

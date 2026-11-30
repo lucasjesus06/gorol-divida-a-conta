@@ -1,7 +1,8 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { expenses, outingPayers, payerRequests, people } from "@/db/schema";
+import { expenses, outingParticipants, outingPayers, payerRequests, people } from "@/db/schema";
 import { approveAccount, createTestDatabase } from "@/test/database";
+import { addAndJoin } from "@/test/join-outing";
 
 const state = vi.hoisted(() => ({ db: undefined as unknown }));
 vi.mock("@/db/client", () => ({
@@ -25,7 +26,14 @@ let outingId: string;
 async function confirmedPerson(name: string, phone: string) {
   const [row] = await db().insert(people).values({ displayName: name, phone: `+55${phone}` }).returning({ id: people.id });
   await approveAccount(db(), row.id);
-  await outingsServer.addParticipant(lucas, outingId, { name, phone });
+  await addAndJoin(lucas, outingId, { name, phone });
+  return row.id;
+}
+
+/** Someone who came in by the link without an account: temporary access. */
+async function guest(name: string, phone: string) {
+  const [row] = await db().insert(people).values({ displayName: name, phone: `+55${phone}` }).returning({ id: people.id });
+  await db().insert(outingParticipants).values({ outingId, personId: row.id, displayName: name, confirmedAt: new Date() });
   return row.id;
 }
 
@@ -63,6 +71,12 @@ describe("pedir para virar pagante", () => {
     expect(mine.payers).toEqual([{ personId: maria, name: "Maria", amountCents: 6000 }]);
     expect(await server.listPayerRequests(lucas, outingId)).toHaveLength(1);
     expect(await server.listPayerRequests(caio, outingId)).toEqual([]);
+  });
+
+  it("convidado sem conta não pede para virar pagante: precisa criar conta antes", async () => {
+    const edu = await guest("Edu", "11999990077");
+    await expect(server.createPayerRequest(edu, outingId, uber(edu, { split: { method: "equal", personIds: [lucas, edu] } }))).rejects.toMatchObject({ code: "payer_needs_account" });
+    expect(await db().$count(payerRequests)).toBe(0);
   });
 
   it("quem já é pagante registra direto", async () => {

@@ -4,11 +4,12 @@ import { getDb } from "@/db/client";
 import { expenses, outingPayers, payerRequestPayers, payerRequestShares, payerRequests } from "@/db/schema";
 import { DomainError } from "@/domain/domain-error";
 import { createExpense, reviseExpense as reviseExpenseDomain, type Expense } from "@/domain/expense";
-import { assertCanChangeExpense } from "@/domain/expense-access";
+import { assertCanChangeExpense, assertPayerHasAccount } from "@/domain/expense-access";
 import { assertAdmin } from "@/domain/outing-access";
 import { assertRequesterPays, type PayerRequestStatus } from "@/domain/payer-request";
 import {
   assertActiveOuting,
+  hasAccount,
   insertVersion,
   loadCurrent,
   outingContext,
@@ -54,6 +55,7 @@ export async function createPayerRequest(
     throw new DomainError("already_payer", "Você já é pagante: registre a despesa direto.");
   }
   assertRequesterPays(toDomainInput(input).payers, personId);
+  assertPayerHasAccount(await hasAccount(personId), true);
 
   if (input.idempotencyKey) {
     const existing = await findByKey(outingId, input.idempotencyKey);
@@ -173,6 +175,9 @@ export async function decidePayerRequest(personId: string, outingId: string, req
     }
     return;
   }
+
+  // Approving makes the person a payer for good, which needs an account.
+  assertPayerHasAccount(await hasAccount(request.requestedBy.id), false);
 
   const input: ExpenseInput = {
     description: request.description,

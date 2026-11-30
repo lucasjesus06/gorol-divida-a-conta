@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { accessRequests, notifications, outingParticipants, outings, people } from "@/db/schema";
 import { approveAccount, createTestDatabase } from "@/test/database";
+import { addAndJoin } from "@/test/join-outing";
 
 const state = vi.hoisted(() => ({ db: undefined as unknown }));
 vi.mock("@/db/client", () => ({
@@ -27,7 +28,7 @@ let outingId: string;
 async function member(name: string, phone: string) {
   const [row] = await db().insert(people).values({ displayName: name, phone: `+55${phone}` }).returning({ id: people.id });
   await approveAccount(db(), row.id);
-  await outingsServer.addParticipant(lucas, outingId, { name, phone });
+  await addAndJoin(lucas, outingId, { name, phone });
   return row.id;
 }
 
@@ -126,23 +127,55 @@ describe("sair do rolê", () => {
     expect((await db().select().from(notifications))[0]).toMatchObject({ personId: lucas, kind: "participant_left" });
   });
 
-  it("quem deve ao dono não sai", async () => {
+  it("com conta, quem deve sai mesmo assim: a dívida continua com quem ela deve", async () => {
     await expense(lucas, 9000, [lucas, maria, caio]);
-    await expect(server.leaveOuting(maria, outingId)).rejects.toMatchObject({ code: "participant_cannot_leave" });
+    await server.leaveOuting(maria, outingId);
+    const [left] = await db().select({ leftAt: outingParticipants.leftAt }).from(outingParticipants).where(eq(outingParticipants.personId, maria));
+    expect(left?.leftAt).not.toBeNull();
+    const route = (await balancesServer.getOutingBalances(lucas, outingId)).smart;
+    expect(route).toEqual(expect.arrayContaining([expect.objectContaining({ fromId: maria, toId: lucas, amountCents: 3000 })]));
   });
 
-  it("quem deve a um terceiro, e não ao dono, também não sai: o terceiro seria prejudicado", async () => {
+  it("depois de sair, a dívida aparece no Resumo de quem saiu, pelo nome, e quem tinha a receber continua recebendo", async () => {
     await expensesServer.declarePayer(lucas, outingId, maria);
-    await expensesServer.registerExpense(maria, outingId, {
-      description: "Gelo",
-      totalCents: 3000,
-      payers: [{ personId: maria, amountCents: 3000 }],
-      split: { method: "equal", personIds: [maria, caio] },
-      occurredAt: new Date("2026-03-10T21:00:00Z"),
-    });
-    expect((await server.getLeaveBlockers(lucas, outingId, caio))[0].message).toContain("Maria");
-    await expect(server.removeParticipant(lucas, outingId, caio)).rejects.toMatchObject({ code: "participant_cannot_leave" });
-    await expect(server.leaveOuting(caio, outingId)).rejects.toMatchObject({ code: "participant_cannot_leave" });
+    await expense(maria, 9000, [lucas, maria, caio]);
+    await expense(lucas, 3000, [lucas, maria, caio]);
+    await server.leaveOuting(caio, outingId);
+    const caioRelations = await balancesServer.getRelations(caio);
+    expect(caioRelations.map((relation) => [relation.name, relation.netCents])).toEqual(expect.arrayContaining([["Maria", -3000], ["Lucas", -1000]]));
+    await server.leaveOuting(maria, outingId);
+    const paid = await paymentsServer.declarePayment(lucas, outingId, { toId: maria, amountCents: 2000 });
+    expect(paid).toBeTruthy();
+  });
+
+  it("quem saiu vê o rolê só para ler: a quem deve, paga, e confirma o que recebe", async () => {
+    await expensesServer.declarePayer(lucas, outingId, maria);
+    await expense(maria, 9000, [lucas, maria, caio]);
+    await server.leaveOuting(caio, outingId);
+    await server.leaveOuting(maria, outingId);
+
+    const view = await server.getLeftOutingView(caio, outingId);
+    expect(view?.debts).toEqual([{ personId: maria, name: "Maria", netCents: -3000 }]);
+    const paymentId = await paymentsServer.declarePayment(caio, outingId, { toId: maria, amountCents: 3000 });
+    expect((await server.getLeftOutingView(maria, outingId))?.toConfirm).toEqual([{ id: paymentId, fromName: "Caio", amountCents: 3000 }]);
+    await paymentsServer.confirmPayment(maria, outingId, paymentId);
+    expect((await server.getLeftOutingView(caio, outingId))?.debts).toEqual([]);
+    expect((await balancesServer.getOutingBalances(lucas, outingId)).balances.find((balance) => balance.personId === caio)?.netCents).toBe(0);
+  });
+
+  it("quem nunca participou, ou ainda está no rolê, não usa a visão de quem saiu", async () => {
+    const [stranger] = await db().insert(people).values({ displayName: "Zé", phone: "+5511999990099" }).returning();
+    expect(await server.getLeftOutingView(stranger.id, outingId)).toBeNull();
+    expect(await server.getLeftOutingView(maria, outingId)).toBeNull();
+  });
+
+  it("convidado com dívida não sai, e o dono também não o remove mantendo as contas", async () => {
+    const [row] = await db().insert(people).values({ displayName: "Edu", phone: "+5511999990077" }).returning();
+    await db().insert(outingParticipants).values({ outingId, personId: row.id, displayName: "Edu", confirmedAt: new Date() });
+    await expense(lucas, 9000, [lucas, maria, row.id]);
+    expect((await server.getLeaveBlockers(row.id, outingId, row.id))[0]?.code).toBe("guest_open_balance");
+    await expect(server.leaveOuting(row.id, outingId)).rejects.toMatchObject({ code: "participant_cannot_leave" });
+    await expect(server.removeParticipant(lucas, outingId, row.id)).rejects.toMatchObject({ code: "participant_cannot_leave" });
   });
 
   it("o dono não sai, e não dá para sair de rolê encerrado", async () => {

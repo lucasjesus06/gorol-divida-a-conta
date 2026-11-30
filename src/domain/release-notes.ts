@@ -7,6 +7,18 @@ export type ReleaseNote = { id: string; date: string; title: string; items: stri
 
 export const releaseNotes: readonly ReleaseNote[] = [
   {
+    id: "2026-11-30-sair-e-transferir",
+    date: "2026-11-30",
+    title: "Contas mais justas no rolê",
+    items: [
+      "Transferir minha parte: peça para alguém do rolê assumir o que você deve.",
+      "Sair do rolê não apaga a dívida: ela continua entre vocês, no Resumo, e dá para pagar depois.",
+      "Não participou? Saia dizendo que não reconhece o rolê, e os outros assumem sua parte.",
+      "O dono escolhe se tira alguém por engano ou mantendo as contas.",
+      "Convites: quem tem conta aceita no app e entra com o próprio nome; o link vem depois de adicionar as pessoas.",
+    ],
+  },
+  {
     id: "2026-11-29-role-em-fluxo",
     date: "2026-11-29",
     title: "O rolê ficou mais simples",

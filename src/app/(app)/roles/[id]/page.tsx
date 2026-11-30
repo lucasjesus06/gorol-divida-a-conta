@@ -15,16 +15,16 @@ import { getRenderProfile } from "@/server/auth";
 import { getActiveJoinLink, listJoinRequests } from "@/server/join";
 import { getOutingBalances, type OutingBalancesView } from "@/server/balances";
 import { listBills, type BillView } from "@/server/bills";
-import { listExpenses, listPayers, type ExpenseView } from "@/server/expenses";
+import { hasAccount, listExpenses, listPayers, type ExpenseView } from "@/server/expenses";
 import { listPayerRequests, type PayerRequestView } from "@/server/payer-requests";
 import { listPayments, type PaymentView } from "@/server/payments";
 import { getActivePartnerId } from "@/server/shared-funds";
-import { getCloseBlockers } from "@/server/outing-lifecycle";
-import type { Blocker } from "@/domain/outing-closing";
+import { getCloseBlockers, getLeavePreview, getLeftOutingView, getNotRecognizedPreview, type LeavePreview, type LeftOutingView } from "@/server/outing-lifecycle";
+import { GUEST_CANNOT_LEAVE, type Blocker } from "@/domain/outing-closing";
 import { getClosingVote, type ClosingVoteView } from "@/server/closing-votes";
 import { CLOSING_VOTE_DAYS } from "@/domain/closing-vote";
 import { getEffectiveSettings } from "@/server/outing-settings";
-import { ClosingVoteAnswer, CloseOutingButton, LeaveOutingButton, OfferOwnershipButton, OwnershipOffer, RemoveParticipantButton, RequestClosingButton } from "./lifecycle-controls";
+import { CancelInviteButton, ClosingVoteAnswer, CloseOutingButton, LeaveOutingButton, NotRecognizedButton, OfferOwnershipButton, OwnershipOffer, RemoveParticipantButton, RequestClosingButton } from "./lifecycle-controls";
 import { getOwnershipState } from "@/server/ownership";
 import { getPhotoUrls, listFiles, type FileView } from "@/server/files";
 import { FileList } from "@/components/files/FileList";
@@ -34,7 +34,8 @@ import { ActionRow } from "@/components/outing/ActionRow";
 import { ExpenseFab } from "@/components/outing/ExpenseFab";
 import { OutingHeader } from "@/components/outing/OutingHeader";
 import { ReleaseButton } from "./join-panel";
-import { ContestPayment, DeclarePaymentForm, ResolvePayment, TransferList } from "./pagamentos/payment-forms";
+import { ContestPayment, DebtTransferButton, DebtTransferRequest, DeclarePaymentForm, ResolvePayment, TransferList } from "./pagamentos/payment-forms";
+import { listPendingDebtTransfers, type PendingDebtTransfer } from "@/server/debt-transfers";
 import { ReceiptSender } from "./pagamentos/receipt-sender";
 import { RequestDecision } from "./despesas/request-item";
 import { InviteRows, JoinRequests, OutingSetup, ParticipantsCard } from "./outing-setup";
@@ -117,6 +118,7 @@ function OutingMain({
   payerRequests,
   bills,
   paymentsToConfirm,
+  transfersToAnswer,
   expenses,
   canRegister,
   closeBlockers,
@@ -130,6 +132,8 @@ function OutingMain({
   payerRequests: PayerRequestView[];
   bills: BillView[];
   paymentsToConfirm: number;
+  /** Requests to take over part of someone's debt, waiting for this person. */
+  transfersToAnswer: number;
   expenses: ExpenseView[];
   canRegister: boolean;
   closeBlockers: Blocker[] | null;
@@ -153,6 +157,15 @@ function OutingMain({
           icon="💸"
           title={paymentsToConfirm === 1 ? "1 pagamento para confirmar" : `${paymentsToConfirm} pagamentos para confirmar`}
           description="Diga se o dinheiro chegou"
+          next
+        />
+      )}
+      {transfersToAnswer > 0 && (
+        <ActionRow
+          href={`/roles/${outing.id}?visao=divisao`}
+          icon="🤝"
+          title={transfersToAnswer === 1 ? "Pedido para assumir uma parte" : `${transfersToAnswer} pedidos para assumir uma parte`}
+          description="Aceite ou recuse na divisão"
           next
         />
       )}
@@ -436,6 +449,7 @@ function DivisionView({
   people,
   partner,
   initialPayee,
+  pendingTransfers,
 }: {
   outing: OutingDetail;
   balances: OutingBalancesView;
@@ -446,6 +460,7 @@ function DivisionView({
   people: { personId: string; name: string }[];
   partner?: { personId: string; name: string };
   initialPayee: { toId: string; toName: string; amountCents: number } | null;
+  pendingTransfers: PendingDebtTransfer[];
 }) {
   const transfers = route === "manual" ? balances.manual : balances.smart;
   const net = balances.mine.netCents;
@@ -526,6 +541,39 @@ function DivisionView({
         />
       </section>
 
+      {(route === "manual" ? balances.unpayable.manual : balances.unpayable.smart).length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-[13px] font-bold uppercase tracking-[.06em] text-muted-foreground">Não dá para pagar pelo app</h2>
+          <p className="text-sm text-muted-foreground">Quem apagou os dados do app não recebe nem paga por aqui. Esses valores ficam fora da divisão e não impedem encerrar o rolê.</p>
+          <ul className="flex flex-col gap-2">
+            {(route === "manual" ? balances.unpayable.manual : balances.unpayable.smart).map((transfer) => (
+              <li key={`${transfer.fromId}-${transfer.toId}`} className="flex items-center justify-between gap-3 rounded-[20px] border border-dashed border-border p-4 text-sm text-muted-foreground">
+                <span>
+                  {transfer.fromId === me ? "Você" : transfer.from} → {transfer.toId === me ? "você" : transfer.to}
+                </span>
+                <span className="font-bold">{formatCents(transfer.amountCents)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {(pendingTransfers.length > 0 || (outing.status === "active" && net < 0)) && (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-xl font-bold">Transferir minha parte</h2>
+          {pendingTransfers.length > 0 && (
+            <ul className="flex flex-col gap-3">
+              {pendingTransfers.map((transfer) => (
+                <DebtTransferRequest key={transfer.id} outingId={outing.id} transfer={transfer} me={me} />
+              ))}
+            </ul>
+          )}
+          {outing.status === "active" && net < 0 && !pendingTransfers.some((transfer) => transfer.fromId === me) && (
+            <DebtTransferButton outingId={outing.id} people={outing.participants.map((participant) => ({ personId: participant.personId, name: participant.displayName }))} me={me} owedCents={-net} />
+          )}
+        </section>
+      )}
+
       <PaymentHistory outing={outing} payments={payments} receipts={receipts} people={people} me={me} partner={partner} />
 
       <section className="flex flex-col gap-3">
@@ -554,6 +602,8 @@ function Participants({
   candidates,
   joinRequests,
   linkActiveUntil,
+  notRecognized,
+  leavePreview,
 }: {
   outing: OutingDetail;
   payerIds: Set<string>;
@@ -561,6 +611,9 @@ function Participants({
   candidates: Set<string>;
   joinRequests: { id: string; name: string }[];
   linkActiveUntil: string | null;
+  /** Whether the person may leave saying they did not take part, and how much of theirs would go to the others. */
+  notRecognized: { blocker: string | null; shareCents: number } | null;
+  leavePreview: LeavePreview | null;
 }) {
   const isAdmin = outing.role === "admin";
   const open = outing.status === "active";
@@ -579,7 +632,7 @@ function Participants({
         </h2>
         <ul className="flex flex-col gap-2">
           {outing.participants.map((participant) => (
-            <li key={participant.id} className="card-surface flex flex-col gap-2 p-3">
+            <li key={participant.id} className={cn("card-surface flex flex-col gap-2 p-3", participant.invite === "declined" && "border-destructive/60")}>
               <div className="flex items-center gap-3">
                 <Avatar name={participant.displayName} size="sm" src={photos.get(participant.personId)} />
                 <div className="flex min-w-0 flex-col">
@@ -589,7 +642,12 @@ function Participants({
                     {participant.role !== "admin" && payerIds.has(participant.personId) && (
                       <span className="ml-2 text-xs font-normal text-muted-foreground">pagante</span>
                     )}
-                    {!participant.joined && <span className="ml-2 text-xs font-normal text-muted-foreground">ainda não entrou</span>}
+                    {participant.invite === "pending" && <span className="ml-2 text-xs font-semibold text-primary-glow">convite enviado</span>}
+                    {participant.invite === "declined" && <span className="ml-2 text-xs font-semibold text-destructive">recusou</span>}
+                    {!participant.joined && participant.invite === null && <span className="ml-2 text-xs font-normal text-muted-foreground">ainda não entrou</span>}
+                    {isAdmin && participant.joined && !participant.hasAccount && participant.role !== "admin" && (
+                      <span className="ml-2 text-xs font-normal text-muted-foreground">convidado, sem conta</span>
+                    )}
                     {participant.accountRequested && <span className="ml-2 text-xs font-normal text-primary-glow">pediu cadastro</span>}
                   </span>
                   {participant.phone && <span className="text-xs text-muted-foreground">{participant.phone}</span>}
@@ -597,12 +655,15 @@ function Participants({
               </div>
               <div className="flex flex-wrap items-start justify-end gap-2 empty:hidden">
                 {participant.releasable && <ReleaseButton outingId={outing.id} participantId={participant.id} />}
-                {isAdmin && participant.joined && participant.role !== "admin" && !payerIds.has(participant.personId) && (
+                {isAdmin && participant.joined && participant.hasAccount && participant.role !== "admin" && !payerIds.has(participant.personId) && (
                   <PayerButton outingId={outing.id} personId={participant.personId} />
                 )}
                 {candidates.has(participant.personId) && <OfferOwnershipButton outingId={outing.id} personId={participant.personId} name={participant.displayName} />}
                 {isAdmin && open && participant.joined && participant.role !== "admin" && (
                   <RemoveParticipantButton outingId={outing.id} personId={participant.personId} name={participant.displayName} />
+                )}
+                {isAdmin && open && !participant.joined && participant.role !== "admin" && (
+                  <CancelInviteButton outingId={outing.id} participantId={participant.id} name={participant.displayName} invited={participant.invite !== null} />
                 )}
               </div>
             </li>
@@ -613,12 +674,100 @@ function Participants({
       {!isAdmin && open && (
         <section className="flex flex-col gap-3">
           <h2 className="text-xl font-bold">Sair do rolê</h2>
-          <div className="card-surface p-5">
-            <LeaveOutingButton outingId={outing.id} />
+          <div className="card-surface flex flex-col gap-3 p-5">
+            {leavePreview?.blockers.some((blocker) => blocker.code === "guest_open_balance") ? (
+              <>
+                <p className="text-sm">{GUEST_CANNOT_LEAVE}</p>
+                <Button asChild className="self-start">
+                  <Link href="/pedir-acesso">Criar conta</Link>
+                </Button>
+              </>
+            ) : (
+              <>
+                {leavePreview?.blockers.map((blocker) => (
+                  <p key={blocker.code} className="text-sm text-muted-foreground">
+                    {blocker.message}
+                  </p>
+                ))}
+                <LeaveOutingButton
+                  outingId={outing.id}
+                  staysOpen={(leavePreview?.openWith ?? []).map((entry) => (entry.netCents < 0 ? `você deve ${formatCents(-entry.netCents)} a ${entry.name}` : `${entry.name} deve ${formatCents(entry.netCents)} a você`))}
+                />
+              </>
+            )}
+            {notRecognized && !notRecognized.blocker && (
+              <>
+                <p className="text-sm text-muted-foreground">Foi adicionado por engano ou não participou deste rolê?</p>
+                <NotRecognizedButton outingId={outing.id} shareText={formatCents(notRecognized.shareCents)} />
+              </>
+            )}
           </div>
         </section>
       )}
     </div>
+  );
+}
+
+/** An outing the person left, read-only: leaving does not settle anything, so what is open stays here to pay or confirm. */
+function LeftOutingScreen({ view, me }: { view: LeftOutingView; me: string }) {
+  const owes = view.debts.filter((debt) => debt.netCents < 0);
+  const owed = view.debts.filter((debt) => debt.netCents > 0);
+  return (
+    <>
+      <OutingHeader id={view.id} name={view.name} icon={view.icon} backHref="/roles" subtitle="Você saiu deste rolê" />
+      <div className="flex flex-col gap-6">
+        <p className="card-surface p-5 text-sm leading-[1.45]">
+          Você saiu deste rolê. Sair não acerta as contas: o que estava em aberto continua entre vocês e aparece também no seu Resumo.
+        </p>
+        {owes.length > 0 && (
+          <section className="flex flex-col gap-3">
+            <h2 className="text-xl font-bold">Você deve</h2>
+            <TransferList
+              outingId={view.id}
+              outingName={view.name}
+              me={me}
+              transfers={owes.map((debt) => ({ fromId: me, from: "Você", toId: debt.personId, to: debt.name, amountCents: -debt.netCents }))}
+              canPay={view.status === "active"}
+              declaredTo={{}}
+              people={view.debts.map((debt) => ({ personId: debt.personId, name: debt.name }))}
+              initialPayee={null}
+              canAttach={false}
+            />
+          </section>
+        )}
+        {owed.length > 0 && (
+          <section className="flex flex-col gap-2">
+            <h2 className="text-xl font-bold">Devem a você</h2>
+            <ul className="flex flex-col gap-2">
+              {owed.map((debt) => (
+                <li key={debt.personId} className="card-surface flex items-center justify-between gap-3 p-4 text-sm">
+                  <span>
+                    <b>{debt.name}</b> deve a você
+                  </span>
+                  <strong className="text-[15px] font-extrabold">{formatCents(debt.netCents)}</strong>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {view.toConfirm.length > 0 && (
+          <section className="flex flex-col gap-3">
+            <h2 className="text-xl font-bold">Pagamentos para confirmar</h2>
+            <ul className="flex flex-col gap-3">
+              {view.toConfirm.map((payment) => (
+                <li key={payment.id} className="card-surface flex flex-col gap-3 border-primary-glow/70 p-4">
+                  <p className="text-sm">
+                    <b>{payment.fromName}</b> pagou <b>{formatCents(payment.amountCents)}</b> a você. O dinheiro chegou?
+                  </p>
+                  <ResolvePayment outingId={view.id} paymentId={payment.id} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {view.debts.length === 0 && view.toConfirm.length === 0 && <p className="card-surface p-5 text-sm text-muted-foreground">Tudo acertado com todo mundo deste rolê.</p>}
+      </div>
+    </>
   );
 }
 
@@ -634,6 +783,9 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
     outing = await getOuting(profile.personId, id);
   } catch (error) {
     if (error instanceof DomainError && error.code === "outing_not_found") {
+      // Someone who left still sees what is open there; anyone else gets "not found".
+      const left = await getLeftOutingView(profile.personId, id);
+      if (left) return <LeftOutingScreen view={left} me={profile.personId} />;
       notFound();
     }
     throw error;
@@ -657,12 +809,16 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
     main || division ? getEffectiveSettings() : null,
     view === "participantes" ? getPhotoUrls(profile.personId, outing.participants.map((participant) => participant.personId)) : new Map<string, string>(),
   ]);
-  const [closeBlockers, receipts, partnerId, ownership, joinLink] = await Promise.all([
+  const [closeBlockers, receipts, partnerId, ownership, joinLink, viewerHasAccount, pendingTransfers, notRecognized, leavePreview] = await Promise.all([
     isAdmin && main && outing.status === "active" ? getCloseBlockers(profile.personId, id) : null,
     division ? listFiles(profile.personId, "payment_receipt", id, payments.map((payment) => payment.id)) : [],
     division ? getActivePartnerId(profile.personId) : null,
     getOwnershipState(profile.personId, id),
     isAdmin && view !== "divisao" && outing.status === "active" ? getActiveJoinLink(profile.personId, id) : null,
+    hasAccount(profile.personId),
+    main || division ? listPendingDebtTransfers(profile.personId, id) : [],
+    view === "participantes" && !isAdmin && outing.status === "active" ? getNotRecognizedPreview(profile.personId, id) : null,
+    view === "participantes" && !isAdmin && outing.status === "active" ? getLeavePreview(profile.personId, id) : null,
   ]);
   const suggestedRoute = effective?.suggestedRoute === "manual" ? "manual" : "inteligente";
   const voteDays = effective?.voteDays ?? CLOSING_VOTE_DAYS;
@@ -697,6 +853,7 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
           payerRequests={payerRequests}
           bills={bills}
           paymentsToConfirm={payments.filter((payment) => payment.canResolve).length}
+          transfersToAnswer={pendingTransfers.filter((transfer) => transfer.toId === profile.personId).length}
           closeBlockers={closeBlockers}
           closingVote={closingVote}
           voteDays={voteDays}
@@ -713,15 +870,16 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
           people={people}
           partner={people.find((person) => person.personId === partnerId)}
           initialPayee={initialPayee(query, profile.personId, route === "manual" ? balances.manual : balances.smart, balances)}
+          pendingTransfers={pendingTransfers}
         />
       )}
       {view === "participantes" && (
-        <Participants outing={outing} payerIds={payerIds} photos={photos} candidates={new Set(ownership.candidates)} joinRequests={requests} linkActiveUntil={linkActiveUntil} />
+        <Participants outing={outing} payerIds={payerIds} photos={photos} candidates={new Set(ownership.candidates)} joinRequests={requests} linkActiveUntil={linkActiveUntil} notRecognized={notRecognized} leavePreview={leavePreview} />
       )}
       {outing.status === "active" && (
         <>
           <div aria-hidden className="h-[128px]" />
-          <ExpenseFab outingId={outing.id} canRegister={canRegister} attention={main && expenses.length === 0} />
+          <ExpenseFab outingId={outing.id} canRegister={canRegister} isGuest={!viewerHasAccount} attention={main && expenses.length === 0} />
         </>
       )}
     </>

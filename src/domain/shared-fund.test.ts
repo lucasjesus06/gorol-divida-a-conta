@@ -14,7 +14,9 @@ const END = new Date("2026-11-20T12:00:00Z");
 const fund: SharedFund = { id: "f1", personA: "ana", personB: "lucas", acceptedAt: T0, endedAt: null };
 
 function balance(participantId: string, netCents: number): ParticipantBalance {
-  return { participantId, paidCents: 0, owedCents: 0, advancedCents: 0, sentCents: 0, receivedCents: 0, amnestyGivenCents: 0, amnestyReceivedCents: 0, fundAdjustmentCents: 0, netCents, awaitingConfirmationSentCents: 0, awaitingConfirmationReceivedCents: 0 };
+  return { participantId, paidCents: 0, owedCents: 0, advancedCents: 0, sentCents: 0, receivedCents: 0, amnestyGivenCents: 0, amnestyReceivedCents: 0, fundAdjustmentCents: 0,
+    transferredCents: 0,
+    assumedCents: 0, netCents, awaitingConfirmationSentCents: 0, awaitingConfirmationReceivedCents: 0 };
 }
 
 const churrasco = (createdAt: Date) =>

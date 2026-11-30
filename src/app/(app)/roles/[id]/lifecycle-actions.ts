@@ -6,8 +6,10 @@ import { DomainError } from "@/domain/domain-error";
 import { isUuid } from "@/lib/uuid";
 import { getRenderProfile } from "@/server/auth";
 import { answerClosing, requestClosing } from "@/server/closing-votes";
-import { closeOuting, leaveOuting, removeParticipant } from "@/server/outing-lifecycle";
+import { closeOuting, getRemovalPreview, leaveAsNotParticipant, leaveOuting, removeAsNotParticipant, removeParticipant } from "@/server/outing-lifecycle";
+import { formatCents } from "@/domain/money";
 import { answerOwnership, cancelOwnershipOffer, offerOwnership } from "@/server/ownership";
+import { cancelInvite } from "@/server/invites";
 
 export type LifecycleState = { error?: string };
 
@@ -41,8 +43,67 @@ export async function removeParticipantAction(outingId: string, targetId: string
   });
 }
 
+/** The owner takes out someone added by mistake: their part goes to the others. */
+export async function removeAsNotParticipantAction(outingId: string, targetId: string): Promise<LifecycleState> {
+  return guarded(outingId, async (personId) => {
+    if (!isUuid(targetId)) {
+      throw new DomainError("participant_not_found", "Esta pessoa não está mais no rolê.");
+    }
+    await removeAsNotParticipant(personId, outingId, targetId);
+  });
+}
+
+/** What the owner reads before removing someone, ready to show. */
+export type RemovalChoices = {
+  error?: string;
+  /** "Foi adicionado por engano": null when the person took part, with the reason. */
+  mistake?: { allowed: boolean; reason: string | null; shareText: string };
+  /** "Remover mantendo as contas": the reason it is not possible, or what stays open between the people. */
+  keeping?: { allowed: boolean; reason: string | null; staysOpen: string[] };
+};
+
+export async function removalChoicesAction(outingId: string, targetId: string): Promise<RemovalChoices> {
+  const profile = await getRenderProfile();
+  if (!isUuid(outingId) || !isUuid(targetId)) return { error: "Esta pessoa não está mais no rolê." };
+  try {
+    const preview = await getRemovalPreview(profile.personId, outingId, targetId);
+    const [blocker] = preview.keepingAccounts.blockers;
+    return {
+      mistake: { allowed: preview.mistake.blocker === null, reason: preview.mistake.blocker, shareText: formatCents(preview.mistake.shareCents) },
+      keeping: {
+        allowed: !blocker,
+        reason: blocker ? (blocker.code === "guest_open_balance" ? "Sem conta, com saldo em aberto: só sai depois de acertar as contas ou criar uma conta." : blocker.message) : null,
+        staysOpen: preview.keepingAccounts.openWith.map((entry) => (entry.netCents < 0 ? `deve ${formatCents(-entry.netCents)} a ${entry.name}` : `${entry.name} deve ${formatCents(entry.netCents)} a esta pessoa`)),
+      },
+    };
+  } catch (error) {
+    if (error instanceof DomainError) return { error: error.message };
+    throw error;
+  }
+}
+
+/** The owner takes out someone who has not come in yet: the invite (or the free name) goes away. */
+export async function cancelInviteAction(outingId: string, participantId: string): Promise<LifecycleState> {
+  return guarded(outingId, async (personId) => {
+    if (!isUuid(participantId)) {
+      throw new DomainError("participant_not_found", "Esta pessoa não está mais no rolê.");
+    }
+    await cancelInvite(personId, outingId, participantId);
+  });
+}
+
 export async function leaveOutingAction(outingId: string): Promise<LifecycleState> {
   const result = await guarded(outingId, (personId) => leaveOuting(personId, outingId));
+  if (!result.error) {
+    revalidatePath("/roles");
+    redirect("/roles");
+  }
+  return result;
+}
+
+/** "Não reconheço este rolê": leaves and the others take on the person's part. */
+export async function leaveAsNotParticipantAction(outingId: string): Promise<LifecycleState> {
+  const result = await guarded(outingId, (personId) => leaveAsNotParticipant(personId, outingId));
   if (!result.error) {
     revalidatePath("/roles");
     redirect("/roles");

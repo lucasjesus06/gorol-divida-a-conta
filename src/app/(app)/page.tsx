@@ -13,9 +13,11 @@ import { listOutings } from "@/server/outings";
 import { listMyAwaitingPayments } from "@/server/payments";
 import { getProfileCompletion } from "@/server/profiles";
 import { getPendingReleaseNote } from "@/server/release-notes";
+import { listMyInvites } from "@/server/invites";
 import { formatCents } from "@/domain/money";
 import { CompleteProfileCard } from "./complete-profile-card";
 import { ReleaseNoteDialog } from "./release-note-dialog";
+import { InviteCard } from "./invite-card";
 import { outingBadge, outingMeta } from "./roles/outing-labels";
 import { InstallApp } from "./install-app";
 
@@ -24,7 +26,7 @@ const RECENT_OUTINGS = 3;
 async function Dashboard() {
   const profile = await getRenderProfile();
   const identity = await getIdentity();
-  const [outings, canCreate, pendingJoins, admin, relations, awaiting, completion, stats, releaseNote] = await Promise.all([
+  const [outings, canCreate, pendingJoins, admin, relations, awaiting, completion, stats, releaseNote, invites] = await Promise.all([
     listOutings(profile.personId),
     isApprovedPerson(profile.personId),
     countPendingJoinRequests(profile.personId),
@@ -34,6 +36,7 @@ async function Dashboard() {
     getProfileCompletion(profile.personId),
     getOutingCardStats(profile.personId),
     getPendingReleaseNote(profile.personId),
+    listMyInvites(profile.personId),
   ]);
   const totals = relationTotals(relations);
   const guestRequest = identity?.kind === "guest" ? await getGuestAccessRequest(identity.userId) : null;
@@ -73,6 +76,17 @@ async function Dashboard() {
             </>
           )}
         </div>
+      )}
+
+      {invites.length > 0 && (
+        <section className="flex flex-col gap-3" aria-label="Convites para rolês">
+          <h2 className="text-lg font-bold">{invites.length === 1 ? "Você foi chamado para um rolê" : `Você foi chamado para ${invites.length} rolês`}</h2>
+          <ul className="flex flex-col gap-2">
+            {invites.map((invite) => (
+              <InviteCard key={invite.outingId} outingId={invite.outingId} outingName={invite.outingName} inviterName={invite.inviterName} />
+            ))}
+          </ul>
+        </section>
       )}
 
       {awaiting.length > 0 && (

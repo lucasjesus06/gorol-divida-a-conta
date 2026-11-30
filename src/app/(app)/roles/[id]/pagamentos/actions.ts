@@ -8,6 +8,7 @@ import { getRenderProfile } from "@/server/auth";
 import { confirmPayment, declarePayment, rejectPayment } from "@/server/payments";
 import { contestReceiptPayment, sendReceipt } from "@/server/payment-receipts";
 import { getPixPayment } from "@/server/pix";
+import { answerDebtTransfer, cancelDebtTransfer, requestDebtTransfer } from "@/server/debt-transfers";
 import type { ReceiptIssue } from "@/domain/pix-receipt";
 
 export type PaymentFormState = { error?: string; done?: boolean; /** The payment that was declared. */ paymentId?: string };
@@ -116,3 +117,44 @@ export async function contestPaymentAction(_prevState: PaymentFormState, formDat
     revalidatePath(`/roles/${outingId}`);
   });
 }
+
+function transferIdFrom(formData: FormData) {
+  const transferId = String(formData.get("transferId") ?? "");
+  if (!isUuid(transferId)) {
+    throw new DomainError("transfer_not_pending", "Este pedido já foi respondido ou cancelado.");
+  }
+  return transferId;
+}
+
+/** "Transferir minha parte": asks another person of the outing to take over part of what the person owes there. */
+export async function requestDebtTransferAction(_prevState: PaymentFormState, formData: FormData): Promise<PaymentFormState> {
+  const profile = await getRenderProfile();
+  return guarded(async () => {
+    const outingId = outingIdFrom(formData);
+    const toId = String(formData.get("toId") ?? "");
+    if (!isUuid(toId)) {
+      throw new DomainError("person_not_in_outing", "Escolha alguém que está no rolê.");
+    }
+    await requestDebtTransfer(profile.personId, outingId, toId, parseMoneyToCents(String(formData.get("amount") ?? "")));
+    revalidatePath(`/roles/${outingId}`);
+  });
+}
+
+export async function answerDebtTransferAction(_prevState: PaymentFormState, formData: FormData): Promise<PaymentFormState> {
+  const profile = await getRenderProfile();
+  return guarded(async () => {
+    const outingId = outingIdFrom(formData);
+    await answerDebtTransfer(profile.personId, outingId, transferIdFrom(formData), formData.get("decision") === "accept");
+    revalidatePath(`/roles/${outingId}`);
+  });
+}
+
+export async function cancelDebtTransferAction(_prevState: PaymentFormState, formData: FormData): Promise<PaymentFormState> {
+  const profile = await getRenderProfile();
+  return guarded(async () => {
+    const outingId = outingIdFrom(formData);
+    await cancelDebtTransfer(profile.personId, outingId, transferIdFrom(formData));
+    revalidatePath(`/roles/${outingId}`);
+  });
+}
+

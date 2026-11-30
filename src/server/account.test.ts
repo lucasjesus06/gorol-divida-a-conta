@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { accessRequests, files, notifications, outingParticipants, outingPayers, payments, people, pixKeys, pushSubscriptions, sharedFunds, superAdmins } from "@/db/schema";
 import { approveAccount, createTestDatabase, insertExpense } from "@/test/database";
+import { addAndJoin } from "@/test/join-outing";
 
 const state = vi.hoisted(() => ({ db: undefined as unknown, removed: [] as string[], deleted: [] as string[], authError: null as string | null }));
 vi.mock("@/db/client", () => ({
@@ -37,7 +38,7 @@ let mariaUser: string;
 async function member(name: string, phone: string) {
   const [row] = await db().insert(people).values({ displayName: name, phone: `+55${phone}` }).returning({ id: people.id });
   const userId = await approveAccount(db(), row.id);
-  await outingsServer.addParticipant(lucas, outingId, { name, phone });
+  await addAndJoin(lucas, outingId, { name, phone });
   return { id: row.id, userId };
 }
 

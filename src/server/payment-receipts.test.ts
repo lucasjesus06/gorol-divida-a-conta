@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { files, notifications, paymentReceiptReadings, payments, people } from "@/db/schema";
 import { approveAccount, createTestDatabase } from "@/test/database";
+import { addAndJoin } from "@/test/join-outing";
 
 const state = vi.hoisted(() => ({ db: undefined as unknown }));
 vi.mock("@/db/client", () => ({
@@ -47,7 +48,7 @@ beforeEach(async () => {
   outingId = await outingsServer.createOuting({ personId: lucas, displayName: "Lucas" }, { name: "Churrasco", kind: "event" });
   const [other] = await db().insert(people).values({ displayName: "Maria", phone: "+5511999990001" }).returning();
   await approveAccount(db(), other.id);
-  await outingsServer.addParticipant(lucas, outingId, { name: "Maria", phone: "11999990001" });
+  await addAndJoin(lucas, outingId, { name: "Maria", phone: "11999990001" });
   maria = other.id;
 });
 

@@ -13,6 +13,8 @@ import { joinRequestStatuses } from "../domain/join";
 import { outingIconColors, outingIconEmojis, outingKinds, outingRoles, outingStatuses } from "../domain/outing";
 import { notificationKinds } from "../domain/notification-kinds";
 import { ownershipTransferStatuses } from "../domain/ownership-transfer";
+import { debtTransferStatuses } from "../domain/debt-transfer";
+import { inviteStatuses } from "../domain/invite";
 import { reminderChannels } from "../domain/reminder-channels";
 import { closingVoteDecisions, closingVoteStatuses } from "../domain/closing-vote-status";
 import { fileKinds, fileStatuses } from "../domain/file-kinds";
@@ -173,8 +175,11 @@ export const outingParticipants = pgTable(
     /** Set when the person left or was removed; the row stays so names in past expenses still resolve. */
     leftAt: timestamp("left_at", { withTimezone: true }),
     leftBy: uuid("left_by").references(() => people.id, { onDelete: "restrict" }),
+    /** For someone who already had an account when added: the invite they answer. Empty for guests (they use the link). */
+    inviteStatus: text("invite_status", { enum: inviteStatuses }),
   },
   (table) => [
+    check("outing_participants_invite_status_valid", sql`${table.inviteStatus} is null or ${oneOf(table.inviteStatus, inviteStatuses)}`),
     check("outing_participants_left_matches", sql`(${table.leftAt} is null) = (${table.leftBy} is null)`),
     check("outing_participants_owner_stays", sql`${table.leftAt} is null or ${table.role} <> 'admin'`),
     check("outing_participants_role_valid", oneOf(table.role, outingRoles)),
@@ -1092,3 +1097,58 @@ export const ownershipTransfers = pgTable(
     index("ownership_transfers_to_idx").on(table.toId, table.status),
   ],
 ).enableRLS();
+
+/**
+ * "Transferir minha parte": someone asks another person of the outing to take over part of what they owe there.
+ * Only the server reads and writes it (the policies take every right away from the user).
+ */
+export const debtTransfers = pgTable(
+  "debt_transfers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    outingId: uuid("outing_id")
+      .notNull()
+      .references(() => outings.id, { onDelete: "restrict" }),
+    /** Who asks to hand the debt over. */
+    fromId: uuid("from_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "restrict" }),
+    /** Who is asked to take it over. */
+    toId: uuid("to_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "restrict" }),
+    amountCents: bigint("amount_cents", { mode: "number" }).notNull(),
+    status: text("status", { enum: debtTransferStatuses }).notNull().default("pending"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+  },
+  (table) => [
+    check("debt_transfers_status_valid", oneOf(table.status, debtTransferStatuses)),
+    check("debt_transfers_amount_positive", sql`${table.amountCents} > 0`),
+    check("debt_transfers_different_people", sql`${table.fromId} <> ${table.toId}`),
+    check("debt_transfers_decided_matches_status", sql`(${table.status} = 'pending') = (${table.decidedAt} is null)`),
+    uniqueIndex("debt_transfers_one_pending_idx").on(table.outingId, table.fromId).where(sql`${table.status} = 'pending'`),
+    index("debt_transfers_outing_idx").on(table.outingId, table.status),
+    index("debt_transfers_to_idx").on(table.toId, table.status),
+  ],
+).enableRLS();
+
+/** Once accepted: whose debt changed hands, creditor by creditor, so each creditor knows who owes them now. */
+export const debtTransferItems = pgTable(
+  "debt_transfer_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    transferId: uuid("transfer_id")
+      .notNull()
+      .references(() => debtTransfers.id, { onDelete: "restrict" }),
+    creditorId: uuid("creditor_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "restrict" }),
+    amountCents: bigint("amount_cents", { mode: "number" }).notNull(),
+  },
+  (table) => [
+    check("debt_transfer_items_amount_positive", sql`${table.amountCents} > 0`),
+    uniqueIndex("debt_transfer_items_creditor_idx").on(table.transferId, table.creditorId),
+  ],
+).enableRLS();
+

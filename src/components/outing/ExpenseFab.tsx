@@ -14,11 +14,23 @@ import "./ExpenseFab.css";
 
 /**
  * The expense button in the middle of an open outing and its "Nova despesa" sheet. Who can register expenses
- * (a payer) launches one or reads a note into one; the rest asks to become a payer.
+ * (a payer) launches one or reads a note into one; the rest asks to become a payer, and a guest is invited to create an account first.
  */
 const subscribe = () => () => {};
 
-export function ExpenseFab({ outingId, canRegister, attention }: { outingId: string; canRegister: boolean; /** No expense yet: the button pulses twice to be found. */ attention: boolean }) {
+export function ExpenseFab({
+  outingId,
+  canRegister,
+  isGuest,
+  attention,
+}: {
+  outingId: string;
+  canRegister: boolean;
+  /** Temporary access, without an account: becoming a payer needs an account first. */
+  isGuest: boolean;
+  /** No expense yet: the button pulses twice to be found. */
+  attention: boolean;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const file = useRef<HTMLInputElement>(null);
@@ -55,6 +67,8 @@ export function ExpenseFab({ outingId, canRegister, attention }: { outingId: str
         <p className="text-center text-sm leading-[1.45] text-muted-foreground">Como você quer lançar?</p>
         {canRegister ? (
           <ActionRow href={`/roles/${outingId}/despesas/nova`} icon="🧾" title="Lançar despesa" description="Valor, quem pagou e como dividir" highlight />
+        ) : isGuest ? (
+          <ActionRow href="/pedir-acesso" icon="🙋" title="Criar conta para lançar despesas" description="Com conta você guarda sua chave Pix e o histórico" highlight />
         ) : (
           <ActionRow href={`/roles/${outingId}/despesas/pedir`} icon="🙋" title="Pedir para virar pagante" description="O dono do rolê aprova e você passa a lançar" highlight />
         )}

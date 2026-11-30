@@ -2,13 +2,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DomainError } from "@/domain/domain-error";
 
 const auth = vi.hoisted(() => ({ getRenderProfile: vi.fn() }));
-const lifecycle = vi.hoisted(() => ({ closeOuting: vi.fn(), leaveOuting: vi.fn(), removeParticipant: vi.fn() }));
+const lifecycle = vi.hoisted(() => ({ closeOuting: vi.fn(), leaveOuting: vi.fn(), leaveAsNotParticipant: vi.fn(), removeParticipant: vi.fn(), removeAsNotParticipant: vi.fn(), getRemovalPreview: vi.fn() }));
 const ownership = vi.hoisted(() => ({ offerOwnership: vi.fn(), cancelOwnershipOffer: vi.fn(), answerOwnership: vi.fn() }));
+const invites = vi.hoisted(() => ({ cancelInvite: vi.fn() }));
 const votes = vi.hoisted(() => ({ requestClosing: vi.fn(), answerClosing: vi.fn() }));
 vi.mock("@/server/auth", () => auth);
 vi.mock("@/server/outing-lifecycle", () => lifecycle);
 vi.mock("@/server/closing-votes", () => votes);
 vi.mock("@/server/ownership", () => ownership);
+vi.mock("@/server/invites", () => invites);
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({
   redirect: (path: string) => {
@@ -88,3 +90,47 @@ describe("delegar o rolê", () => {
     expect(ownership.answerOwnership).not.toHaveBeenCalled();
   });
 });
+
+describe("leaveAsNotParticipantAction", () => {
+  it("sai em nome de quem está logado e volta para a lista de rolês", async () => {
+    await expect(actions.leaveAsNotParticipantAction(outingId)).rejects.toThrow("REDIRECT:/roles");
+    expect(lifecycle.leaveAsNotParticipant).toHaveBeenCalledWith("p1", outingId);
+  });
+});
+
+describe("remover alguém do rolê", () => {
+  const targetId = "22222222-2222-4222-8222-222222222222";
+
+  it("mostra as duas escolhas prontas para ler", async () => {
+    lifecycle.getRemovalPreview.mockResolvedValue({
+      mistake: { blocker: null, shareCents: 3400 },
+      keepingAccounts: { blockers: [], openWith: [{ name: "Rafa", netCents: -3000 }] },
+    });
+    expect(await actions.removalChoicesAction(outingId, targetId)).toEqual({
+      mistake: { allowed: true, reason: null, shareText: "R$\u00a034,00" },
+      keeping: { allowed: true, reason: null, staysOpen: ["deve R$\u00a030,00 a Rafa"] },
+    });
+  });
+
+  it("convidado com saldo não sai mantendo as contas, e por engano a parte vai para os outros", async () => {
+    lifecycle.getRemovalPreview.mockResolvedValue({
+      mistake: { blocker: "Você pagou uma despesa deste rolê, então participou dele.", shareCents: 0 },
+      keepingAccounts: { blockers: [{ code: "guest_open_balance", message: "x" }], openWith: [] },
+    });
+    const choices = await actions.removalChoicesAction(outingId, targetId);
+    expect(choices.mistake?.allowed).toBe(false);
+    expect(choices.keeping).toMatchObject({ allowed: false, reason: expect.stringContaining("criar uma conta") });
+    await actions.removeAsNotParticipantAction(outingId, targetId);
+    expect(lifecycle.removeAsNotParticipant).toHaveBeenCalledWith("p1", outingId, targetId);
+  });
+});
+
+describe("cancelInviteAction", () => {
+  it("o dono cancela o convite de quem ainda não entrou", async () => {
+    const participantId = "33333333-3333-4333-8333-333333333333";
+    expect(await actions.cancelInviteAction(outingId, participantId)).toEqual({});
+    expect(invites.cancelInvite).toHaveBeenCalledWith("p1", outingId, participantId);
+    expect(await actions.cancelInviteAction(outingId, "x")).toHaveProperty("error");
+  });
+});
+

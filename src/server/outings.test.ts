@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { outingParticipants, outings, people } from "@/db/schema";
 import { approveAccount, createTestDatabase } from "@/test/database";
+import { addAndJoin } from "@/test/join-outing";
 
 const state = vi.hoisted(() => ({ db: undefined as unknown }));
 vi.mock("@/db/client", () => ({
@@ -39,7 +40,7 @@ describe("criar rolê", () => {
     const detail = await getOuting(lucas.personId, id);
     expect(detail).toMatchObject({ name: "Churrasco de sábado", kind: "event", status: "active", role: "admin" });
     expect(detail.participants).toEqual([
-      { id: expect.any(String), personId: expect.any(String), displayName: "Lucas", role: "admin", phone: "+5511999990000", joined: true, releasable: false, accountRequested: false },
+      { id: expect.any(String), personId: expect.any(String), displayName: "Lucas", role: "admin", phone: "+5511999990000", joined: true, releasable: false, accountRequested: false, hasAccount: true, invite: null },
     ]);
   });
 
@@ -97,7 +98,7 @@ describe("listar e abrir", () => {
   it("participante comum vê os nomes, mas nenhum telefone", async () => {
     await approveAccount(db(), maria);
     const id = await createOuting(lucas, { name: "Churrasco", kind: "event" });
-    await addParticipant(lucas.personId, id, { name: "Mari", phone: "11999990001" });
+    await addAndJoin(lucas.personId, id, { name: "Mari", phone: "11999990001" });
 
     const detail = await getOuting(maria, id);
     expect(detail.role).toBe("member");
@@ -141,7 +142,7 @@ describe("cadastrar participante", () => {
   it("só o dono cadastra", async () => {
     await approveAccount(db(), maria);
     const id = await createOuting(lucas, { name: "Churrasco", kind: "event" });
-    await addParticipant(lucas.personId, id, { name: "Mari", phone: "11999990001" });
+    await addAndJoin(lucas.personId, id, { name: "Mari", phone: "11999990001" });
 
     await expect(addParticipant(maria, id, { name: "Carla", phone: "11977770003" })).rejects.toMatchObject({
       code: "only_admin_manages_outing",

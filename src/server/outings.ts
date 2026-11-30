@@ -5,8 +5,10 @@ import { accessRequests, outingParticipants, outings, people } from "@/db/schema
 import { DomainError } from "@/domain/domain-error";
 import { normalizeOutingName, parseOutingIcon, parseOutingKind, type OutingIcon, type OutingKind, type OutingRole, type OutingStatus } from "@/domain/outing";
 import { assertAdmin, assertParticipant, type Membership } from "@/domain/outing-access";
+import { outingInvited } from "@/domain/notification";
 import { normalizeParticipantInput } from "@/domain/participant";
 import { isApprovedPerson } from "./access";
+import { notify } from "./push";
 
 export type OutingSummary = { id: string; name: string; kind: OutingKind; status: OutingStatus; role: OutingRole; icon: OutingIcon; createdAt: Date; closedAt: Date | null };
 /** An outing in the lists, with how many people are in it. */
@@ -37,8 +39,23 @@ export type OutingDetail = {
   status: OutingStatus;
   role: OutingRole;
   icon: OutingIcon;
-  participants: { id: string; personId: string; displayName: string; role: OutingRole; phone: string | null; joined: boolean; releasable: boolean; accountRequested: boolean }[];
+  /** `phone`, `hasAccount`, `releasable` and `accountRequested` are only known to the owner, who manages the people. */
+  participants: {
+    id: string;
+    personId: string;
+    displayName: string;
+    role: OutingRole;
+    phone: string | null;
+    joined: boolean;
+    releasable: boolean;
+    accountRequested: boolean;
+    hasAccount: boolean;
+    /** Someone with an account who was invited: waiting for the answer, or declined. Null for guests and for who is in. */
+    invite: "pending" | "declined" | null;
+  }[];
 };
+
+const inviteOf = (confirmedAt: Date | null, status: string | null) => (confirmedAt === null && (status === "pending" || status === "declined") ? status : null);
 
 export async function createOuting(
   owner: { personId: string; displayName: string },
@@ -97,13 +114,14 @@ export async function getOuting(personId: string, outingId: string): Promise<Out
       displayName: outingParticipants.displayName,
       role: outingParticipants.role,
       confirmedAt: outingParticipants.confirmedAt,
+      inviteStatus: outingParticipants.inviteStatus,
     })
     .from(outingParticipants)
     .where(and(eq(outingParticipants.outingId, outingId), isNull(outingParticipants.leftAt)))
     .orderBy(asc(outingParticipants.joinedAt));
 
   if (outing.role !== "admin") {
-    return { ...outing, participants: participants.map(({ confirmedAt, ...participant }) => ({ ...participant, phone: null, joined: confirmedAt !== null, releasable: false, accountRequested: false })) };
+    return { ...outing, participants: participants.map(({ confirmedAt, inviteStatus, ...participant }) => ({ ...participant, phone: null, joined: confirmedAt !== null, releasable: false, accountRequested: false, hasAccount: false, invite: inviteOf(confirmedAt, inviteStatus) })) };
   }
 
   const phones = await asService(() =>
@@ -126,7 +144,7 @@ export async function getOuting(personId: string, outingId: string): Promise<Out
   );
   return {
     ...outing,
-    participants: participants.map(({ confirmedAt, ...participant }) => {
+    participants: participants.map(({ confirmedAt, inviteStatus, ...participant }) => {
       const contact = contactByParticipant.get(participant.id);
       const guestUserId = contact?.userId ?? null;
       return {
@@ -134,6 +152,8 @@ export async function getOuting(personId: string, outingId: string): Promise<Out
         phone: contact?.phone ?? null,
         joined: confirmedAt !== null,
         accountRequested: guestUserId !== null && requestedAccounts.has(guestUserId),
+        hasAccount: contact?.accountApprovedAt != null,
+        invite: inviteOf(confirmedAt, inviteStatus),
         releasable: confirmedAt !== null && participant.role === "member" && contact?.accountApprovedAt == null,
       };
     }),
@@ -148,7 +168,7 @@ export async function addParticipant(personId: string, outingId: string, input: 
     throw new DomainError("outing_closed", "Este rolê já foi encerrado.");
   }
 
-  await asService(() =>
+  const invited = await asService(() =>
     getDb().transaction(async (tx) => {
       const [existing] = await tx
         .select({ id: people.id, accountApprovedAt: people.accountApprovedAt })
@@ -186,14 +206,21 @@ export async function addParticipant(personId: string, outingId: string, input: 
         throw new DomainError("participant_name_taken", "Já existe alguém com esse nome no rolê.");
       }
 
-      await tx
-        .insert(outingParticipants)
-        .values({
-          outingId,
-          personId: participantPersonId,
-          displayName: participant.displayName,
-          confirmedAt: hasApprovedAccount ? sql`now()` : null,
-        });
+      // Someone with an account is invited, never put in: they accept (and then show their own name) or decline.
+      await tx.insert(outingParticipants).values({
+        outingId,
+        personId: participantPersonId,
+        displayName: participant.displayName,
+        confirmedAt: null,
+        inviteStatus: hasApprovedAccount ? "pending" : null,
+      });
+      return hasApprovedAccount ? participantPersonId : null;
     }),
   );
+  if (invited) {
+    const [owner] = await asService(() =>
+      getDb().select({ name: outingParticipants.displayName }).from(outingParticipants).where(and(eq(outingParticipants.outingId, outingId), eq(outingParticipants.personId, personId))),
+    );
+    await notify(invited, outingInvited({ inviterName: owner?.name ?? "Alguém", outingName: outing.name }));
+  }
 }

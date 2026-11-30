@@ -22,8 +22,22 @@ import "./outing-people.css";
 const subscribe = () => () => {};
 const canShare = () => typeof navigator !== "undefined" && typeof navigator.share === "function";
 
-/** Generates the outing link: the QR code draws itself, then the address shows once, with copy and share. */
-export function JoinLinkPanel({ outingId, activeUntil }: { outingId: string; activeUntil: string | null }) {
+/**
+ * Generates the outing link: the QR code draws itself, then the address shows once, with copy and share. The link only
+ * confirms who the owner already added, so before adding anybody there is no link, no QR code and sharing is off.
+ */
+export function JoinLinkPanel({
+  outingId,
+  activeUntil,
+  hasPeople,
+  onAddPeople,
+}: {
+  outingId: string;
+  activeUntil: string | null;
+  /** Somebody besides the owner is on the list. */
+  hasPeople: boolean;
+  onAddPeople: () => void;
+}) {
   const [created, create, creating] = useActionState<JoinLinkState, FormData>(createJoinLinkAction, {});
   const [revoked, revoke, revoking] = useActionState<JoinManageState, FormData>(revokeJoinLinkAction, {});
   const shareAvailable = useSyncExternalStore(subscribe, canShare, () => false);
@@ -39,6 +53,24 @@ export function JoinLinkPanel({ outingId, activeUntil }: { outingId: string; act
     const timer = window.setTimeout(() => setCopied(null), durations.copied);
     return () => window.clearTimeout(timer);
   }, [copied]);
+
+  if (!hasPeople) {
+    return (
+      <div className="flex flex-col gap-3">
+        <p className="text-center text-sm leading-[1.45] text-muted-foreground">
+          Adicione as pessoas do rolê antes de compartilhar. O link serve para cada uma confirmar o próprio nome e telefone.
+        </p>
+        <div className="people-two">
+          <Button type="button" variant="secondary" size="lg" disabled>
+            Compartilhar
+          </Button>
+          <Button type="button" variant="hero" size="lg" onClick={onAddPeople}>
+            Adicionar pessoas
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-3">
