@@ -1,8 +1,8 @@
 "use client";
 
-import type { ImageLike } from "tesseract.js";
-import { joinRows } from "./lines";
+import type { PaddleOcrService } from "ppu-paddle-ocr/web";
 import type { OcrReadingMeasure, OcrSource } from "@/domain/ocr-reading";
+import { joinRows } from "./lines";
 import { looksDigital, prepareForReading, toGray, toRgba, type Gray } from "./preprocess";
 
 /** A PDF longer than this is not read: receipts and notes have a page or two. */
@@ -15,37 +15,53 @@ export type DocumentReading = { text: string; measure: OcrReadingMeasure };
 
 type Read = { text: string; source: OcrSource; width: number | null; height: number | null };
 
+/** The models and the ONNX Runtime files, served by the app (see vendor/ocr and scripts/copy-ocr-assets.mjs). */
+const PADDLE = "/ocr/paddle";
+
+let reader: Promise<PaddleOcrService> | null = null;
+
 /**
- * The reader is set for notes and receipts: only the neural network (no older engine), the page read as one block line
- * by line, no dictionary "fixing" abbreviations like REFRIG PET, and the spaces between columns kept. The rows are
- * rebuilt from where each line was found, so a price split from its product goes back next to it.
+ * The PaddleOCR reader, loaded once per visit: the text detector PP-OCRv4 and the recognizer PP-OCRv5 for Latin
+ * languages (accents and spaces), run by ONNX Runtime in WebAssembly. A failed load is tried again next time.
  */
-async function readImage(image: ImageLike, onProgress?: OcrProgress): Promise<string> {
-  const { createWorker, OEM, PSM } = await import("tesseract.js");
-  const worker = await createWorker(
-    "por",
-    OEM.LSTM_ONLY,
-    {
-      workerPath: "/ocr/worker.min.js",
-      corePath: "/ocr/core",
-      langPath: "/ocr/lang",
-      gzip: true,
-      logger: (message) => {
-        if (message.status === "recognizing text") {
-          onProgress?.(Math.round(message.progress * 100));
-        }
+function paddle(): Promise<PaddleOcrService> {
+  reader ??= (async () => {
+    const [{ PaddleOcrService }, ort] = await Promise.all([import("ppu-paddle-ocr/web"), import("onnxruntime-web")]);
+    ort.env.wasm.wasmPaths = "/ocr/ort/";
+    const service = new PaddleOcrService({
+      model: {
+        detection: `${PADDLE}/ch_PP-OCRv4_det_infer.onnx`,
+        recognition: `${PADDLE}/latin_PP-OCRv5_mobile_rec_infer.onnx`,
+        charactersDictionary: `${PADDLE}/ppocrv5_latin_dict.txt`,
       },
-    },
-    { load_system_dawg: "0", load_freq_dawg: "0" },
+      session: { executionProviders: ["wasm"] },
+    });
+    await service.initialize();
+    return service;
+  })().catch((error: unknown) => {
+    reader = null;
+    throw error;
+  });
+  return reader;
+}
+
+/**
+ * Reads the text of a picture. The reader finds each line of text and where it is; the rows are rebuilt from those
+ * places (see lines.ts), so a price far on the right goes back next to its product.
+ */
+async function readImage(canvas: HTMLCanvasElement, onProgress?: OcrProgress): Promise<string> {
+  const service = await paddle();
+  onProgress?.(50);
+  const result = await service.recognize(canvas);
+  const boxes = result.lines.flat();
+  onProgress?.(100);
+  return joinRows(
+    boxes.map(({ text, box }) => ({
+      text,
+      bbox: { x0: box.x, y0: box.y, x1: box.x + box.width, y1: box.y + box.height },
+      baseline: { x0: box.x, y0: box.y + box.height, x1: box.x + box.width, y1: box.y + box.height },
+    })),
   );
-  try {
-    await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK, preserve_interword_spaces: "1" });
-    const { data } = await worker.recognize(image, {}, { text: true, blocks: true });
-    const lines = (data.blocks ?? []).flatMap((block) => block.paragraphs.flatMap((paragraph) => paragraph.lines));
-    return lines.length > 0 ? joinRows(lines) : data.text;
-  } finally {
-    await worker.terminate();
-  }
 }
 
 /** A photo larger than this (on its longest side) is shrunk first: more pixels only make the cleaning slower. */
@@ -54,14 +70,6 @@ const MAX_INPUT_SIDE = 2400;
 function grayOf(canvas: HTMLCanvasElement): Gray {
   const context = canvas.getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D;
   return toGray(context.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height);
-}
-
-function canvasOf(image: Gray): HTMLCanvasElement {
-  const canvas = document.createElement("canvas");
-  canvas.width = image.width;
-  canvas.height = image.height;
-  (canvas.getContext("2d") as CanvasRenderingContext2D).putImageData(new ImageData(toRgba(image), image.width, image.height), 0, 0);
-  return canvas;
 }
 
 /** Draws a photo or a print, turned the way the camera says and within MAX_INPUT_SIDE. */
@@ -77,6 +85,14 @@ async function drawImage(file: File): Promise<HTMLCanvasElement> {
   } finally {
     bitmap.close();
   }
+}
+
+function canvasOf(image: Gray): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  canvas.width = image.width;
+  canvas.height = image.height;
+  (canvas.getContext("2d") as CanvasRenderingContext2D).putImageData(new ImageData(toRgba(image), image.width, image.height), 0, 0);
+  return canvas;
 }
 
 /** Cleans the picture (see preprocess.ts) and reads it. */
