@@ -319,3 +319,16 @@ TOTAL R$ 17,00`);
     expect(draft.warnings[0]).toContain("não bate");
   });
 });
+
+describe("readBillDocument: nomes lidos pelo PaddleOCR", () => {
+  it("troca o 0 e o 1 lidos dentro de palavras e tira os pedacinhos da grade antes do nome", () => {
+    const draft = readBillDocument(`MERCADO
+ITEM COD DESCRICAO QTD UN VL UNIT VL TOTAL
+002 7899876543210 SUC0 DE LARANJA 2 UN 9,00 18,00
+003 7890000000017 7 AGUA SEM GAS 3 UN 5,00 15,00
+004 7622300851804 TABLETE D1AMANTE NEGR0 1 UN 6,99 6,99
+005 7891200234257 ADES1VO SUPER BONDER 10ML 6X1 1 UN 11,99 11,99
+VALOR TOTAL R$ 51,98`);
+    expect(draft.items.map((item) => item.description)).toEqual(["SUCO DE LARANJA", "AGUA SEM GAS", "TABLETE DIAMANTE NEGRO", "ADESIVO SUPER BONDER 10ML 6X1"]);
+  });
+});
