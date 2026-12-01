@@ -1,4 +1,4 @@
-import { eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { accessBans, accessInvites, accessRequests, notifications, outingParticipants, outings, people } from "@/db/schema";
 import { approveAccount, createTestDatabase } from "@/test/database";
@@ -339,6 +339,28 @@ describe("convidado que cria cadastro", () => {
     expect(notices).toHaveLength(1);
     expect(notices[0]).toMatchObject({ personId: dono.id, kind: "guest_requested_account", url: `/roles/${outingId}?visao=participantes` });
     expect(notices[0].body).toContain("Bia");
+  });
+
+  it("o mesmo telefone adicionado depois com outro nome: o cadastro usa o nome do rolê em que a pessoa entrou por último", async () => {
+    const { dono, outingId: primeiro, guestUser, biaId } = await convidadoNoRole();
+    // A Bia saiu; depois, num outro rolê, o mesmo telefone foi adicionado como "Pedrola" e entrou com esse nome.
+    await db().update(outingParticipants).set({ leftAt: new Date(), leftBy: biaId }).where(and(eq(outingParticipants.outingId, primeiro), eq(outingParticipants.personId, biaId)));
+    const segundo = await outingsServer.createOuting({ personId: dono.id, displayName: "Dono" }, { name: "Pizza", kind: "event" });
+    await outingsServer.addParticipant(dono.id, segundo, { name: "Pedrola", phone: "11988880002" });
+    await db().update(outingParticipants).set({ confirmedAt: new Date(Date.now() + 1000) }).where(and(eq(outingParticipants.outingId, segundo), eq(outingParticipants.personId, biaId)));
+
+    expect(await access.getGuestSummary(guestUser)).toEqual({ name: "Pedrola", phone: "+5511988880002" });
+    await access.submitGuestAccessRequest(guestUser, { email: "pedrola@exemplo.com" });
+    const [request] = await access.listAccessRequests();
+    expect(request.name).toBe("Pedrola");
+    const notices = await db().select().from(notifications);
+    expect(notices.every((notice) => notice.body.includes("Pedrola") && !notice.body.includes("Bia"))).toBe(true);
+  });
+
+  it("depois de trocar o nome no rolê, o cadastro usa o nome novo", async () => {
+    const { guestUser, biaId } = await convidadoNoRole();
+    await db().update(outingParticipants).set({ displayName: "Beatriz" }).where(eq(outingParticipants.personId, biaId));
+    expect((await access.getGuestSummary(guestUser))?.name).toBe("Beatriz");
   });
 
   it("quem ainda não está em nenhum rolê não pede cadastro por aqui", async () => {
