@@ -9,12 +9,19 @@ import type { Cents } from "./money";
 export const ocrDocumentKinds = ["note", "receipt"] as const;
 export type OcrDocumentKind = (typeof ocrDocumentKinds)[number];
 
-/** Where the text came from: a photo of paper, a screenshot, a PDF with text, or a scanned PDF read as a picture. */
-export const ocrSources = ["photo", "print", "pdf_text", "pdf_scan"] as const;
+/**
+ * Where the text came from: a photo of paper, a screenshot, a PDF with text, a scanned PDF read as a picture, or the
+ * tax site (SEFAZ) through the QR code of the note.
+ */
+export const ocrSources = ["photo", "print", "pdf_text", "pdf_scan", "qr_sefaz"] as const;
 export type OcrSource = (typeof ocrSources)[number];
 
 /** What the reader made of a note. */
 export const ocrNoteKinds = ["invoice", "card_slip", "unknown"] as const;
+/** What the tax site did with the QR code of a note: showed it, asked for a captcha, was a test note, an unknown page, or failed. */
+export const ocrQrOutcomes = ["found", "captcha", "test_note", "unknown_page", "failed"] as const;
+export type OcrQrOutcome = (typeof ocrQrOutcomes)[number];
+
 /** What happened to a Pix receipt. */
 export const ocrReceiptOutcomes = ["settled", "review", "refused"] as const;
 export type OcrReceiptOutcome = (typeof ocrReceiptOutcomes)[number];
@@ -55,14 +62,24 @@ export function parseMeasure(input: Record<string, unknown>): OcrReadingMeasure 
   return { source, width: width as number | null, height: height as number | null, sizeBytes, durationMs, textLength };
 }
 
-export type OcrNoteResult = { refused: boolean; noteKind: (typeof ocrNoteKinds)[number]; suggestedTotalCents: Cents | null; itemsCount: number; warningsCount: number };
+export type OcrNoteResult = {
+  refused: boolean;
+  noteKind: (typeof ocrNoteKinds)[number];
+  suggestedTotalCents: Cents | null;
+  itemsCount: number;
+  warningsCount: number;
+  /** The QR code of the note, when it had one: the state of the note and what its tax site did. */
+  qr: { state: string; outcome: OcrQrOutcome } | null;
+};
 
 export function parseNoteResult(input: Record<string, unknown>): OcrNoteResult {
-  const { refused, noteKind, suggestedTotalCents, itemsCount, warningsCount } = input;
-  if (typeof refused !== "boolean" || !oneOf(noteKind, ocrNoteKinds) || !(suggestedTotalCents === null || isWhole(suggestedTotalCents, LIMITS.cents)) || !isWhole(itemsCount, LIMITS.count) || !isWhole(warningsCount, LIMITS.count)) {
+  const { refused, noteKind, suggestedTotalCents, itemsCount, warningsCount, qr = null } = input;
+  const qrValid = qr === null || (typeof qr === "object" && /^[A-Z]{2}$/.test(String((qr as { state?: unknown }).state)) && oneOf((qr as { outcome?: unknown }).outcome, ocrQrOutcomes));
+  if (typeof refused !== "boolean" || !oneOf(noteKind, ocrNoteKinds) || !(suggestedTotalCents === null || isWhole(suggestedTotalCents, LIMITS.cents)) || !isWhole(itemsCount, LIMITS.count) || !isWhole(warningsCount, LIMITS.count) || !qrValid) {
     throw invalid();
   }
-  return { refused, noteKind, suggestedTotalCents: suggestedTotalCents as Cents | null, itemsCount, warningsCount };
+  const parsedQr = qr === null ? null : { state: (qr as { state: string }).state, outcome: (qr as { outcome: OcrQrOutcome }).outcome };
+  return { refused, noteKind, suggestedTotalCents: suggestedTotalCents as Cents | null, itemsCount, warningsCount, qr: parsedQr };
 }
 
 export function parseReceiptResult(input: Record<string, unknown>): { outcome: OcrReceiptOutcome; issueCodes: string[] } {
@@ -92,6 +109,8 @@ export type OcrReadingRow = {
   issueCodes: string[];
   rating: OcrRating | null;
   wrongParts: OcrWrongPart[];
+  qrState: string | null;
+  qrOutcome: OcrQrOutcome | null;
 };
 
 export type OcrSummary = {
@@ -105,6 +124,8 @@ export type OcrSummary = {
     good: number;
     wrong: Record<OcrWrongPart, number>;
     bySource: Record<OcrSource, { read: number; totalKept: number; saved: number }>;
+    /** Notes with a QR code, by state: what the tax site did. */
+    qrByState: { state: string; outcomes: Record<OcrQrOutcome, number> }[];
   };
   receipts: { read: number; outcomes: Record<OcrReceiptOutcome, number>; issues: { code: string; count: number }[] };
   /** Middle time of a reading, in milliseconds (half take less, half take more); null without readings. */
@@ -124,6 +145,11 @@ export function summarizeReadings(rows: OcrReadingRow[]): OcrSummary {
     }),
   ) as OcrSummary["notes"]["bySource"];
   const rated = notes.filter((row) => row.rating !== null);
+  const states = [...new Set(notes.flatMap((row) => (row.qrState ? [row.qrState] : [])))].sort();
+  const qrByState = states.map((state) => ({
+    state,
+    outcomes: Object.fromEntries(ocrQrOutcomes.map((outcome) => [outcome, notes.filter((row) => row.qrState === state && row.qrOutcome === outcome).length])) as Record<OcrQrOutcome, number>,
+  }));
   const issueCounts = new Map<string, number>();
   for (const row of receipts) for (const code of row.issueCodes) issueCounts.set(code, (issueCounts.get(code) ?? 0) + 1);
   const durations = rows.map((row) => row.durationMs).sort((a, b) => a - b);
@@ -137,6 +163,7 @@ export function summarizeReadings(rows: OcrReadingRow[]): OcrSummary {
       good: rated.filter((row) => row.rating === "good").length,
       wrong: Object.fromEntries(ocrWrongParts.map((part) => [part, rated.filter((row) => row.wrongParts.includes(part)).length])) as Record<OcrWrongPart, number>,
       bySource,
+      qrByState,
     },
     receipts: {
       read: receipts.length,

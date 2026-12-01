@@ -42,6 +42,8 @@ export async function recordNoteReading(measureInput: Record<string, unknown>, r
         suggestedTotalCents: result.suggestedTotalCents,
         itemsCount: result.itemsCount,
         warningsCount: result.warningsCount,
+        qrState: result.qr?.state ?? null,
+        qrOutcome: result.qr?.outcome ?? null,
       })
       .returning({ id: ocrReadings.id }),
   );
@@ -111,6 +113,8 @@ export async function getReadingSummary(days = 30, now = new Date()): Promise<Oc
         issueCodes: ocrReadings.issueCodes,
         rating: ocrReadings.rating,
         wrongParts: ocrReadings.wrongParts,
+        qrState: ocrReadings.qrState,
+        qrOutcome: ocrReadings.qrOutcome,
       })
       .from(ocrReadings)
       .where(gte(ocrReadings.createdAt, new Date(now.getTime() - days * 24 * HOUR_MS))),

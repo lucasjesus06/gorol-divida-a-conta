@@ -1,0 +1,5 @@
+ALTER TABLE "ocr_readings" DROP CONSTRAINT "ocr_readings_source_valid";--> statement-breakpoint
+ALTER TABLE "ocr_readings" ADD COLUMN "qr_state" text;--> statement-breakpoint
+ALTER TABLE "ocr_readings" ADD COLUMN "qr_outcome" text;--> statement-breakpoint
+ALTER TABLE "ocr_readings" ADD CONSTRAINT "ocr_readings_qr_valid" CHECK (("ocr_readings"."qr_state" is null) = ("ocr_readings"."qr_outcome" is null) and ("ocr_readings"."qr_outcome" is null or ("ocr_readings"."kind" = 'note' and "ocr_readings"."qr_outcome" in ('found', 'captcha', 'test_note', 'unknown_page', 'failed') and "ocr_readings"."qr_state" ~ '^[A-Z]{2}$')));--> statement-breakpoint
+ALTER TABLE "ocr_readings" ADD CONSTRAINT "ocr_readings_source_valid" CHECK ("ocr_readings"."source" in ('photo', 'print', 'pdf_text', 'pdf_scan', 'qr_sefaz'));

@@ -221,7 +221,8 @@ Há dois níveis de configuração, todos em telas do aplicativo:
 - **Sinal automático:** quando a despesa é salva logo depois de ler a nota, o **valor salvo** fica ao lado do total sugerido; a diferença mostra se o leitor acertou sem perguntar nada. Só a despesa nova conta (a correção não), uma vez, até 24 horas depois da leitura.
 - **Pergunta opcional:** depois da leitura da nota, uma linha discreta pergunta **"A leitura acertou?"** (👍/👎); no 👎, a pessoa marca o que errou (total, itens, nome do lugar). Uma resposta por leitura, até 24 horas depois. O comprovante não pergunta (o resultado já diz).
 - **Medir nunca atrapalha:** dado inválido é ignorado e nada volta como erro para a pessoa. A tabela tem RLS ligado e **o cliente comum não lê nem grava**; só o servidor.
-- **Resumo** em Configurações → Administração (só super administrador): últimos 30 dias, notas lidas e recusadas, total mantido ao salvar (no geral e por origem), respostas e o que errou, resultado e motivos dos comprovantes e o tempo mediano.
+- **Nota pelo QR Code:** a leitura guarda a origem **"QR Code (SEFAZ)"** quando a nota veio da SEFAZ e, em toda nota com QR, o **estado** e **o que a SEFAZ fez** (trouxe a nota, pediu captcha, nota de teste, página desconhecida, falhou), para saber em produção quais estados funcionam.
+- **Resumo** em Configurações → Administração (só super administrador): últimos 30 dias, as notas com QR Code por estado, notas lidas e recusadas, total mantido ao salvar (no geral e por origem), respostas e o que errou, resultado e motivos dos comprovantes e o tempo mediano.
 
 ### Enviar documento: compartilhar, botão e arrastar (GOR-18)
 

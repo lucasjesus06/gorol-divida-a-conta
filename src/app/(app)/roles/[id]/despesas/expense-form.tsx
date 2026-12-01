@@ -13,6 +13,7 @@ import { ItemInput } from "@/components/items/ItemInput";
 import { Button } from "@/components/ui/button";
 import { inputClass } from "@/components/ui/field-styles";
 import { noteRefusal, readBillDocument, type BillDraft } from "@/domain/bill-document";
+import type { OcrQrOutcome } from "@/domain/ocr-reading";
 import { formatCents } from "@/domain/money";
 import { readDocument } from "@/lib/ocr/read-document";
 import { readQrCode } from "@/lib/ocr/read-qr";
@@ -36,11 +37,19 @@ function draftTotal(draft: BillDraft): number | null {
   return draft.items.reduce((sum, item) => sum + item.totalCents, 0) + (draft.serviceChargeCents ?? 0) - (draft.discountCents ?? 0);
 }
 
-/** The note behind its QR code, from the tax site; null when there is no QR or the site did not show it. */
-async function noteFromQrCode(file: File): Promise<BillDraft | null> {
+type QrRead = { draft: BillDraft | null; qr: { state: string; outcome: OcrQrOutcome } } | null;
+
+/**
+ * The note behind its QR code, from the tax site: the draft when the site showed it, and in any case the state of the
+ * note and what the site did (kept to know which states work). Null when there is no QR of a consumer note.
+ */
+async function noteFromQrCode(file: File): Promise<QrRead> {
   try {
     const qr = await readQrCode(file);
-    return qr ? ((await readNoteFromQrAction({ qr })).draft ?? null) : null;
+    if (!qr) return null;
+    const note = await readNoteFromQrAction({ qr });
+    if (!note.state) return null;
+    return { draft: note.draft ?? null, qr: { state: note.state, outcome: note.draft ? "found" : (note.unavailable ?? "failed") } };
   } catch {
     // Without the QR the photo is read as before.
     return null;
@@ -191,9 +200,13 @@ export function ExpenseForm({
     setReading(0);
     setReadingId(null);
     // First the QR code of the note: when the tax site shows it, the note is exact and the photo is not read.
-    const fromTaxSite = file.type === "application/pdf" ? null : await noteFromQrCode(file);
+    const started = performance.now();
+    const qrRead = file.type === "application/pdf" ? null : await noteFromQrCode(file);
+    const fromTaxSite = qrRead?.draft ?? null;
     let text = "";
-    let measure: Awaited<ReturnType<typeof readDocument>>["measure"] | null = null;
+    let measure: Awaited<ReturnType<typeof readDocument>>["measure"] | null = fromTaxSite
+      ? { source: "qr_sefaz", width: null, height: null, sizeBytes: file.size, durationMs: Math.round(performance.now() - started), textLength: 0 }
+      : null;
     if (!fromTaxSite) {
       try {
         ({ text, measure } = await readDocument(file, setReading));
@@ -210,7 +223,7 @@ export function ExpenseForm({
       // How the reader did is kept (numbers only), so the amount saved and the answer below can be compared with it.
       void recordNoteReadingAction({
         measure,
-        result: { refused: refusal !== null, noteKind: drafted.kind, suggestedTotalCents: draftTotal(drafted), itemsCount: drafted.items.length, warningsCount: drafted.warnings.length },
+        result: { refused: refusal !== null, noteKind: drafted.kind, suggestedTotalCents: draftTotal(drafted), itemsCount: drafted.items.length, warningsCount: drafted.warnings.length, qr: qrRead?.qr ?? null },
       }).then((recorded) => {
         // Another note may have been read meanwhile: only the latest one is followed.
         if (!refusal && recorded.readingId && attempt === readAttempt.current) setReadingId(recorded.readingId);
