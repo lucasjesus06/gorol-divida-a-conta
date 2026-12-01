@@ -38,7 +38,7 @@ async function History() {
             <h2 key={month} className="mt-2 text-[13px] font-bold uppercase tracking-[.06em] text-muted-foreground">
               {month}
             </h2>,
-            ...list.map((outing) => <OutingCard key={outing.id} id={outing.id} name={outing.name} icon={outing.icon} meta={outingMeta(outing, stats.get(outing.id))} muted />),
+            ...list.map((outing) => <OutingCard key={outing.id} id={outing.id} name={outing.name} icon={outing.icon} meta={outingMeta(outing, stats.get(outing.id), "Rolê encerrado")} muted />),
           ])}
         </div>
       )}
