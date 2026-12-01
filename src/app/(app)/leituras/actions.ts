@@ -3,7 +3,10 @@
 import { DomainError } from "@/domain/domain-error";
 import { isUuid } from "@/lib/uuid";
 import { getRenderProfile } from "@/server/auth";
+import type { BillDraft } from "@/domain/bill-document";
+import { draftFromNfce } from "@/domain/nfce";
 import { rateNoteReading, recordNoteReading, recordReceiptReading } from "@/server/ocr-readings";
+import { fetchNoteFromQr, type SefazUnavailable } from "@/server/sefaz";
 
 /**
  * How the document reader did, sent by the screen after each reading. Measuring never gets in the way: invalid data
@@ -35,4 +38,14 @@ export async function rateNoteReadingAction(input: { readingId: string; rating: 
   await getRenderProfile();
   if (!isUuid(input.readingId)) return;
   await quietly(() => rateNoteReading(input.readingId, input.rating, input.wrongParts));
+}
+
+export type QrNote = { draft?: BillDraft; state?: string; unavailable?: SefazUnavailable };
+
+/** The QR code of the note was read on the device: the note comes from the tax site, exact. */
+export async function readNoteFromQrAction(input: { qr: string }): Promise<QrNote> {
+  await getRenderProfile();
+  const result = await fetchNoteFromQr(String(input.qr ?? "").slice(0, 2000));
+  if (!result) return {};
+  return result.found ? { draft: draftFromNfce(result.page), state: result.state } : { state: result.state, unavailable: result.reason };
 }

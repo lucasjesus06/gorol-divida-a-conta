@@ -5,6 +5,8 @@ const auth = vi.hoisted(() => ({ getRenderProfile: vi.fn() }));
 const readings = vi.hoisted(() => ({ recordNoteReading: vi.fn(), recordReceiptReading: vi.fn(), rateNoteReading: vi.fn() }));
 vi.mock("@/server/auth", () => auth);
 vi.mock("@/server/ocr-readings", () => readings);
+const sefaz = vi.hoisted(() => ({ fetchNoteFromQr: vi.fn() }));
+vi.mock("@/server/sefaz", () => sefaz);
 
 const actions = await import("./actions");
 const readingId = "11111111-1111-4111-8111-111111111111";
@@ -34,5 +36,17 @@ describe("leituras de documentos pela tela", () => {
     expect(readings.rateNoteReading).not.toHaveBeenCalled();
     await actions.rateNoteReadingAction({ readingId, rating: "bad", wrongParts: ["total"] });
     expect(readings.rateNoteReading).toHaveBeenCalledWith(readingId, "bad", ["total"]);
+  });
+});
+
+describe("nota pelo QR", () => {
+  it("devolve o rascunho da nota da SEFAZ, ou o motivo de não ter vindo", async () => {
+    sefaz.fetchNoteFromQr.mockResolvedValue({ state: "RS", found: true, page: { place: "BAR", date: null, items: [{ description: "PIZZA", quantity: "1", unit: "UN", unitCents: 4000, totalCents: 4000 }], discountCents: null, totalCents: 4000 } });
+    expect(await actions.readNoteFromQrAction({ qr: "https://x.gov.br" })).toMatchObject({ state: "RS", draft: { totalCents: 4000, items: [{ description: "PIZZA" }] } });
+    sefaz.fetchNoteFromQr.mockResolvedValue({ state: "MG", found: false, reason: "captcha" });
+    expect(await actions.readNoteFromQrAction({ qr: "https://x.gov.br" })).toEqual({ state: "MG", unavailable: "captcha" });
+    sefaz.fetchNoteFromQr.mockResolvedValue(null);
+    expect(await actions.readNoteFromQrAction({ qr: "outro QR" })).toEqual({});
+    expect(auth.getRenderProfile).toHaveBeenCalled();
   });
 });

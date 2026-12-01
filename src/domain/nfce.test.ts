@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asksForCaptcha, parseNfcePage, parseNfceQr } from "./nfce";
+import { asksForCaptcha, draftFromNfce, parseNfcePage, parseNfceQr } from "./nfce";
 
 // Chaves e páginas de exemplo no formato da NFC-e; não são notas reais.
 const KEY_RS = "43200188212113026834650010002731079745877064";
@@ -57,5 +57,16 @@ describe("parseNfcePage", () => {
     expect(asksForCaptcha(page)).toBe(false);
     expect(parseNfcePage(page.replace(/<span class="valor">54,00<\/span>/, ""))).toBeNull();
     expect(parseNfcePage("<html>Erro</html>")).toBeNull();
+  });
+});
+
+describe("draftFromNfce", () => {
+  it("vira o rascunho da despesa, com os itens, o desconto e o total exatos, sem avisos", () => {
+    const draft = draftFromNfce(parseNfcePage(page)!);
+    expect(draft).toMatchObject({ kind: "invoice", description: "BAR DO ZE LTDA", date: "2020-01-30", discountCents: 425, totalCents: 11000, warnings: [] });
+    expect(draft.items).toEqual([
+      { description: "CERVEJA LONG NECK", totalCents: 5400, quantity: "6" },
+      { description: "PICANHA & FRITAS", totalCents: 6025, quantity: "0,5" },
+    ]);
   });
 });

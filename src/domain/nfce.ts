@@ -1,3 +1,4 @@
+import type { BillDraft } from "./bill-document";
 import type { Cents } from "./money";
 
 /**
@@ -114,4 +115,18 @@ export function parseNfcePage(html: string): NfcePage | null {
 /** Whether the tax site asked for a captcha instead of showing the note. */
 export function asksForCaptcha(html: string): boolean {
   return /g-recaptcha|recaptcha|hcaptcha|captcha/i.test(html) && !/id="tabResult"/i.test(html);
+}
+
+/** The note from the tax site as the draft of an expense: exact, so nothing to warn about. */
+export function draftFromNfce(page: NfcePage): BillDraft {
+  return {
+    kind: "invoice",
+    description: page.place,
+    date: page.date,
+    items: page.items.map((item) => ({ description: item.description, totalCents: item.totalCents, quantity: item.quantity })),
+    serviceChargeCents: null,
+    discountCents: page.discountCents,
+    totalCents: page.totalCents,
+    warnings: [],
+  };
 }

@@ -15,7 +15,8 @@ import { inputClass } from "@/components/ui/field-styles";
 import { noteRefusal, readBillDocument, type BillDraft } from "@/domain/bill-document";
 import { formatCents } from "@/domain/money";
 import { readDocument } from "@/lib/ocr/read-document";
-import { recordNoteReadingAction } from "@/app/(app)/leituras/actions";
+import { readQrCode } from "@/lib/ocr/read-qr";
+import { readNoteFromQrAction, recordNoteReadingAction } from "@/app/(app)/leituras/actions";
 import { ReadingFeedback } from "@/app/(app)/leituras/reading-feedback";
 import { takePendingDocument } from "@/lib/pending-document";
 import { createSupabaseUploadClient } from "@/lib/supabase/browser";
@@ -33,6 +34,17 @@ function draftTotal(draft: BillDraft): number | null {
   if (draft.totalCents !== null) return draft.totalCents;
   if (draft.items.length === 0) return null;
   return draft.items.reduce((sum, item) => sum + item.totalCents, 0) + (draft.serviceChargeCents ?? 0) - (draft.discountCents ?? 0);
+}
+
+/** The note behind its QR code, from the tax site; null when there is no QR or the site did not show it. */
+async function noteFromQrCode(file: File): Promise<BillDraft | null> {
+  try {
+    const qr = await readQrCode(file);
+    return qr ? ((await readNoteFromQrAction({ qr })).draft ?? null) : null;
+  } catch {
+    // Without the QR the photo is read as before.
+    return null;
+  }
 }
 
 /** What was read from the note: a single amount, or the items, which stay only as a reference for checking. */
@@ -178,16 +190,20 @@ export function ExpenseForm({
     const attempt = ++readAttempt.current;
     setReading(0);
     setReadingId(null);
+    // First the QR code of the note: when the tax site shows it, the note is exact and the photo is not read.
+    const fromTaxSite = file.type === "application/pdf" ? null : await noteFromQrCode(file);
     let text = "";
     let measure: Awaited<ReturnType<typeof readDocument>>["measure"] | null = null;
-    try {
-      ({ text, measure } = await readDocument(file, setReading));
-    } catch {
-      // A file that cannot be read is refused just below, like any other document that is not a note.
-      text = "";
+    if (!fromTaxSite) {
+      try {
+        ({ text, measure } = await readDocument(file, setReading));
+      } catch {
+        // A file that cannot be read is refused just below, like any other document that is not a note.
+        text = "";
+      }
     }
-    const drafted = readBillDocument(text);
-    const refusal = noteRefusal(text, drafted);
+    const drafted = fromTaxSite ?? readBillDocument(text);
+    const refusal = fromTaxSite ? null : noteRefusal(text, drafted);
     setReading(null);
     setNoteError(refusal);
     if (measure) {

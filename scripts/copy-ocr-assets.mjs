@@ -1,5 +1,5 @@
-// Copies what the browser needs to read documents (the OCR engine, the Portuguese language data and
-// the PDF reader) into public/ocr, so nothing is fetched from another site. Runs after npm install.
+// Copies what the browser needs to read documents (the OCR engine, the Portuguese language data, the PDF reader and
+// the QR code reader) into public/ocr, so nothing is fetched from another site. Runs after npm install.
 import { cpSync, existsSync, mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
@@ -22,3 +22,4 @@ for (const file of readdirSync(join(modules, "tesseract.js-core"))) {
 }
 cpSync(join(modules, "@tesseract.js-data", "por", "4.0.0_best_int", "por.traineddata.gz"), join(target, "lang", "por.traineddata.gz"));
 cpSync(join(modules, "pdfjs-dist", "build", "pdf.worker.min.mjs"), join(target, "pdf.worker.min.mjs"));
+cpSync(join(modules, "zxing-wasm", "dist", "reader", "zxing_reader.wasm"), join(target, "zxing_reader.wasm"));
