@@ -18,7 +18,7 @@ import { inviteStatuses } from "../domain/invite";
 import { reminderChannels } from "../domain/reminder-channels";
 import { closingVoteDecisions, closingVoteStatuses } from "../domain/closing-vote-status";
 import { fileKinds, fileStatuses } from "../domain/file-kinds";
-import { ocrDocumentKinds, ocrNoteKinds, ocrRatings, ocrReceiptOutcomes, ocrSources } from "../domain/ocr-reading";
+import { ocrDocumentKinds, ocrNoteKinds, ocrQrOutcomes, ocrRatings, ocrReceiptOutcomes, ocrSources } from "../domain/ocr-reading";
 import { pixKeyTypes } from "../domain/pix-key-types";
 
 const oneOf = (column: AnyPgColumn, values: readonly string[]) =>
@@ -1175,6 +1175,9 @@ export const ocrReadings = pgTable(
     suggestedTotalCents: bigint("suggested_total_cents", { mode: "number" }),
     itemsCount: integer("items_count"),
     warningsCount: integer("warnings_count"),
+    /** The QR code of the note, when it had one: its state and what the tax site did. */
+    qrState: text("qr_state"),
+    qrOutcome: text("qr_outcome", { enum: ocrQrOutcomes }),
     /** The amount the person saved in the expense after reading the note. */
     savedTotalCents: bigint("saved_total_cents", { mode: "number" }),
     savedAt: timestamp("saved_at", { withTimezone: true }),
@@ -1197,6 +1200,7 @@ export const ocrReadings = pgTable(
     check("ocr_readings_saved_matches", sql`(${table.savedTotalCents} is null) = (${table.savedAt} is null)`),
     check("ocr_readings_note_fields", sql`${table.kind} = 'note' or (${table.noteKind} is null and ${table.suggestedTotalCents} is null and ${table.savedTotalCents} is null and ${table.rating} is null)`),
     check("ocr_readings_receipt_fields", sql`${table.kind} = 'receipt' or ${table.receiptOutcome} is null`),
+    check("ocr_readings_qr_valid", sql`(${table.qrState} is null) = (${table.qrOutcome} is null) and (${table.qrOutcome} is null or (${table.kind} = 'note' and ${oneOf(table.qrOutcome, ocrQrOutcomes)} and ${table.qrState} ~ '^[A-Z]{2}$'))`),
     index("ocr_readings_created_idx").on(table.createdAt),
   ],
 ).enableRLS();

@@ -31,6 +31,14 @@ describe("leituras de documentos", () => {
     expect(row).toMatchObject({ kind: "note", source: "photo", suggestedTotalCents: 4550, savedTotalCents: 4500, rating: "bad", wrongParts: ["total"] });
   });
 
+  it("guarda o estado e o que a SEFAZ fez com o QR da nota", async () => {
+    await server.recordNoteReading({ ...measure, source: "qr_sefaz", width: null, height: null, textLength: 0 }, { ...note, qr: { state: "RS", outcome: "found" } });
+    await server.recordNoteReading(measure, { ...note, qr: { state: "MG", outcome: "captcha" } });
+    const rows = await db().select().from(ocrReadings);
+    expect(rows.map((row) => [row.source, row.qrState, row.qrOutcome]).sort()).toEqual([["photo", "MG", "captcha"], ["qr_sefaz", "RS", "found"]]);
+    expect((await server.getReadingSummary()).notes.qrByState.map((entry) => entry.state)).toEqual(["MG", "RS"]);
+  });
+
   it("o valor salvo e a resposta valem uma vez só, e só para a leitura recente", async () => {
     const id = await server.recordNoteReading(measure, note);
     await server.markNoteSaved(id, 4500);

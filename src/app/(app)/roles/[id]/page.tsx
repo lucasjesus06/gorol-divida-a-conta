@@ -55,10 +55,12 @@ const dateFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeSt
  */
 type View = "inicio" | "participantes" | "divisao";
 
-function parseView(value: string | string[] | undefined): View {
+function parseView(value: string | string[] | undefined, closed: boolean): View {
   if (value === "participantes" || value === "convite") return "participantes";
+  if (value === "inicio" || value === "despesas") return "inicio";
   if (value === "divisao" || value === "acertos" || value === "pagamentos") return "divisao";
-  return "inicio";
+  // An outing already closed opens on what is left to pay; its expenses are a tap away.
+  return closed ? "divisao" : "inicio";
 }
 
 const viewSubtitles = { participantes: "Participantes", divisao: "Divisão das despesas" } as const;
@@ -206,7 +208,7 @@ function OutingMain({
             ))}
           </ul>
         )}
-        {scene && scene.expenses.length > 0 && <CloseAccountsButton outingId={outing.id} name={outing.name} icon={outing.icon} data={scene} />}
+        {scene && scene.expenses.length > 0 && <CloseAccountsButton outingId={outing.id} name={outing.name} icon={outing.icon} data={scene} closed={outing.status === "closed"} />}
       </section>
       {closingVote && <ClosingVotePanel outingId={outing.id} vote={closingVote} />}
       {closeBlockers && (
@@ -472,6 +474,9 @@ function DivisionView({
   return (
     <div className="flex flex-col gap-8">
       <AloneNotice outing={outing} />
+      {outing.status === "closed" && (
+        <ActionRow href={`/roles/${outing.id}?visao=despesas`} icon="🧾" title="Rolê encerrado" description="Ver as despesas e os participantes" next />
+      )}
       <section className="card-surface flex flex-col gap-2 p-5">
         <h2 className="text-lg font-bold">{net < 0 ? "Você deve" : net > 0 ? "Você tem a receber" : "Você está em dia"}</h2>
         {net !== 0 && <p className="text-3xl font-extrabold">{formatCents(Math.abs(net))}</p>}
@@ -793,7 +798,8 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
 
   const isAdmin = outing.role === "admin";
   const query = await searchParams;
-  const view = parseView(query.visao);
+  const closed = outing.status === "closed";
+  const view = parseView(query.visao, closed);
   const main = view === "inicio";
   const division = view === "divisao";
   // Everything the view needs is read together; the vote is settled in the same round because it can close the outing.
@@ -836,8 +842,8 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
         id={outing.id}
         name={outing.name}
         icon={outing.icon}
-        backHref={main ? (outing.status === "closed" ? "/historico" : "/roles") : `/roles/${outing.id}`}
-        subtitle={main ? status : viewSubtitles[view]}
+        backHref={closed ? (division ? "/historico" : `/roles/${outing.id}`) : main ? "/roles" : `/roles/${outing.id}`}
+        subtitle={main ? status : closed && division ? "Rolê encerrado" : viewSubtitles[view]}
       />
       {ownership.pending && outing.status === "active" && (
         <OwnershipOffer outingId={outing.id} transferId={ownership.pending.id} fromName={ownership.pending.fromName} toName={ownership.pending.toName} forMe={ownership.pending.toId === profile.personId} />

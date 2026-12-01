@@ -154,7 +154,8 @@ function readItem(line: string): ReadItem | null {
   // The item number and the product code at the start are not part of the name: "001 188 MARMITEX", "001 7891234567890
   // LEITE", "AR062021 REF.TISS". A lone number before a word is a quantity ("2 CERVEJA"), unless it has 3 digits or more.
   const tokens = line.split(" ");
-  const startsWithWord = (index: number) => /[A-Za-zÀ-ÿ]{2,}/.test(tokens[index] ?? "");
+  // A stray character the reader took from the lines of a table may sit between the code and the name ("7 AGUA").
+  const startsWithWord = (index: number) => /[A-Za-zÀ-ÿ]{2,}/.test(tokens[index] ?? "") || ((tokens[index] ?? "").length === 1 && /[A-Za-zÀ-ÿ]{2,}/.test(tokens[index + 1] ?? ""));
   if (/^\d{1,3}$/.test(tokens[0] ?? "") && isCode(tokens[1] ?? "") && startsWithWord(2)) tokens.splice(0, 2);
   else if (/^[0-9A-Z]{8,16}$/.test(tokens[0] ?? "") && isCode(tokens[0] ?? "") && startsWithWord(1)) tokens.splice(0, 1);
   let rest = tokens.join(" ");
@@ -202,6 +203,12 @@ function readItem(line: string): ReadItem | null {
   // A leading code of three or more digits is the product code, not a quantity.
   rest = rest.replace(/^\d{3,}\s+/, "").replace(/^[-–—.|\s]+|[-–—.|<>\s]+$/g, "");
 
+  // Bits the reader takes from the lines of a table ("7", "T", ")") between the code and the name, and a 0 or a 1 read
+  // inside a word ("SUC0", "D1AMANTE") are cleaned from the name.
+  rest = rest
+    .replace(/^(?:[^\s\p{L}\d]|\S)\s+(?=\p{L}{2,})/u, "")
+    .replace(/(?<=\p{L})0(?![\d.,])/gu, "O")
+    .replace(/(?<=\p{L})1(?=\p{L})/gu, "I");
   const letters = rest.replace(/[^A-Za-zÀ-ÿ]/g, "");
   if (letters.length < 3) return null;
 

@@ -6,7 +6,7 @@ import { listAccessRequests, listAccounts, listInvites } from "@/server/access";
 import { requireSuperAdmin } from "@/server/auth";
 import { listBannedPeople } from "@/server/bans";
 import { getReadingSummary } from "@/server/ocr-readings";
-import type { OcrSource, OcrSummary } from "@/domain/ocr-reading";
+import type { OcrQrOutcome, OcrSource, OcrSummary } from "@/domain/ocr-reading";
 import { AccountActions, DismissInviteButton, InviteCreator, LiftBanButton, RequestCard, RevokeInviteButton } from "./admin-panel";
 
 export const metadata: Metadata = {
@@ -105,7 +105,8 @@ async function AdminContent() {
   );
 }
 
-const sourceLabels: Record<OcrSource, string> = { photo: "Foto", print: "Print", pdf_text: "PDF com texto", pdf_scan: "PDF escaneado" };
+const sourceLabels: Record<OcrSource, string> = { photo: "Foto", print: "Print", pdf_text: "PDF com texto", pdf_scan: "PDF escaneado", qr_sefaz: "QR Code (SEFAZ)" };
+const qrOutcomeLabels: Record<OcrQrOutcome, string> = { found: "nota trazida", captcha: "pediu captcha", test_note: "nota de teste", unknown_page: "página desconhecida", failed: "falhou" };
 const issueLabels: Record<string, string> = {
   not_a_pix_receipt: "Não é comprovante de Pix",
   scheduled_pix: "Pix agendado",
@@ -148,6 +149,22 @@ function ReadingSummary({ summary }: { summary: OcrSummary }) {
               </li>
             ))}
         </ul>
+        {notes.qrByState.length > 0 && (
+          <>
+            <p className="font-semibold">Notas com QR Code, por estado</p>
+            <ul className="text-muted-foreground">
+              {notes.qrByState.map(({ state, outcomes }) => (
+                <li key={state}>
+                  {state}:{" "}
+                  {(Object.keys(qrOutcomeLabels) as OcrQrOutcome[])
+                    .filter((outcome) => outcomes[outcome] > 0)
+                    .map((outcome) => `${qrOutcomeLabels[outcome]} ${outcomes[outcome]}`)
+                    .join(" · ")}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </div>
       <div className="card-surface flex flex-col gap-2 p-3 text-sm">
         <p className="font-semibold">Comprovantes de Pix: {receipts.read} lidos</p>

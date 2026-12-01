@@ -62,11 +62,25 @@ function useScene(outingId: string, data: SceneData) {
   return { scene, version, play: () => setPlaying(true) };
 }
 
-/** "Fechar as contas" in the summary: asks first, then plays the scene; once seen, it opens the Acertos directly. */
-export function CloseAccountsButton({ outingId, name, icon, data }: { outingId: string; name: string; icon: OutingIconData; data: SceneData }) {
+/**
+ * "Fechar as contas" in the summary: asks first, then plays the scene; once seen, it opens the Acertos directly. On an
+ * outing already closed it stays in gray, as "Contas fechadas": the closing is done.
+ */
+export function CloseAccountsButton({ outingId, name, icon, data, closed = false }: { outingId: string; name: string; icon: OutingIconData; data: SceneData; closed?: boolean }) {
   const router = useRouter();
   const [asking, setAsking] = useState(false);
   const { scene, version, play } = useScene(outingId, data);
+
+  if (closed) {
+    return (
+      <Button type="button" variant="secondary" size="lg" className="mt-1.5 w-full" disabled aria-label="Contas fechadas: o rolê foi encerrado">
+        <svg viewBox="0 0 24 24" aria-hidden className="!size-[18px] fill-none stroke-muted-foreground" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">
+          <path d="M5 12.5l4.5 4.5L19 7.5" />
+        </svg>
+        Contas fechadas
+      </Button>
+    );
+  }
 
   return (
     <>
