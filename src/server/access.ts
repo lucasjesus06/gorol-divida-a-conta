@@ -127,13 +127,32 @@ async function submitAccessRequestImpl(input: { name: string; email: string; pho
     .onConflictDoNothing();
 }
 
+/**
+ * The guest of this session: their phone, and the name they use. The same phone may have come into other outings
+ * under other names (the owner types a name when adding someone), so the name is the one they have in the outing
+ * they came into last, which they confirmed or chose when coming in.
+ */
+async function findGuest(guestUserId: string) {
+  const [person] = await getDb()
+    .select({ id: people.id, name: people.displayName, phone: people.phone, accountApprovedAt: people.accountApprovedAt })
+    .from(people)
+    .where(eq(people.userId, guestUserId));
+  if (!person) {
+    return null;
+  }
+  const [latest] = await getDb()
+    .select({ name: outingParticipants.displayName })
+    .from(outingParticipants)
+    .where(and(eq(outingParticipants.personId, person.id), isNotNull(outingParticipants.confirmedAt)))
+    .orderBy(desc(outingParticipants.confirmedAt))
+    .limit(1);
+  return { ...person, name: latest?.name ?? person.name };
+}
+
 async function submitGuestAccessRequestImpl(guestUserId: string, input: { email: string }) {
   const email = normalizeEmail(input.email);
   await assertNotBanned({ email });
-  const [guest] = await getDb()
-    .select({ name: people.displayName, phone: people.phone, accountApprovedAt: people.accountApprovedAt })
-    .from(people)
-    .where(eq(people.userId, guestUserId));
+  const guest = await findGuest(guestUserId);
   if (!guest || guest.accountApprovedAt !== null) {
     throw new DomainError("guest_without_person", "Entre primeiro em um rolê para criar o cadastro.");
   }
@@ -163,10 +182,7 @@ async function submitGuestAccessRequestImpl(guestUserId: string, input: { email:
 }
 
 async function getGuestSummaryImpl(guestUserId: string) {
-  const [guest] = await getDb()
-    .select({ name: people.displayName, phone: people.phone, accountApprovedAt: people.accountApprovedAt })
-    .from(people)
-    .where(eq(people.userId, guestUserId));
+  const guest = await findGuest(guestUserId);
   return guest && guest.accountApprovedAt === null ? { name: guest.name, phone: guest.phone } : null;
 }
 
