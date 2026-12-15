@@ -199,7 +199,9 @@ function OutingMain({
       <PayerRequests outing={outing} requests={payerRequests} />
       <section className="flex flex-col gap-2">
         <h2 className="text-[13px] font-bold uppercase tracking-[.06em] text-muted-foreground">Despesas</h2>
-        {expenses.length === 0 ? (
+        {expenses.length > 0 && expenses.every((expense) => expense.status === "voided") ? (
+          <p className="card-surface p-5 text-sm text-muted-foreground">Todas as despesas deste rolê foram anuladas.</p>
+        ) : expenses.length === 0 ? (
           <p className="card-surface p-5 text-sm text-muted-foreground">
             {outing.status !== "active" ? "Nenhuma despesa foi registrada." : canRegister ? "Nenhuma despesa ainda. Lance a primeira no botão abaixo." : "Nenhuma despesa registrada ainda."}
           </p>
@@ -458,7 +460,9 @@ function AloneNotice({ outing }: { outing: OutingDetail }) {
     return (
       <div className="card-surface flex flex-col gap-3 p-5">
         <p className="text-sm">
-          <span className="font-semibold">Só você entrou até agora.</span> {waiting === 1 ? "1 pessoa ainda não entrou" : `${waiting} pessoas ainda não entraram`}: enquanto isso, ela não aparece nas despesas nem na divisão. Quando entrar, passa a dividir com você.
+          <span className="font-semibold">Só você entrou até agora.</span> {waiting === 1
+            ? "1 pessoa ainda não entrou: enquanto isso, ela não aparece nas despesas nem na divisão. Quando entrar, passa a dividir com você."
+            : `${waiting} pessoas ainda não entraram: enquanto isso, elas não aparecem nas despesas nem na divisão. Quando entrarem, passam a dividir com você.`}
         </p>
         {outing.role === "admin" && outing.status === "active" && (
           <Button asChild variant="secondary" className="self-start">
@@ -871,7 +875,8 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
     view === "participantes" && !isAdmin && outing.status === "active" ? getNotRecognizedPreview(profile.personId, id) : null,
     view === "participantes" && !isAdmin && outing.status === "active" ? getLeavePreview(profile.personId, id) : null,
     // Only the owner is offered deleting, and only while nothing is in the outing (null means it can go).
-    isAdmin && main ? getDeleteBlock(profile.personId, id) : "not offered",
+    // An outing with any expense (voided ones too) can never be deleted, so the check is skipped.
+    isAdmin && main && expenses.length === 0 ? getDeleteBlock(profile.personId, id) : "not offered",
   ]);
   const suggestedRoute = effective?.suggestedRoute === "manual" ? "manual" : "inteligente";
   const voteDays = effective?.voteDays ?? CLOSING_VOTE_DAYS;

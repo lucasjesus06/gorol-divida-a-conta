@@ -1,5 +1,6 @@
 import type { OutingBadge } from "@/components/common/OutingCard";
 import { formatCents } from "@/domain/money";
+import { peopleLabel } from "@/domain/people-count";
 import type { OutingCardStats } from "@/server/balances";
 import type { OutingListItem } from "@/server/outings";
 
@@ -10,7 +11,7 @@ export const outingStatusLabels = { active: "Aberto", closed: "Conta fechada" } 
 
 /** "Aberto · Pontual · 5 pessoas · R$ 450,00": the state, the type and the summary of an outing card. */
 export function outingMeta(outing: OutingListItem, stats?: OutingCardStats, statusLabel: string = outingStatusLabels[outing.status]) {
-  const people = `${outing.peopleCount} ${outing.peopleCount === 1 ? "pessoa" : "pessoas"}`;
+  const people = peopleLabel(outing.peopleCount);
   return `${statusLabel} · ${kindLabels[outing.kind]} · ${people} · ${formatCents(stats?.totalCents ?? 0)}`;
 }
 
