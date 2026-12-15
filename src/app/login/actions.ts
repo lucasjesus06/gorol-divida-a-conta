@@ -16,8 +16,23 @@ export type SendCodeState = { email?: string; sentAt?: number; missing?: "pendin
 export type VerifyCodeState = { error?: string; next?: string };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const UNAVAILABLE = "O serviço de login não está respondendo agora. Tente de novo em alguns minutos.";
+
+/** The login service is down or unreachable (paused, network, 5xx), as opposed to a refusal about this person. */
+function isOutage(error: { status?: number; name?: string }): boolean {
+  return error.name === "AuthRetryableFetchError" || error.status === 0 || (error.status ?? 0) >= 500;
+}
 
 export async function sendCode(_prevState: SendCodeState, formData: FormData): Promise<SendCodeState> {
+  try {
+    return await requestCode(formData);
+  } catch {
+    // The database or the login service did not answer: the form says so, instead of the page falling over.
+    return { error: UNAVAILABLE };
+  }
+}
+
+async function requestCode(formData: FormData): Promise<SendCodeState> {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   if (!EMAIL.test(email)) {
     return { error: "Informe um e-mail válido." };
@@ -36,6 +51,9 @@ export async function sendCode(_prevState: SendCodeState, formData: FormData): P
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
 
+  if (error && isOutage(error)) {
+    return { error: UNAVAILABLE };
+  }
   if (error?.status === 429) {
     return resend ? { email, sentAt: Date.now(), error: "Aguarde um pouco antes de pedir outro código." } : { error: "Muitas tentativas. Aguarde um pouco e tente de novo." };
   }
@@ -47,6 +65,14 @@ export async function sendCode(_prevState: SendCodeState, formData: FormData): P
 }
 
 export async function verifyCode(_prevState: VerifyCodeState, formData: FormData): Promise<VerifyCodeState> {
+  try {
+    return await confirmCode(formData);
+  } catch {
+    return { error: UNAVAILABLE };
+  }
+}
+
+async function confirmCode(formData: FormData): Promise<VerifyCodeState> {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const token = String(formData.get("code") ?? "").replace(/\s/g, "");
   if (!EMAIL.test(email) || !/^\d{6,10}$/.test(token)) {
@@ -55,6 +81,9 @@ export async function verifyCode(_prevState: VerifyCodeState, formData: FormData
 
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.verifyOtp({ email, token, type: "email" });
+  if (error && isOutage(error)) {
+    return { error: UNAVAILABLE };
+  }
   if (error) {
     return { error: "Código inválido ou vencido." };
   }

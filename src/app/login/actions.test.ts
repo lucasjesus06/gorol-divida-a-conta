@@ -59,8 +59,8 @@ describe("sendCode", () => {
     expect(supabase.auth.signInWithOtp).not.toHaveBeenCalled();
   });
 
-  it("outro erro do Supabase não diz que a pessoa não tem acesso", async () => {
-    supabase.auth.signInWithOtp.mockResolvedValue({ error: { status: 500, message: "falha" } });
+  it("outro erro do Supabase (que não é queda do serviço) não diz que a pessoa não tem acesso", async () => {
+    supabase.auth.signInWithOtp.mockResolvedValue({ error: { status: 400, message: "falha" } });
     expect(await sendCode({}, form({ email: "ana@exemplo.com" }))).toEqual({ email: "ana@exemplo.com", sentAt: expect.any(Number) });
   });
 
@@ -118,5 +118,30 @@ describe("e-mail banido", () => {
     bans.isBanned.mockResolvedValue(true);
     expect(await sendCode({}, form({ email: "ana@exemplo.com" }))).toEqual({ error: "Este e-mail não pode ter acesso ao GoRolê." });
     expect(supabase.auth.signInWithOtp).not.toHaveBeenCalled();
+  });
+});
+
+describe("serviço de login fora do ar", () => {
+  const unavailable = "O serviço de login não está respondendo agora. Tente de novo em alguns minutos.";
+
+  it("o envio do código mostra o aviso no formulário, venha a falha como erro devolvido ou lançado", async () => {
+    supabase.auth.signInWithOtp.mockResolvedValue({ error: { status: 503, name: "AuthRetryableFetchError", message: "fetch failed" } });
+    expect(await sendCode({}, form({ email: "ana@exemplo.com" }))).toEqual({ error: unavailable });
+    supabase.auth.signInWithOtp.mockRejectedValue(new TypeError("fetch failed"));
+    expect(await sendCode({}, form({ email: "ana@exemplo.com" }))).toEqual({ error: unavailable });
+    access.hasPendingAccessRequest.mockRejectedValue(new Error("connection refused"));
+    expect(await sendCode({}, form({ email: "ana@exemplo.com" }))).toEqual({ error: unavailable });
+  });
+
+  it("a confirmação do código também, sem dizer que o código é inválido", async () => {
+    supabase.auth.verifyOtp.mockResolvedValue({ error: { status: 0, name: "AuthRetryableFetchError", message: "fetch failed" } });
+    expect(await verifyCode({}, form({ email: "ana@exemplo.com", code: "123456" }))).toEqual({ error: unavailable });
+    supabase.auth.verifyOtp.mockRejectedValue(new TypeError("fetch failed"));
+    expect(await verifyCode({}, form({ email: "ana@exemplo.com", code: "123456" }))).toEqual({ error: unavailable });
+  });
+
+  it("uma recusa comum continua sendo recusa, e não aviso de serviço fora", async () => {
+    supabase.auth.verifyOtp.mockResolvedValue({ error: { status: 403, message: "Token has expired or is invalid" } });
+    expect(await verifyCode({}, form({ email: "ana@exemplo.com", code: "123456" }))).toEqual({ error: "Código inválido ou vencido." });
   });
 });
