@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DomainError } from "@/domain/domain-error";
 
 const auth = vi.hoisted(() => ({ getRenderProfile: vi.fn() }));
-const lifecycle = vi.hoisted(() => ({ closeOuting: vi.fn(), leaveOuting: vi.fn(), leaveAsNotParticipant: vi.fn(), removeParticipant: vi.fn(), removeAsNotParticipant: vi.fn(), getRemovalPreview: vi.fn() }));
+const lifecycle = vi.hoisted(() => ({ deleteOuting: vi.fn(), closeOuting: vi.fn(), leaveOuting: vi.fn(), leaveAsNotParticipant: vi.fn(), removeParticipant: vi.fn(), removeAsNotParticipant: vi.fn(), getRemovalPreview: vi.fn() }));
 const ownership = vi.hoisted(() => ({ offerOwnership: vi.fn(), cancelOwnershipOffer: vi.fn(), answerOwnership: vi.fn() }));
 const invites = vi.hoisted(() => ({ cancelInvite: vi.fn() }));
 const votes = vi.hoisted(() => ({ requestClosing: vi.fn(), answerClosing: vi.fn() }));
@@ -134,3 +134,21 @@ describe("cancelInviteAction", () => {
   });
 });
 
+describe("excluir rolê", () => {
+  function form(values: Record<string, string>) {
+    const data = new FormData();
+    Object.entries(values).forEach(([key, value]) => data.set(key, value));
+    return data;
+  }
+
+  it("exclui em nome de quem está logado, com a palavra digitada, e volta para a lista", async () => {
+    await expect(actions.deleteOutingAction({}, form({ outingId, confirmation: "EXCLUIR" }))).rejects.toThrow("REDIRECT:/roles");
+    expect(lifecycle.deleteOuting).toHaveBeenCalledWith("p1", outingId, "EXCLUIR");
+  });
+
+  it("devolve a mensagem da regra sem sair da tela, e recusa rolê inválido", async () => {
+    lifecycle.deleteOuting.mockRejectedValue(new DomainError("outing_cannot_be_deleted", "Este rolê já tem despesas."));
+    expect(await actions.deleteOutingAction({}, form({ outingId, confirmation: "EXCLUIR" }))).toEqual({ error: "Este rolê já tem despesas." });
+    expect(await actions.deleteOutingAction({}, form({ outingId: "x", confirmation: "EXCLUIR" }))).toEqual({ error: "Rolê não encontrado." });
+  });
+});

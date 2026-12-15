@@ -206,3 +206,15 @@ describe("despesa sem divisão", () => {
     expect((await server.getExpense(lucas, alone, id)).shares).toEqual([{ personId: lucas, name: "Lucas", amountCents: 10000 }]);
   });
 });
+
+describe("data da despesa", () => {
+  const daysAhead = (days: number) => new Date(Date.now() + days * 86_400_000);
+
+  it("recusa data depois de amanhã, no registro e na correção, e aceita hoje e amanhã", async () => {
+    await expect(server.registerExpense(lucas, outingId, churrasco({ occurredAt: daysAhead(365) }))).rejects.toMatchObject({ code: "expense_date_in_future" });
+    const id = await server.registerExpense(lucas, outingId, churrasco({ occurredAt: daysAhead(0) }));
+    await server.registerExpense(lucas, outingId, churrasco({ occurredAt: daysAhead(1) }));
+    await expect(server.reviseExpense(lucas, outingId, id, churrasco({ occurredAt: daysAhead(10) }))).rejects.toMatchObject({ code: "expense_date_in_future" });
+    expect(await server.listExpenses(lucas, outingId)).toHaveLength(2);
+  });
+});

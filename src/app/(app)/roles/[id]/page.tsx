@@ -1,3 +1,4 @@
+import { peopleLabel } from "@/domain/people-count";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -19,12 +20,12 @@ import { hasAccount, listExpenses, listPayers, type ExpenseView } from "@/server
 import { listPayerRequests, type PayerRequestView } from "@/server/payer-requests";
 import { listPayments, type PaymentView } from "@/server/payments";
 import { getActivePartnerId } from "@/server/shared-funds";
-import { getCloseBlockers, getLeavePreview, getLeftOutingView, getNotRecognizedPreview, type LeavePreview, type LeftOutingView } from "@/server/outing-lifecycle";
+import { getCloseBlockers, getDeleteBlock, getLeavePreview, getLeftOutingView, getNotRecognizedPreview, type LeavePreview, type LeftOutingView } from "@/server/outing-lifecycle";
 import { GUEST_CANNOT_LEAVE, type Blocker } from "@/domain/outing-closing";
 import { getClosingVote, type ClosingVoteView } from "@/server/closing-votes";
 import { CLOSING_VOTE_DAYS } from "@/domain/closing-vote";
 import { getEffectiveSettings } from "@/server/outing-settings";
-import { CancelInviteButton, ClosingVoteAnswer, CloseOutingButton, LeaveOutingButton, NotRecognizedButton, OfferOwnershipButton, OwnershipOffer, RemoveParticipantButton, RequestClosingButton } from "./lifecycle-controls";
+import { CancelInviteButton, ClosingVoteAnswer, CloseOutingButton, DeleteOutingButton, LeaveOutingButton, NotRecognizedButton, OfferOwnershipButton, OwnershipOffer, RemoveParticipantButton, RequestClosingButton } from "./lifecycle-controls";
 import { getOwnershipState } from "@/server/ownership";
 import { getPhotoUrls, listFiles, type FileView } from "@/server/files";
 import { FileList } from "@/components/files/FileList";
@@ -126,6 +127,7 @@ function OutingMain({
   closeBlockers,
   closingVote,
   voteDays,
+  canDelete,
 }: {
   outing: OutingDetail;
   joinRequests: { id: string; name: string }[];
@@ -141,6 +143,8 @@ function OutingMain({
   closeBlockers: Blocker[] | null;
   closingVote: ClosingVoteView | null;
   voteDays: number;
+  /** The owner may delete the outing: it has no expense, payment or other person. */
+  canDelete: boolean;
 }) {
   const isAdmin = outing.role === "admin";
   const participantsHref = `/roles/${outing.id}?visao=participantes`;
@@ -195,22 +199,48 @@ function OutingMain({
       <PayerRequests outing={outing} requests={payerRequests} />
       <section className="flex flex-col gap-2">
         <h2 className="text-[13px] font-bold uppercase tracking-[.06em] text-muted-foreground">Despesas</h2>
-        {expenses.length === 0 ? (
+        {expenses.length > 0 && expenses.every((expense) => expense.status === "voided") ? (
+          <p className="card-surface p-5 text-sm text-muted-foreground">Todas as despesas deste rolê foram anuladas.</p>
+        ) : expenses.length === 0 ? (
           <p className="card-surface p-5 text-sm text-muted-foreground">
             {outing.status !== "active" ? "Nenhuma despesa foi registrada." : canRegister ? "Nenhuma despesa ainda. Lance a primeira no botão abaixo." : "Nenhuma despesa registrada ainda."}
           </p>
         ) : (
           <ul className="flex flex-col gap-2">
-            {expenses.map((expense) => (
-              <li key={expense.id}>
-                <ExpenseRow outingId={outing.id} expense={expense} />
-              </li>
-            ))}
+            {expenses
+              .filter((expense) => expense.status !== "voided")
+              .map((expense) => (
+                <li key={expense.id}>
+                  <ExpenseRow outingId={outing.id} expense={expense} />
+                </li>
+              ))}
           </ul>
+        )}
+        {expenses.some((expense) => expense.status === "voided") && (
+          <details className="rounded-[20px] border border-border p-3 text-sm">
+            <summary className="cursor-pointer font-semibold text-muted-foreground">Ver despesas anuladas ({expenses.filter((expense) => expense.status === "voided").length})</summary>
+            <ul className="mt-3 flex flex-col gap-2">
+              {expenses
+                .filter((expense) => expense.status === "voided")
+                .map((expense) => (
+                  <li key={expense.id}>
+                    <ExpenseRow outingId={outing.id} expense={expense} />
+                  </li>
+                ))}
+            </ul>
+            <p className="mt-3 text-xs text-muted-foreground">Despesa anulada fica no histórico para sempre; não é apagada nem entra nas contas.</p>
+          </details>
         )}
         {scene && scene.expenses.length > 0 && <CloseAccountsButton outingId={outing.id} name={outing.name} icon={outing.icon} data={scene} closed={outing.status === "closed"} />}
       </section>
       {closingVote && <ClosingVotePanel outingId={outing.id} vote={closingVote} />}
+      {isAdmin && canDelete && (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-[13px] font-bold uppercase tracking-[.06em] text-muted-foreground">Rolê criado por engano?</h2>
+          <p className="text-sm text-muted-foreground">Como ainda não tem despesas, pagamentos nem outras pessoas, dá para excluí-lo de vez.</p>
+          <DeleteOutingButton outingId={outing.id} />
+        </section>
+      )}
       {closeBlockers && (
         <section className="flex flex-col gap-3">
           <h2 className="text-xl font-bold">Encerrar o rolê</h2>
@@ -420,8 +450,27 @@ function initialPayee(
 
 /** Alone in the outing there is nothing to divide or to pay: says so and takes the owner to where people are added. */
 function AloneNotice({ outing }: { outing: OutingDetail }) {
-  if (outing.participants.filter((participant) => participant.joined).length > 1) {
+  const joined = outing.participants.filter((participant) => participant.joined).length;
+  const waiting = outing.participants.length - joined;
+  if (joined > 1) {
     return null;
+  }
+  if (waiting > 0) {
+    // Not alone: the others were added and have not entered yet, so they are not in the split until they do.
+    return (
+      <div className="card-surface flex flex-col gap-3 p-5">
+        <p className="text-sm">
+          <span className="font-semibold">Só você entrou até agora.</span> {waiting === 1
+            ? "1 pessoa ainda não entrou: enquanto isso, ela não aparece nas despesas nem na divisão. Quando entrar, passa a dividir com você."
+            : `${waiting} pessoas ainda não entraram: enquanto isso, elas não aparecem nas despesas nem na divisão. Quando entrarem, passam a dividir com você.`}
+        </p>
+        {outing.role === "admin" && outing.status === "active" && (
+          <Button asChild variant="secondary" className="self-start">
+            <Link href={`/roles/${outing.id}?visao=participantes`}>Ver quem falta entrar</Link>
+          </Button>
+        )}
+      </div>
+    );
   }
   return (
     <div className="card-surface flex flex-col gap-3 p-5">
@@ -633,7 +682,7 @@ function Participants({
       )}
       <section className="flex flex-col gap-2">
         <h2 className="text-[13px] font-bold uppercase tracking-[.06em] text-muted-foreground">
-          {outing.participants.length} {outing.participants.length === 1 ? "pessoa" : "pessoas"}
+          {peopleLabel(outing.participants.filter((participant) => participant.joined).length, outing.participants.filter((participant) => !participant.joined).length)}
         </h2>
         <ul className="flex flex-col gap-2">
           {outing.participants.map((participant) => (
@@ -815,7 +864,7 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
     main || division ? getEffectiveSettings() : null,
     view === "participantes" ? getPhotoUrls(profile.personId, outing.participants.map((participant) => participant.personId)) : new Map<string, string>(),
   ]);
-  const [closeBlockers, receipts, partnerId, ownership, joinLink, viewerHasAccount, pendingTransfers, notRecognized, leavePreview] = await Promise.all([
+  const [closeBlockers, receipts, partnerId, ownership, joinLink, viewerHasAccount, pendingTransfers, notRecognized, leavePreview, deleteBlock] = await Promise.all([
     isAdmin && main && outing.status === "active" ? getCloseBlockers(profile.personId, id) : null,
     division ? listFiles(profile.personId, "payment_receipt", id, payments.map((payment) => payment.id)) : [],
     division ? getActivePartnerId(profile.personId) : null,
@@ -825,6 +874,9 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
     main || division ? listPendingDebtTransfers(profile.personId, id) : [],
     view === "participantes" && !isAdmin && outing.status === "active" ? getNotRecognizedPreview(profile.personId, id) : null,
     view === "participantes" && !isAdmin && outing.status === "active" ? getLeavePreview(profile.personId, id) : null,
+    // Only the owner is offered deleting, and only while nothing is in the outing (null means it can go).
+    // An outing with any expense (voided ones too) can never be deleted, so the check is skipped.
+    isAdmin && main && expenses.length === 0 ? getDeleteBlock(profile.personId, id) : "not offered",
   ]);
   const suggestedRoute = effective?.suggestedRoute === "manual" ? "manual" : "inteligente";
   const voteDays = effective?.voteDays ?? CLOSING_VOTE_DAYS;
@@ -863,6 +915,7 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
           closeBlockers={closeBlockers}
           closingVote={closingVote}
           voteDays={voteDays}
+          canDelete={deleteBlock === null}
         />
       )}
       {division && balances && (

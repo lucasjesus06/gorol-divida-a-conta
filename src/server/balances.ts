@@ -366,3 +366,8 @@ export function relationTotals(relations: RelationView[]): { owe: number; receiv
     { owe: 0, receive: 0 },
   );
 }
+
+/** What is open with a "Pessoa removida", the part left out of {@link relationTotals}: shown apart so the lists and the totals do not seem to disagree. */
+export function removedTotals(relations: RelationView[]): { owe: number; receive: number } {
+  return relationTotals(relations.filter((relation) => relation.removed).map((relation) => ({ ...relation, removed: false })));
+}

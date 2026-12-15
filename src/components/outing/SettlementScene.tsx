@@ -9,6 +9,7 @@ import { ShimmerText } from "@/components/motion/ShimmerText";
 import { clamp, curves, durations, easeOutCubic, haptics } from "@/components/motion/tokens";
 import { Button } from "@/components/ui/button";
 import { formatCents } from "@/domain/money";
+import { sceneMoney } from "./scene-format";
 import { cn } from "@/lib/utils";
 import "./SettlementScene.css";
 
@@ -26,7 +27,6 @@ const SLICE_GAP = 14;
 const MAX_SLICES = 11;
 /** Chips shown falling into the ring; the rest fall together as "+N". */
 const MAX_CHIPS = 6;
-const brl0 = (cents: number) => `R$ ${Math.round(cents / 100)}`;
 
 function countTo(element: HTMLElement | null, from: number, to: number, duration: number, format: (value: number) => string) {
   if (!element) return;
@@ -103,7 +103,7 @@ export function SettlementScene({
   const equal = people.every((person) => person.owedCents === people[0]?.owedCents);
   const shown = expenses.slice(0, MAX_CHIPS);
   const rest = expenses.slice(MAX_CHIPS);
-  const chipList = rest.length ? [...shown.map((expense) => ({ key: expense.id, label: `${brl0(expense.totalCents)}`, by: expense.payerName, cents: expense.totalCents, text: expense.description })), { key: "rest", label: `+${rest.length}`, by: "despesas", cents: rest.reduce((sum, expense) => sum + expense.totalCents, 0), text: "" }] : shown.map((expense) => ({ key: expense.id, label: brl0(expense.totalCents), by: expense.payerName, cents: expense.totalCents, text: expense.description }));
+  const chipList = rest.length ? [...shown.map((expense) => ({ key: expense.id, label: `${sceneMoney(expense.totalCents)}`, by: expense.payerName, cents: expense.totalCents, text: expense.description })), { key: "rest", label: `+${rest.length}`, by: "despesas", cents: rest.reduce((sum, expense) => sum + expense.totalCents, 0), text: "" }] : shown.map((expense) => ({ key: expense.id, label: sceneMoney(expense.totalCents), by: expense.payerName, cents: expense.totalCents, text: expense.description }));
   // "em vez de" only when the smart route really saves a Pix; one transfer is just that.
   const pixLine =
     transfers.length === 1 ? "Um único Pix" : route === "manual" || transfers.length >= manualCount ? `${transfers.length} Pix` : `${transfers.length} Pix em vez de ${manualCount}`;
@@ -115,7 +115,7 @@ export function SettlementScene({
     setRowsIn(people.length);
     setRowsBalance(people.length);
     setStatus(pixLine);
-    if (total.current) total.current.textContent = brl0(equal ? (people[0]?.owedCents ?? 0) : totalCents);
+    if (total.current) total.current.textContent = sceneMoney(equal ? (people[0]?.owedCents ?? 0) : totalCents);
   }
 
   function skip() {
@@ -163,7 +163,7 @@ export function SettlementScene({
               if (!alive()) return;
               const previous = sum;
               sum += amount;
-              countTo(total.current, previous, sum, 450, brl0);
+              countTo(total.current, previous, sum, 450, sceneMoney);
               setFilled(sum);
               setPulse((count) => count + 1);
               haptic(haptics.select);
@@ -180,7 +180,7 @@ export function SettlementScene({
       people.forEach((_, index) => timers.push(window.setTimeout(() => alive() && setSlicesOpen(index + 1), 60 + index * 60)));
       if (equal) {
         setCenter("cada um consumiu");
-        countTo(total.current, totalCents, people[0]?.owedCents ?? 0, 700, brl0);
+        countTo(total.current, totalCents, people[0]?.owedCents ?? 0, 700, sceneMoney);
       } else {
         setCenter(`dividido entre ${people.length}`);
       }

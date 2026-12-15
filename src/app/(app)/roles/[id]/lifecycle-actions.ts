@@ -6,7 +6,7 @@ import { DomainError } from "@/domain/domain-error";
 import { isUuid } from "@/lib/uuid";
 import { getRenderProfile } from "@/server/auth";
 import { answerClosing, requestClosing } from "@/server/closing-votes";
-import { closeOuting, getRemovalPreview, leaveAsNotParticipant, leaveOuting, removeAsNotParticipant, removeParticipant } from "@/server/outing-lifecycle";
+import { closeOuting, deleteOuting, getRemovalPreview, leaveAsNotParticipant, leaveOuting, removeAsNotParticipant, removeParticipant } from "@/server/outing-lifecycle";
 import { formatCents } from "@/domain/money";
 import { answerOwnership, cancelOwnershipOffer, offerOwnership } from "@/server/ownership";
 import { cancelInvite } from "@/server/invites";
@@ -138,4 +138,15 @@ export async function cancelOwnershipAction(outingId: string, transferId: string
 
 export async function answerOwnershipAction(outingId: string, transferId: string, accept: boolean): Promise<LifecycleState> {
   return guarded(outingId, (personId) => answerOwnership(personId, outingId, personOrOfferId(transferId), accept));
+}
+
+/** Deletes an outing that has nothing in it, once the owner typed the confirmation, and goes back to the list. */
+export async function deleteOutingAction(_prevState: LifecycleState, formData: FormData): Promise<LifecycleState> {
+  const outingId = String(formData.get("outingId") ?? "");
+  const result = await guarded(outingId, (personId) => deleteOuting(personId, outingId, String(formData.get("confirmation") ?? "")));
+  if (!result.error) {
+    revalidatePath("/roles");
+    redirect("/roles");
+  }
+  return result;
 }

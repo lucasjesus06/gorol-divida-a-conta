@@ -1,5 +1,6 @@
 "use client";
 
+import { peopleLabel } from "@/domain/people-count";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { avatarColor } from "@/components/common/Avatar";
@@ -33,11 +34,11 @@ export function ParticipantsCard({ people, href }: { people: Person[]; href: str
   const waiting = people.filter((person) => !person.joined).length;
 
   return (
-    <Link href={href} className="people-card motion-press" aria-label={`Participantes: ${people.length} ${people.length === 1 ? "pessoa" : "pessoas"}. Ver detalhes`}>
+    <Link href={href} className="people-card motion-press" aria-label={`Participantes: ${peopleLabel(people.length - waiting, waiting)}. Ver detalhes`}>
       <div className="people-card-top">
         <b>Participantes</b>
         <span>
-          {people.length} {people.length === 1 ? "pessoa" : "pessoas"} <span aria-hidden>›</span>
+          {peopleLabel(people.length - waiting, waiting)} <span aria-hidden>›</span>
         </span>
       </div>
       <div className="people-stack" role="list">

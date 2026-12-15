@@ -243,6 +243,8 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     letter-spacing: -0.01em;
+    /* The font's space is only 0.175em wide, which the tight letter-spacing swallows at small sizes ("1pessoa", "A receber"). */
+    word-spacing: 0.08em;
   }
 }
 

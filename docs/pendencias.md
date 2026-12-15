@@ -154,3 +154,9 @@ Grupos, leitura da NFC-e pela SEFAZ (a leitura de documentos por foto, print e P
 - Desconectar o projeto do Lovable (integração com o GitHub), no painel do Lovable.
 - Apagar a branch antiga `claude/eloquent-knuth-rpp6yj`.
 - Arquivar o repositório `gorole-service` depois da GOR-03.
+
+## QA de 15/12/2026
+
+- **Reteste visual do espaço entre palavras (GOR-42):** conferido em Chromium com a fonte real (antes e depois, ampliado); falta o reteste de QA nas telas reais do celular, onde o espaço mais largo também precisa caber nos cartões e botões.
+- **Formulários que também limpam ao recusar o envio:** o conserto do formulário de despesa não foi estendido aos demais formulários com várias caixas (novo rolê, pagamento, cadastro, Pix, perfil); o mesmo `useKeepTyped` resolve, formulário por formulário (GOR-43).
+- **Não foi possível validar aqui** as telas no celular; a conferência dos comportamentos do formulário foi feita em um teste de navegador (Chromium) fora do projeto, com o React e os ganchos reais.
