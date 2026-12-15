@@ -3,6 +3,7 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { expenses, outingPayers, payerRequestPayers, payerRequestShares, payerRequests } from "@/db/schema";
 import { DomainError } from "@/domain/domain-error";
+import { assertExpenseDateAllowed } from "@/domain/expense-date";
 import { createExpense, reviseExpense as reviseExpenseDomain, type Expense } from "@/domain/expense";
 import { assertCanChangeExpense, assertPayerHasAccount } from "@/domain/expense-access";
 import { assertAdmin } from "@/domain/outing-access";
@@ -71,6 +72,7 @@ export async function createPayerRequest(
     }
   }
 
+  assertExpenseDateAllowed(input.occurredAt);
   const proposal = createExpense({
     id: crypto.randomUUID(),
     outingId,

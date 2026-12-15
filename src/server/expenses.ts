@@ -20,6 +20,7 @@ import {
   assertPeopleInOuting,
   peopleInExpense,
 } from "@/domain/expense-access";
+import { assertExpenseDateAllowed } from "@/domain/expense-date";
 import { assertAdmin, assertParticipant } from "@/domain/outing-access";
 import type { Payer, SplitRule } from "@/domain/split";
 
@@ -240,6 +241,7 @@ export async function registerExpense(personId: string, outingId: string, input:
     }
   }
 
+  assertExpenseDateAllowed(input.occurredAt);
   const expense = createExpense({
     id: crypto.randomUUID(),
     outingId,
@@ -320,6 +322,7 @@ export async function reviseExpense(personId: string, outingId: string, expenseI
     }
   }
 
+  assertExpenseDateAllowed(input.occurredAt);
   const { revision } = reviseExpenseDomain(current, {
     id: crypto.randomUUID(),
     description: input.description,
