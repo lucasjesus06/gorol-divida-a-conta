@@ -140,9 +140,10 @@ export async function answerOwnershipAction(outingId: string, transferId: string
   return guarded(outingId, (personId) => answerOwnership(personId, outingId, personOrOfferId(transferId), accept));
 }
 
-/** Deletes an outing that has nothing in it, and goes back to the list. */
-export async function deleteOutingAction(outingId: string): Promise<LifecycleState> {
-  const result = await guarded(outingId, (personId) => deleteOuting(personId, outingId));
+/** Deletes an outing that has nothing in it, once the owner typed the confirmation, and goes back to the list. */
+export async function deleteOutingAction(_prevState: LifecycleState, formData: FormData): Promise<LifecycleState> {
+  const outingId = String(formData.get("outingId") ?? "");
+  const result = await guarded(outingId, (personId) => deleteOuting(personId, outingId, String(formData.get("confirmation") ?? "")));
   if (!result.error) {
     revalidatePath("/roles");
     redirect("/roles");

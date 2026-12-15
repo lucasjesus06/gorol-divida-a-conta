@@ -30,3 +30,12 @@ export function assertCanDeleteOuting(check: DeletionCheck): void {
     throw new DomainError("outing_cannot_be_deleted", block);
   }
 }
+
+/** The word the owner types to delete an outing: deleting cannot be undone. */
+export const DELETE_OUTING_CONFIRMATION = "EXCLUIR";
+
+export function assertDeleteConfirmed(typed: string): void {
+  if (typed.trim().toUpperCase() !== DELETE_OUTING_CONFIRMATION) {
+    throw new DomainError("outing_delete_not_confirmed", `Digite ${DELETE_OUTING_CONFIRMATION} para confirmar.`);
+  }
+}

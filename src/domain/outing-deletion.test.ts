@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assertCanDeleteOuting, outingDeletionBlock } from "./outing-deletion";
+import { assertCanDeleteOuting, assertDeleteConfirmed, outingDeletionBlock } from "./outing-deletion";
 
 const empty = { expenses: 0, payments: 0, otherRecords: 0, otherMembers: 0 };
 
@@ -18,5 +18,13 @@ describe("outingDeletionBlock", () => {
 
   it("outras pessoas no rolê impedem, com o caminho para resolver", () => {
     expect(outingDeletionBlock({ ...empty, otherMembers: 2 })).toContain("Remova-as");
+  });
+});
+
+describe("assertDeleteConfirmed", () => {
+  it("só exclui com a palavra EXCLUIR digitada", () => {
+    expect(() => assertDeleteConfirmed("excluir ")).not.toThrow();
+    expect(() => assertDeleteConfirmed("sim")).toThrowError(expect.objectContaining({ code: "outing_delete_not_confirmed" }));
+    expect(() => assertDeleteConfirmed("")).toThrowError(expect.objectContaining({ code: "outing_delete_not_confirmed" }));
   });
 });

@@ -8,7 +8,7 @@ import { assertCanLeaveAsNotParticipant, notRecognizedBlocker, sharesWithout, ty
 import { outingClosed, participantLeft, participantNotRecognized, participantRemoved } from "@/domain/notification";
 import { assertCanClose, assertCanLeave, closeBlockers, leaveBlockers, openAfterLeaving, type Blocker, type LeaveInput } from "@/domain/outing-closing";
 import { assertAdmin } from "@/domain/outing-access";
-import { assertCanDeleteOuting, outingDeletionBlock, type DeletionCheck } from "@/domain/outing-deletion";
+import { assertCanDeleteOuting, assertDeleteConfirmed, outingDeletionBlock, type DeletionCheck } from "@/domain/outing-deletion";
 import type { OutingIcon } from "@/domain/outing";
 import { computeOutingBalances } from "@/domain/outing-balance";
 import { pairStatement } from "@/domain/pair-statement";
@@ -353,30 +353,34 @@ export async function getLeftOutingView(personId: string, outingId: string): Pro
 }
 
 
-async function deletionCheck(personId: string, outingId: string): Promise<DeletionCheck> {
-  const [[expenseRows], [paymentRows], others, [members]] = await Promise.all([
-    getDb().select({ n: count() }).from(expenses).where(eq(expenses.outingId, outingId)),
-    getDb().select({ n: count() }).from(payments).where(eq(payments.outingId, outingId)),
-    Promise.all([
-      getDb().select({ n: count() }).from(consumptionBills).where(eq(consumptionBills.outingId, outingId)),
-      getDb().select({ n: count() }).from(payerRequests).where(eq(payerRequests.outingId, outingId)),
-      getDb().select({ n: count() }).from(closingVotes).where(eq(closingVotes.outingId, outingId)),
-      getDb().select({ n: count() }).from(outingReopenings).where(eq(outingReopenings.outingId, outingId)),
-      getDb().select({ n: count() }).from(debtTransfers).where(eq(debtTransfers.outingId, outingId)),
-      getDb().select({ n: count() }).from(amnestyItems).where(eq(amnestyItems.outingId, outingId)),
-      getDb().select({ n: count() }).from(files).where(eq(files.outingId, outingId)),
-    ]),
-    getDb()
-      .select({ n: count() })
-      .from(outingParticipants)
-      .where(and(eq(outingParticipants.outingId, outingId), ne(outingParticipants.personId, personId), isNotNull(outingParticipants.confirmedAt), isNull(outingParticipants.leftAt))),
-  ]);
-  return {
-    expenses: Number(expenseRows?.n ?? 0),
-    payments: Number(paymentRows?.n ?? 0),
-    otherRecords: others.reduce((sum, rows) => sum + Number(rows[0]?.n ?? 0), 0),
-    otherMembers: Number(members?.n ?? 0),
-  };
+/**
+ * What the outing still holds. Read as the server, after the owner check: some of these rows (forgiven debts, files)
+ * are visible only to the people involved, and the owner not seeing them must not make the outing look empty.
+ */
+function deletionCheck(personId: string, outingId: string): Promise<DeletionCheck> {
+  return asService(async () => {
+    const total = async (rows: Promise<{ n: number }[]>) => Number((await rows)[0]?.n ?? 0);
+    const [expenseCount, paymentCount, others, members] = await Promise.all([
+      total(getDb().select({ n: count() }).from(expenses).where(eq(expenses.outingId, outingId))),
+      total(getDb().select({ n: count() }).from(payments).where(eq(payments.outingId, outingId))),
+      Promise.all([
+        total(getDb().select({ n: count() }).from(consumptionBills).where(eq(consumptionBills.outingId, outingId))),
+        total(getDb().select({ n: count() }).from(payerRequests).where(eq(payerRequests.outingId, outingId))),
+        total(getDb().select({ n: count() }).from(closingVotes).where(eq(closingVotes.outingId, outingId))),
+        total(getDb().select({ n: count() }).from(outingReopenings).where(eq(outingReopenings.outingId, outingId))),
+        total(getDb().select({ n: count() }).from(debtTransfers).where(eq(debtTransfers.outingId, outingId))),
+        total(getDb().select({ n: count() }).from(amnestyItems).where(eq(amnestyItems.outingId, outingId))),
+        total(getDb().select({ n: count() }).from(files).where(eq(files.outingId, outingId))),
+      ]),
+      total(
+        getDb()
+          .select({ n: count() })
+          .from(outingParticipants)
+          .where(and(eq(outingParticipants.outingId, outingId), ne(outingParticipants.personId, personId), isNotNull(outingParticipants.confirmedAt), isNull(outingParticipants.leftAt))),
+      ),
+    ]);
+    return { expenses: expenseCount, payments: paymentCount, otherRecords: others.reduce((sum, n) => sum + n, 0), otherMembers: members };
+  });
 }
 
 /** Why the owner cannot delete the outing, or null when it can be deleted. Only the owner is told anything. */
@@ -386,16 +390,29 @@ export async function getDeleteBlock(personId: string, outingId: string): Promis
   return outingDeletionBlock(await deletionCheck(personId, outingId));
 }
 
-/** Deletes an outing that has no expense, no payment and nobody else in it. Anything else stays: history is not erased. */
-export async function deleteOuting(personId: string, outingId: string): Promise<void> {
+/**
+ * Deletes an outing that has no expense, no payment and nobody else in it, after the owner typed the confirmation.
+ * Anything else stays: history is not erased. If something arrived between the check and the delete, the database
+ * refuses (its links to the outing do not cascade) and the owner gets the same explanation.
+ */
+export async function deleteOuting(personId: string, outingId: string, confirmation: string): Promise<void> {
+  assertDeleteConfirmed(confirmation);
   const context = await outingContext(personId, outingId);
   assertAdmin({ role: context.outing.role, status: "active" });
   assertCanDeleteOuting(await deletionCheck(personId, outingId));
-  await asService(() =>
-    getDb().transaction(async (tx) => {
-      // An unanswered offer of the outing only points at it; it carries nothing to keep.
-      await tx.delete(ownershipTransfers).where(eq(ownershipTransfers.outingId, outingId));
-      await tx.delete(outings).where(eq(outings.id, outingId));
-    }),
-  );
+  try {
+    await asService(() =>
+      getDb().transaction(async (tx) => {
+        // An unanswered offer of the outing only points at it; it carries nothing to keep.
+        await tx.delete(ownershipTransfers).where(eq(ownershipTransfers.outingId, outingId));
+        await tx.delete(outings).where(eq(outings.id, outingId));
+      }),
+    );
+  } catch (error) {
+    const text = `${(error as Error)?.message ?? ""} ${(error as { cause?: Error })?.cause?.message ?? ""}`;
+    if (text.includes("violates foreign key constraint")) {
+      throw new DomainError("outing_cannot_be_deleted", outingDeletionBlock({ expenses: 0, payments: 0, otherRecords: 1, otherMembers: 0 }) ?? "Este rolê não pode ser excluído.");
+    }
+    throw error;
+  }
 }

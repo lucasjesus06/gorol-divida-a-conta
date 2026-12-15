@@ -1,23 +1,26 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useActionState, useState, useTransition } from "react";
+import { ActionDialog } from "@/components/motion/ActionDialog";
 import { haptic } from "@/components/motion/haptics";
 import { Dialog } from "@/components/motion/Overlay";
 import { haptics } from "@/components/motion/tokens";
 import { Button } from "@/components/ui/button";
+import { inputClass } from "@/components/ui/field-styles";
+import { DELETE_OUTING_CONFIRMATION } from "@/domain/outing-deletion";
 import {
   answerClosingAction,
   answerOwnershipAction,
   cancelInviteAction,
   cancelOwnershipAction,
   closeOutingAction,
+  deleteOutingAction,
   leaveAsNotParticipantAction,
   leaveOutingAction,
   offerOwnershipAction,
   removalChoicesAction,
   removeAsNotParticipantAction,
   removeParticipantAction,
-  deleteOutingAction,
   requestClosingAction,
   type LifecycleState,
   type RemovalChoices,
@@ -327,15 +330,26 @@ export function OwnershipOffer({ outingId, transferId, fromName, toName, forMe }
   );
 }
 
-/** Only offered while the outing has nothing in it (no expense, payment or other person): deleting cannot be undone. */
+/** Only offered while the outing has nothing in it (no expense, payment or other person). Deleting cannot be undone, so the owner types the word. */
 export function DeleteOutingButton({ outingId }: { outingId: string }) {
+  const [state, action, pending] = useActionState<LifecycleState, FormData>(deleteOutingAction, {});
   return (
-    <ConfirmAction
-      label="Excluir rolê"
-      confirmLabel="Sim, excluir"
-      question="O rolê é apagado de vez, sem como desfazer. Como não tem despesa, pagamento nem outras pessoas, nada de ninguém se perde. Confirma?"
-      variant="ghost"
-      run={() => deleteOutingAction(outingId)}
-    />
+    <ActionDialog label="Excluir rolê" title="Excluir o rolê?" description="O rolê é apagado de vez, sem como desfazer. Como não tem despesa, pagamento nem outras pessoas, nada de ninguém se perde." variant="ghost">
+      <form action={action} className="flex flex-col gap-3">
+        <input type="hidden" name="outingId" value={outingId} />
+        <label className="flex flex-col gap-2 text-sm font-medium">
+          Para confirmar, digite {DELETE_OUTING_CONFIRMATION}
+          <input name="confirmation" required autoComplete="off" autoCapitalize="characters" className={inputClass} />
+        </label>
+        {state.error && (
+          <p role="alert" className="text-sm text-destructive">
+            {state.error}
+          </p>
+        )}
+        <Button type="submit" variant="destructive" loading={pending}>
+          Excluir de vez
+        </Button>
+      </form>
+    </ActionDialog>
   );
 }

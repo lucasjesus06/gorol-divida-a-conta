@@ -57,24 +57,26 @@ describe("excluir o rolê", () => {
   it("rolê vazio e sem mais ninguém é excluído, junto com a oferta de dono pendente", async () => {
     const alone = await outingsServer.createOuting({ personId: lucas, displayName: "Lucas" }, { name: "Engano", kind: "event" });
     expect(await server.getDeleteBlock(lucas, alone)).toBeNull();
-    await server.deleteOuting(lucas, alone);
+    await expect(server.deleteOuting(lucas, alone, "sim")).rejects.toMatchObject({ code: "outing_delete_not_confirmed" });
+    expect(await db().select().from(outings).where(eq(outings.id, alone))).toHaveLength(1);
+    await server.deleteOuting(lucas, alone, "EXCLUIR");
     expect(await db().select().from(outings).where(eq(outings.id, alone))).toEqual([]);
   });
 
   it("com outras pessoas, despesa (mesmo anulada) ou pagamento não exclui, e o rolê continua", async () => {
     expect(await server.getDeleteBlock(lucas, outingId)).toContain("Remova-as");
-    await expect(server.deleteOuting(lucas, outingId)).rejects.toMatchObject({ code: "outing_cannot_be_deleted" });
+    await expect(server.deleteOuting(lucas, outingId, "EXCLUIR")).rejects.toMatchObject({ code: "outing_cannot_be_deleted" });
 
     const alone = await outingsServer.createOuting({ personId: lucas, displayName: "Lucas" }, { name: "Com despesa", kind: "event" });
     const spent = await expensesServer.registerExpense(lucas, alone, { description: "Carne", totalCents: 1000, payers: [{ personId: lucas, amountCents: 1000 }], split: { method: "equal", personIds: [lucas] }, occurredAt: new Date("2026-03-10T20:00:00Z") });
     await expensesServer.voidExpense(lucas, alone, spent, "engano");
     expect(await server.getDeleteBlock(lucas, alone)).toContain("não pode ser excluído");
-    await expect(server.deleteOuting(lucas, alone)).rejects.toMatchObject({ code: "outing_cannot_be_deleted" });
+    await expect(server.deleteOuting(lucas, alone, "EXCLUIR")).rejects.toMatchObject({ code: "outing_cannot_be_deleted" });
     expect(await db().select().from(outings).where(eq(outings.id, alone))).toHaveLength(1);
   });
 
   it("só o dono exclui", async () => {
-    await expect(server.deleteOuting(maria, outingId)).rejects.toMatchObject({ code: "only_admin_manages_outing" });
+    await expect(server.deleteOuting(maria, outingId, "EXCLUIR")).rejects.toMatchObject({ code: "only_admin_manages_outing" });
     await expect(server.getDeleteBlock(maria, outingId)).rejects.toMatchObject({ code: "only_admin_manages_outing" });
   });
 });
