@@ -154,3 +154,10 @@ Grupos, leitura da NFC-e pela SEFAZ (a leitura de documentos por foto, print e P
 - Desconectar o projeto do Lovable (integração com o GitHub), no painel do Lovable.
 - Apagar a branch antiga `claude/eloquent-knuth-rpp6yj`.
 - Arquivar o repositório `gorole-service` depois da GOR-03.
+
+## QA de 15/12/2026
+
+- **Decisões do Lucas:** data de despesa no futuro (GOR-40) e excluir rolê encerrado ou vazio e despesa anulada (GOR-41); ver os cartões no Trello com as opções e a recomendação.
+- **Textos sem espaço (GOR-42):** no código há espaço em todos os textos citados; falta uma captura de tela de um caso real.
+- **Formulários que também limpam ao recusar o envio:** o conserto do formulário de despesa não foi estendido aos demais formulários com várias caixas (novo rolê, pagamento, cadastro, Pix, perfil); o mesmo `useKeepTyped` resolve, formulário por formulário (GOR-43).
+- **Não foi possível validar aqui** as telas no celular; a conferência dos comportamentos do formulário foi feita em um teste de navegador (Chromium) fora do projeto, com o React e os ganchos reais.
