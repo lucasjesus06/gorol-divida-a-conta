@@ -86,6 +86,8 @@ describe("Pessoa removida na divisão, no Resumo e no encerramento", () => {
     const relations = await balances.getRelations(sara);
     expect(relations.find((relation) => relation.otherId === rafa)?.removed).toBe(true);
     expect(balances.relationTotals(relations)).toEqual({ owe: 0, receive: 2000 });
+    // What was left out is not lost from view: the Resumo says how much is open with removed people.
+    expect(balances.removedTotals(relations)).toEqual({ owe: 1000, receive: 0 });
   });
 
   it("o encerramento só espera o que dá para acertar pelo app", async () => {
