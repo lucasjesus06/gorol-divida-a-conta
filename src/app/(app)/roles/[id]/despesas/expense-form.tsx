@@ -22,6 +22,7 @@ import { ReadingFeedback } from "@/app/(app)/leituras/reading-feedback";
 import { takePendingDocument } from "@/lib/pending-document";
 import { createSupabaseUploadClient } from "@/lib/supabase/browser";
 import { useClearOnLeave } from "@/lib/use-clear-on-leave";
+import { useErrorUntilEdited, useKeepTyped } from "@/lib/use-form-feedback";
 import { requestPayerAction, saveExpenseAction, type ExpenseFormState } from "./actions";
 import "./expense-form.css";
 
@@ -161,8 +162,9 @@ export function ExpenseForm({
   const [method, setMethod] = useState(defaults.method);
   // A new key after every clear: reusing the old one would make the next expense look like a repeat of the last.
   const [key, setKey] = useState(idempotencyKey);
+  const keep = useKeepTyped(form);
   const clear = () => {
-    form.current?.reset();
+    keep.reset();
     setKey(crypto.randomUUID());
     setMulti(initialPayers.length > 1);
     setMethod(defaults.method);
@@ -194,6 +196,7 @@ export function ExpenseForm({
     return result;
   };
   const [state, action, pending] = useActionState<ExpenseFormState, FormData>(track(intent === "request" ? requestPayerAction : save), {});
+  const feedback = useErrorUntilEdited(state);
 
   async function readNote(file: File) {
     const attempt = ++readAttempt.current;
@@ -267,8 +270,12 @@ export function ExpenseForm({
       ref={form}
       action={action}
       className="motion-stagger flex flex-col gap-5"
-      onInput={read}
+      onInput={() => {
+        read();
+        feedback.edited();
+      }}
       onChange={read}
+      onReset={keep.onReset}
       onSubmit={() => markPendingToast(intent === "request" ? "Pedido enviado ao dono do rolê." : defaults.expenseId ? "Correção salva." : "Despesa registrada.")}
     >
       <input type="hidden" name="outingId" value={outingId} />
@@ -435,9 +442,9 @@ export function ExpenseForm({
           <p className="text-xs text-muted-foreground">Cada cor é a parte de uma pessoa; os valores exatos saem na despesa.</p>
         </GrowInView>
       )}
-      {state.error && (
+      {feedback.error && (
         <p role="alert" className="text-sm text-destructive">
-          {state.error}
+          {feedback.error}
         </p>
       )}
       <div className="flex gap-2">

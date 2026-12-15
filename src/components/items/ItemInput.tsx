@@ -38,9 +38,13 @@ export function ItemInput({
   useEffect(() => {
     const form = input.current?.form;
     if (!form) return;
-    const onReset = () => {
-      setValue(defaultValue);
-      setOpen(false);
+    const onReset = (event: Event) => {
+      // A reset the form cancels (a refused send keeps what was typed) leaves the field as it is.
+      queueMicrotask(() => {
+        if (event.defaultPrevented) return;
+        setValue(defaultValue);
+        setOpen(false);
+      });
     };
     form.addEventListener("reset", onReset);
     return () => form.removeEventListener("reset", onReset);
