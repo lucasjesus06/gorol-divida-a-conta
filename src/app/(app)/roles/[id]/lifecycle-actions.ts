@@ -6,7 +6,7 @@ import { DomainError } from "@/domain/domain-error";
 import { isUuid } from "@/lib/uuid";
 import { getRenderProfile } from "@/server/auth";
 import { answerClosing, requestClosing } from "@/server/closing-votes";
-import { closeOuting, getRemovalPreview, leaveAsNotParticipant, leaveOuting, removeAsNotParticipant, removeParticipant } from "@/server/outing-lifecycle";
+import { closeOuting, deleteOuting, getRemovalPreview, leaveAsNotParticipant, leaveOuting, removeAsNotParticipant, removeParticipant } from "@/server/outing-lifecycle";
 import { formatCents } from "@/domain/money";
 import { answerOwnership, cancelOwnershipOffer, offerOwnership } from "@/server/ownership";
 import { cancelInvite } from "@/server/invites";
@@ -138,4 +138,14 @@ export async function cancelOwnershipAction(outingId: string, transferId: string
 
 export async function answerOwnershipAction(outingId: string, transferId: string, accept: boolean): Promise<LifecycleState> {
   return guarded(outingId, (personId) => answerOwnership(personId, outingId, personOrOfferId(transferId), accept));
+}
+
+/** Deletes an outing that has nothing in it, and goes back to the list. */
+export async function deleteOutingAction(outingId: string): Promise<LifecycleState> {
+  const result = await guarded(outingId, (personId) => deleteOuting(personId, outingId));
+  if (!result.error) {
+    revalidatePath("/roles");
+    redirect("/roles");
+  }
+  return result;
 }

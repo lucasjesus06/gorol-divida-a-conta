@@ -17,6 +17,7 @@ import {
   removalChoicesAction,
   removeAsNotParticipantAction,
   removeParticipantAction,
+  deleteOutingAction,
   requestClosingAction,
   type LifecycleState,
   type RemovalChoices,
@@ -323,5 +324,18 @@ export function OwnershipOffer({ outingId, transferId, fromName, toName, forMe }
         </p>
       )}
     </div>
+  );
+}
+
+/** Only offered while the outing has nothing in it (no expense, payment or other person): deleting cannot be undone. */
+export function DeleteOutingButton({ outingId }: { outingId: string }) {
+  return (
+    <ConfirmAction
+      label="Excluir rolê"
+      confirmLabel="Sim, excluir"
+      question="O rolê é apagado de vez, sem como desfazer. Como não tem despesa, pagamento nem outras pessoas, nada de ninguém se perde. Confirma?"
+      variant="ghost"
+      run={() => deleteOutingAction(outingId)}
+    />
   );
 }

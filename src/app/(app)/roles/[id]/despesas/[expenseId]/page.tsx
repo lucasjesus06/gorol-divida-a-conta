@@ -188,7 +188,7 @@ async function ExpenseContent({ params }: Pick<PageProps<"/roles/[id]/despesas/[
             <Button asChild variant="secondary">
               <Link href={`/roles/${id}/despesas/${expenseId}/editar`}>{expense.splitMethod === "pending" ? "Dividir despesa" : "Corrigir despesa"}</Link>
             </Button>
-            <ActionDialog label="Anular despesa" title="Anular a despesa?" description="A despesa sai das contas de todo mundo e fica no histórico como anulada." variant="destructive">
+            <ActionDialog label="Anular despesa" title="Anular a despesa?" description="Anular é permanente: a despesa sai das contas de todo mundo e fica no histórico como anulada, sem como desfazer nem apagar." variant="destructive">
               <VoidForm outingId={id} expenseId={expenseId} />
             </ActionDialog>
           </section>

@@ -157,7 +157,6 @@ Grupos, leitura da NFC-e pela SEFAZ (a leitura de documentos por foto, print e P
 
 ## QA de 15/12/2026
 
-- **Decisões do Lucas:** data de despesa no futuro (GOR-40) e excluir rolê encerrado ou vazio e despesa anulada (GOR-41); ver os cartões no Trello com as opções e a recomendação.
-- **Textos sem espaço (GOR-42):** no código há espaço em todos os textos citados; falta uma captura de tela de um caso real.
+- **Reteste visual do espaço entre palavras (GOR-42):** conferido em Chromium com a fonte real (antes e depois, ampliado); falta o reteste de QA nas telas reais do celular, onde o espaço mais largo também precisa caber nos cartões e botões.
 - **Formulários que também limpam ao recusar o envio:** o conserto do formulário de despesa não foi estendido aos demais formulários com várias caixas (novo rolê, pagamento, cadastro, Pix, perfil); o mesmo `useKeepTyped` resolve, formulário por formulário (GOR-43).
 - **Não foi possível validar aqui** as telas no celular; a conferência dos comportamentos do formulário foi feita em um teste de navegador (Chromium) fora do projeto, com o React e os ganchos reais.

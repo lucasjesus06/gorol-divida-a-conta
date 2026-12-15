@@ -20,12 +20,12 @@ import { hasAccount, listExpenses, listPayers, type ExpenseView } from "@/server
 import { listPayerRequests, type PayerRequestView } from "@/server/payer-requests";
 import { listPayments, type PaymentView } from "@/server/payments";
 import { getActivePartnerId } from "@/server/shared-funds";
-import { getCloseBlockers, getLeavePreview, getLeftOutingView, getNotRecognizedPreview, type LeavePreview, type LeftOutingView } from "@/server/outing-lifecycle";
+import { getCloseBlockers, getDeleteBlock, getLeavePreview, getLeftOutingView, getNotRecognizedPreview, type LeavePreview, type LeftOutingView } from "@/server/outing-lifecycle";
 import { GUEST_CANNOT_LEAVE, type Blocker } from "@/domain/outing-closing";
 import { getClosingVote, type ClosingVoteView } from "@/server/closing-votes";
 import { CLOSING_VOTE_DAYS } from "@/domain/closing-vote";
 import { getEffectiveSettings } from "@/server/outing-settings";
-import { CancelInviteButton, ClosingVoteAnswer, CloseOutingButton, LeaveOutingButton, NotRecognizedButton, OfferOwnershipButton, OwnershipOffer, RemoveParticipantButton, RequestClosingButton } from "./lifecycle-controls";
+import { CancelInviteButton, ClosingVoteAnswer, CloseOutingButton, DeleteOutingButton, LeaveOutingButton, NotRecognizedButton, OfferOwnershipButton, OwnershipOffer, RemoveParticipantButton, RequestClosingButton } from "./lifecycle-controls";
 import { getOwnershipState } from "@/server/ownership";
 import { getPhotoUrls, listFiles, type FileView } from "@/server/files";
 import { FileList } from "@/components/files/FileList";
@@ -127,6 +127,7 @@ function OutingMain({
   closeBlockers,
   closingVote,
   voteDays,
+  canDelete,
 }: {
   outing: OutingDetail;
   joinRequests: { id: string; name: string }[];
@@ -142,6 +143,8 @@ function OutingMain({
   closeBlockers: Blocker[] | null;
   closingVote: ClosingVoteView | null;
   voteDays: number;
+  /** The owner may delete the outing: it has no expense, payment or other person. */
+  canDelete: boolean;
 }) {
   const isAdmin = outing.role === "admin";
   const participantsHref = `/roles/${outing.id}?visao=participantes`;
@@ -202,16 +205,40 @@ function OutingMain({
           </p>
         ) : (
           <ul className="flex flex-col gap-2">
-            {expenses.map((expense) => (
-              <li key={expense.id}>
-                <ExpenseRow outingId={outing.id} expense={expense} />
-              </li>
-            ))}
+            {expenses
+              .filter((expense) => expense.status !== "voided")
+              .map((expense) => (
+                <li key={expense.id}>
+                  <ExpenseRow outingId={outing.id} expense={expense} />
+                </li>
+              ))}
           </ul>
+        )}
+        {expenses.some((expense) => expense.status === "voided") && (
+          <details className="rounded-[20px] border border-border p-3 text-sm">
+            <summary className="cursor-pointer font-semibold text-muted-foreground">Ver despesas anuladas ({expenses.filter((expense) => expense.status === "voided").length})</summary>
+            <ul className="mt-3 flex flex-col gap-2">
+              {expenses
+                .filter((expense) => expense.status === "voided")
+                .map((expense) => (
+                  <li key={expense.id}>
+                    <ExpenseRow outingId={outing.id} expense={expense} />
+                  </li>
+                ))}
+            </ul>
+            <p className="mt-3 text-xs text-muted-foreground">Despesa anulada fica no histórico para sempre; não é apagada nem entra nas contas.</p>
+          </details>
         )}
         {scene && scene.expenses.length > 0 && <CloseAccountsButton outingId={outing.id} name={outing.name} icon={outing.icon} data={scene} closed={outing.status === "closed"} />}
       </section>
       {closingVote && <ClosingVotePanel outingId={outing.id} vote={closingVote} />}
+      {isAdmin && canDelete && (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-[13px] font-bold uppercase tracking-[.06em] text-muted-foreground">Rolê criado por engano?</h2>
+          <p className="text-sm text-muted-foreground">Como ainda não tem despesas, pagamentos nem outras pessoas, dá para excluí-lo de vez.</p>
+          <DeleteOutingButton outingId={outing.id} />
+        </section>
+      )}
       {closeBlockers && (
         <section className="flex flex-col gap-3">
           <h2 className="text-xl font-bold">Encerrar o rolê</h2>
@@ -833,7 +860,7 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
     main || division ? getEffectiveSettings() : null,
     view === "participantes" ? getPhotoUrls(profile.personId, outing.participants.map((participant) => participant.personId)) : new Map<string, string>(),
   ]);
-  const [closeBlockers, receipts, partnerId, ownership, joinLink, viewerHasAccount, pendingTransfers, notRecognized, leavePreview] = await Promise.all([
+  const [closeBlockers, receipts, partnerId, ownership, joinLink, viewerHasAccount, pendingTransfers, notRecognized, leavePreview, deleteBlock] = await Promise.all([
     isAdmin && main && outing.status === "active" ? getCloseBlockers(profile.personId, id) : null,
     division ? listFiles(profile.personId, "payment_receipt", id, payments.map((payment) => payment.id)) : [],
     division ? getActivePartnerId(profile.personId) : null,
@@ -843,6 +870,8 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
     main || division ? listPendingDebtTransfers(profile.personId, id) : [],
     view === "participantes" && !isAdmin && outing.status === "active" ? getNotRecognizedPreview(profile.personId, id) : null,
     view === "participantes" && !isAdmin && outing.status === "active" ? getLeavePreview(profile.personId, id) : null,
+    // Only the owner is offered deleting, and only while nothing is in the outing (null means it can go).
+    isAdmin && main ? getDeleteBlock(profile.personId, id) : "not offered",
   ]);
   const suggestedRoute = effective?.suggestedRoute === "manual" ? "manual" : "inteligente";
   const voteDays = effective?.voteDays ?? CLOSING_VOTE_DAYS;
@@ -881,6 +910,7 @@ async function OutingContent({ params, searchParams }: Pick<PageProps<"/roles/[i
           closeBlockers={closeBlockers}
           closingVote={closingVote}
           voteDays={voteDays}
+          canDelete={deleteBlock === null}
         />
       )}
       {division && balances && (
