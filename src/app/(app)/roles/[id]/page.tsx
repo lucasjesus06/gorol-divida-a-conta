@@ -1,3 +1,4 @@
+import { peopleLabel } from "@/domain/people-count";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -420,8 +421,25 @@ function initialPayee(
 
 /** Alone in the outing there is nothing to divide or to pay: says so and takes the owner to where people are added. */
 function AloneNotice({ outing }: { outing: OutingDetail }) {
-  if (outing.participants.filter((participant) => participant.joined).length > 1) {
+  const joined = outing.participants.filter((participant) => participant.joined).length;
+  const waiting = outing.participants.length - joined;
+  if (joined > 1) {
     return null;
+  }
+  if (waiting > 0) {
+    // Not alone: the others were added and have not entered yet, so they are not in the split until they do.
+    return (
+      <div className="card-surface flex flex-col gap-3 p-5">
+        <p className="text-sm">
+          <span className="font-semibold">Só você entrou até agora.</span> {waiting === 1 ? "1 pessoa ainda não entrou" : `${waiting} pessoas ainda não entraram`}: enquanto isso, ela não aparece nas despesas nem na divisão. Quando entrar, passa a dividir com você.
+        </p>
+        {outing.role === "admin" && outing.status === "active" && (
+          <Button asChild variant="secondary" className="self-start">
+            <Link href={`/roles/${outing.id}?visao=participantes`}>Ver quem falta entrar</Link>
+          </Button>
+        )}
+      </div>
+    );
   }
   return (
     <div className="card-surface flex flex-col gap-3 p-5">
@@ -633,7 +651,7 @@ function Participants({
       )}
       <section className="flex flex-col gap-2">
         <h2 className="text-[13px] font-bold uppercase tracking-[.06em] text-muted-foreground">
-          {outing.participants.length} {outing.participants.length === 1 ? "pessoa" : "pessoas"}
+          {peopleLabel(outing.participants.filter((participant) => participant.joined).length, outing.participants.filter((participant) => !participant.joined).length)}
         </h2>
         <ul className="flex flex-col gap-2">
           {outing.participants.map((participant) => (

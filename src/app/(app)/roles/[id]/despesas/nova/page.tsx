@@ -8,6 +8,7 @@ import { isUuid } from "@/lib/uuid";
 import { getRenderProfile } from "@/server/auth";
 import { getEffectiveSettings } from "@/server/outing-settings";
 import { listPayers } from "@/server/expenses";
+import { getOuting } from "@/server/outings";
 import { listItemHistory } from "@/server/item-history";
 import { ExpenseForm } from "../expense-form";
 
@@ -32,7 +33,8 @@ async function NewExpense({ params, searchParams }: Pick<PageProps<"/roles/[id]/
     }
     throw error;
   }
-  const [settings, itemHistory] = await Promise.all([getEffectiveSettings(), listItemHistory(profile.personId)]);
+  const [settings, itemHistory, outing] = await Promise.all([getEffectiveSettings(), listItemHistory(profile.personId), getOuting(profile.personId, id)]);
+  const waiting = outing.participants.filter((participant) => !participant.joined).length;
   const canRegister = people.find((person) => person.personId === profile.personId)?.isPayer === true;
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
 
@@ -46,6 +48,7 @@ async function NewExpense({ params, searchParams }: Pick<PageProps<"/roles/[id]/
           idempotencyKey={crypto.randomUUID()}
           people={people}
           itemHistory={itemHistory}
+          waiting={waiting}
           autoRead={documento === "1"}
           defaults={{ description: "", total: "", date: today, method: settings.defaultSplit, payers: {}, shares: {} }}
         />

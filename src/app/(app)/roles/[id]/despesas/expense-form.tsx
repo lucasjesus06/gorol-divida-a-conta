@@ -127,6 +127,7 @@ export function ExpenseForm({
   targetExpenses = [],
   cancelHref,
   itemHistory = [],
+  waiting = 0,
   autoRead = false,
 }: {
   outingId: string;
@@ -138,6 +139,8 @@ export function ExpenseForm({
   idempotencyKey: string;
   /** Item names this person typed before, offered as suggestions. */
   itemHistory?: string[];
+  /** People added to the outing who have not entered yet: they cannot be in an expense until they do. */
+  waiting?: number;
   intent?: "register" | "request";
   targetExpenses?: { id: string; label: string }[];
   people: FormPerson[];
@@ -387,6 +390,11 @@ export function ExpenseForm({
 
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-1 text-sm font-medium">Como dividir</legend>
+        {waiting > 0 && (
+          <p className="text-xs text-muted-foreground">
+            {waiting === 1 ? "1 pessoa ainda não entrou no rolê e não aparece" : `${waiting} pessoas ainda não entraram no rolê e não aparecem`} aqui. Quem entra depois pode ser incluído corrigindo a despesa.
+          </p>
+        )}
         <div className="flex gap-2">
           {(
             [
